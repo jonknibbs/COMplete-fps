@@ -90,8 +90,20 @@ mus_on:      .ds 1              ;   1: it plays (MUSIC_ON)
 ox:          .ds 2              ; the position before this tick's walk
 oy:          .ds 2
 
-hud0:        .ds 3              ; and the HUD's hud_dir, hud_door, hud_cell ($FF: not drawn)
-hud1:        .ds 3
+; --- the sprites where they stand, and the monsters (src/monsters.s), by sprite
+spx:         .ds 2 * MAX_SPRITES ; x, y (8.8)
+spy:         .ds 2 * MAX_SPRITES
+stype:       .ds MAX_SPRITES    ; its art (sprite type)
+mhp:         .ds MAX_SPRITES    ; a monster's health (bits 0-6; 0: dead, or no monster), bit
+                                ;   7 set once awake
+mtime:       .ds MAX_SPRITES    ; ticks to its next blow
+spr_moved:   .ds 1              ; 1: a sprite moved or changed: place them again (`project`)
+mstep:       .ds 1              ; 1: the monster being moved has moved this tick
+hp:          .ds 1              ; the player's health, 0-HP_MAX
+kills:       .ds 1              ; monsters killed (mod 256)
+
+hud0:        .ds 4              ; and the HUD's hud_dir, hud_door, hud_cell, hp ($FF: not drawn)
+hud1:        .ds 4
 ram_end:
         .if ram_end > $F800
         .error "out of the game's RAM (F400-F7FF)"

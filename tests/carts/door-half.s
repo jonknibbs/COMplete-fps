@@ -18,4 +18,5 @@ MUSIC_ON = 0                    ; 1: the music plays (test carts: 0, so effects 
         .include "../../src/hud.s"
         .include "../../src/sound.s"
         .include "../../src/music.s"
+        .include "../../src/monsters.s"
         .include "../../out/strips.s"     ; the wall and sprite strips (tools/tables.py)

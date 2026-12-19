@@ -1,4 +1,5 @@
 # Scenario wander's end pose, drawn whole from boot: the picture wander must match.
+# Blessed again after looking, 2026-12-19: the same, with the HUD's health bar (HP, full).
 description = "Redraw: the pose wander ends at, drawn whole"
 source = "tests/carts/redraw.s"
 open_bios = true
@@ -7,8 +8,8 @@ frames = 21
 [[check]]
 frame = 20
 ram = ["@sproj=1B0E2900264C6400", "@sorder=0001"]
-hash = "40BCA212"
+hash = "821D7AD3"
 
 [[check]]
 frame = 21
-hash = "40BCA212"
+hash = "821D7AD3"

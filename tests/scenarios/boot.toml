@@ -4,13 +4,14 @@
 # screen, so its bricks are magnified), and two cells ahead the lamp, with the barrel's
 # right half beside it: the bricks show through their clear pens. heights and texcols from
 # tools/model.py start 0280 0E80 C0 (hash blessed after looking, 2026-12-19, with the HUD: N).
+# Blessed again after looking, 2026-12-19: the same, with the HUD's health bar (HP, full).
 description = "Boot: Timer1 taken over, the player at the start, the first view cast and drawn"
 open_bios = true
 frames = 30
 
 [[check]]
 frame = 30
-hash = "3930E572"
+hash = "FB913DB3"
 not_blank = true
 ram = ["0102=hi(tick_irq)", "0103=lo(tick_irq)", "@px=0280", "@py=0E80", "@pa=C0",
        "@heights=A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A33B3D3F41424547484A4C4F51535557595B5D5F6063",

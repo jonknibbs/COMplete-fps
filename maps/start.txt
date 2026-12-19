@@ -1,15 +1,15 @@
 ; The first level: 16 rows of 16 cells, '#' (type 1) or 1-9 a wall of that type, '.' empty.
 ; The border is wall. The pillar at 3-4, 2-3 is panelled (type 2), the rest brick.
 ; D is a door, into the room at 12-14, 1-4. a-i: a sprite of that type (art/sprite<n>.txt)
-; standing in the cell, which is solid.
+; standing in the cell, which is solid. M: a monster (out of sight of the start).
 ################
 #..........#...#
-#..22......#...#
-#..22......D...#
+#..22....M.#...#
+#..22......D.M.#
 #..........#...#
 #......#########
 #..............#
-#..#...........#
+#..#..M........#
 #..#....##.....#
 #..#....##..#..#
 #...........#..#

@@ -3,18 +3,20 @@
 An experiment: a first-person ray caster for the Tiger Game.com, written in SM8521 assembly
 and built with [Game.com Studio](https://github.com/jonknibbs/gc-complete-studio)'s assembler, `gcs asm`.
 
-Status: milestones 0-3 done, textured walls, sprites, doors, a HUD, sound effects and music. The cart casts 100 rays a frame
+Status: milestones 0-3 done, textured walls, sprites, doors, a HUD, sound effects, music and monsters. The cart casts 100 rays a frame
 through a 16x16 map (a DDA in 8.8 fixed point, no fisheye) and draws the walls with the DMA
 blitter from precomputed textured strips (brick and riveted panels), copying only the
 columns that changed, then the sprites (a barrel, a lamp) over them, far to near, hidden
 where a wall is nearer; the D-pad walks the player around, sliding along walls, and A
-opens the door ahead, which slides aside and shuts again after a few seconds. A bar under
-the view shows the level's map with the player on it, the way they face, and a prompt
-when a door can be opened. It runs at 60 frames a
+opens the door ahead, which slides aside and shuts again after a few seconds. Monsters wait
+until they see the player, then come at them and strike; B shoots the one in the middle
+of the view (three shots kill one), and when the player's health runs out the level
+starts again. A bar under the view shows the level's map with the player on it, the way
+they face, their health, and a prompt when a door can be opened. It runs at 60 frames a
 second standing still and a steady 30 while moving, in the emulator. See `docs/plan.md`
 for the design, the measurements and what comes next.
 
-Controls: Left and Right turn, Up and Down walk, A opens a door, Sound mutes.
+Controls: Left and Right turn, Up and Down walk, A opens a door, B shoots, Sound mutes.
 
 ## Building
 

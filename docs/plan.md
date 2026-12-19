@@ -319,12 +319,59 @@ end of a note, and the loop at 512 ticks), `music-mute` (muted, the chip off and
 held; unmuted, it plays on), `music-fx` (a thud over the music; when it ends, only channel 0
 goes off). A recording shows the notes' pitches (A4 440 Hz, C5 523, E5 659, D5 587).
 
+## Monsters (done)
+
+A map's `M` is a monster: a sprite that walks (`src/monsters.s`). Its four frames,
+`art/monster1-4.txt` (walking twice, striking, dead), are sprite types after the
+`sprite<n>.txt` ones (`MON_TYPE` ..), 8 image banks each (the cart's strips now end at
+bank `$E7`). The first level has three, out of sight of the start.
+
+- **Sprites in RAM:** `restart` (at boot, and when health runs out) stands every sprite
+  where the map puts it, in `spx`, `spy` (8.8) and `stype`, which `project` and the
+  sprite pass read now; a monster's `mhp` (health, bit 7 awake) and `mtime` (ticks to its
+  next blow). `project` runs when the pose changes or a sprite moved or changed frame
+  (`spr_moved`); the walls are cast again only for the pose.
+- **Waking:** a monster sleeps until the player sees it: on the view, in front of the
+  wall at its middle ray (from the last frame's `sproj` and `heights`), or until shot.
+- **Walking:** awake, it steps `MON_STEP` (6/256, half the player's speed) towards the
+  player on each axis, as the player walks: each axis on its own, stopped by walls
+  `RADIUS` ahead (and doors until all the way open), and never within `MON_REACH` ($C0)
+  of the player or another live monster on both axes at once (`crowded`). The player's
+  walk is stopped the same way. Its two walking frames take turns every 8 ticks.
+- **Striking:** within `MON_RANGE` ($D0) on both axes, a blow `MON_WINDUP` (20) ticks
+  after coming in range, then every `MON_RATE` (45), each 6 off `hp` (40; not a factor,
+  so the last blow is floored at 0), its striking frame showing for 8 ticks. At 0 the
+  level starts again.
+- **Shooting:** B (P1 bit 0, read into `pad` bit 4 in Menu's place) hits the nearest live
+  monster on the middle ray in front of the wall: 3 shots kill. Dead, it lies where it fell
+  (`MON_DEAD`), no longer solid; `kills` counts.
+- **Doors** stay open while a live monster stands in the doorway (`mon_in`).
+- **HUD:** "HP" and a bar `HP_MAX` pixels long, one copy from an image strip half full,
+  half empty (`HUD_HP_ROW`), drawn when `hp` changes.
+- **Sounds:** a shot, a hit (yelp), a blow, a kill (SFX 5-8, highest wins).
+- **RAM:** 62 bytes more; `ram_end` is `$F7DE`, 34 bytes to spare. The tables' bank has
+  room for one more map (each is about 550 bytes).
+
+**Measured** (2026-12-19): a monster walking up the lair keeps 60 frames a second (its
+columns are redrawn whole as it moves, but they are few); turning with one close fills the
+view at about 25 (51 draws in 122 ticks), against 29.7 with none.
+
+**Tests:** `monster` (the lair: projected as the model says, wakes on sight, walks with its
+frames, stops at `$0340` as `tools/model.py lair 0280 0880 00 --chase 300` says, strikes,
+the HUD's bar, the seventh blow floored and the level restarted; the one behind sleeps; a
+picture blessed after looking), `monster-shoot` (a miss, two hits, a kill; the body lets
+the player by), `monster-pack` (one stops `MON_REACH` behind another; the player can't
+walk into one; out of range, the windup starts again), `monster-door` (a shot can't pass
+a shut door; the door stays open on a monster in the doorway), `sprites` (the start's
+monsters asleep). Every check was tried against a broken copy of its code (17 ways) and
+fails.
+
 ## Later
 
-More wall types (each 128 KiB a side: a 2M cart holds about 5 with the door and two
-sprites); more sprite types, and sprites that move (monsters, pickups); doors set into
-the cell (Wolfenstein's) and door frames; something for the HUD to count (health, keys,
-items); a release cart name; more tunes (one a map); faster casting (above).
+More wall types (each 128 KiB a side; the strips now reach bank `$E7` of a 2M cart's
+`$FF`); more sprite types and pickups; monsters that open doors, and more kinds of them;
+a gun to see; doors set into the cell (Wolfenstein's) and door frames; more for the HUD to
+count (keys, items); a release cart name; more tunes (one a map); faster casting (above).
 
 Done: the menu icon, `art/icon.txt` (64x64 characters, one per pixel), packed by
 `tools/tables.py` into an image bank of its own (`$24`) and named by `.icon` in

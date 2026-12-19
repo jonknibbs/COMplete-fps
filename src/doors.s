@@ -1,6 +1,6 @@
 ; Doors: a map's `D` cells, which slide open sideways when the player presses A facing one
-; from the next cell, stay open DOOR_WAIT ticks and slide shut, unless the player stands in
-; the doorway. The rays see a door's closed part (src/cast.s), walking sees it as a wall
+; from the next cell, stay open DOOR_WAIT ticks and slide shut, unless the player or a
+; monster stands in the doorway. The rays see a door's closed part (src/cast.s), walking sees it as a wall
 ; until it is all the way open (`cell` in src/view.s). One tick of it a tick (`update`).
 ;
 ; A door's state, by its number: dopen (0 shut .. $FF open, 1/256 cells) and dmove (0
@@ -100,8 +100,10 @@ doors:  mov r0, pad_new
         or r0, r1
         mov r1, GAME_MAP + MAP_DOORS + 1(rr8)
         cmp r0, r1
-        br nz, .shut
-        mov r0, #1              ; then try again next tick
+        br z, .again
+        call mon_in             ; or a monster
+        br z, .shut
+.again: mov r0, #1              ; then try again next tick
         mov dwait(rr8), r0
         br .next
 .shut:  mov r0, #3

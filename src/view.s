@@ -2,8 +2,9 @@
 ; (`render`: cast the rays, then draw the columns that changed).
 
 ; ----------------------------------------------------------------- one tick of logic
-; Left and Right turn TURN a tick; Up walks WALK forward, Down as far back; A opens a door
-; (src/doors.s), and the doors move; then the sound (src/sound.s).
+; Left and Right turn TURN a tick; Up walks WALK forward, Down as far back; B shoots and the
+; monsters move (src/monsters.s); A opens a door (src/doors.s), and the doors move; then the
+; sound (src/sound.s). Health run out, the level starts again.
 update: call read_input
         movw rr0, px            ; where the player was: footsteps or a bump
         movw ox, rr0
@@ -26,14 +27,19 @@ update: call read_input
         mov r1, pa
         add r1, #128            ; backwards
         call walk
-.doors: call doors
+.doors: call monsters
+        call doors
         call footsteps
-        jmp sound_tick
+        mov r0, hp
+        cmp r0, #0
+        br nz, .sound
+        call restart
+.sound: jmp sound_tick
 
 ; Move the player one step towards angle r1: x by move_cos[r1], y by move_cos[r1 - 64].
 ; Each axis moves on its own, unless the point RADIUS ahead of the player on that axis is
 ; in a wall: so the player slides along a wall rather than stopping, and never comes
-; within RADIUS of one head on.
+; within RADIUS of one head on. Nor within MON_REACH of a live monster on both axes.
 walk:   clr r2
         mov r3, r1
         mov r5, move_cos(rr2)
@@ -53,6 +59,9 @@ walk:   clr r2
 .xp:    mov r3, py              ; in the player's row (r2: its column)
         call cell
         br nz, .y
+        movw rr2, py
+        call met
+        br nz, .y
         movw px, rr0
 .y:     cmpw rr6, #0
         br z, .done
@@ -67,7 +76,11 @@ walk:   clr r2
         mov r2, px
         call cell
         br nz, .done
-        movw py, rr0
+        movw rr2, rr0
+        movw rr0, px
+        call met
+        br nz, .done
+        movw py, rr2
 .done:  ret
 
 ; The map cell at column r2, row r3 (0-15) into r2, with Z set if it is empty (as walking
@@ -263,11 +276,9 @@ sprites:
         mov r9, r1              ; r9 = the ray after the last
         mov r1, sproj + 3(rr2)
         mov r12, r1             ; r12 = j, the place across the sprite
-        mov r3, r0              ; its type: the map's list, at 1 + 3k + 2
-        add r3, r0
-        add r3, r0
+        mov r3, r0              ; its type
         clr r2
-        mov r5, GAME_MAP + MAP_SPRITES + 3(rr2)
+        mov r5, stype(rr2)
         dec r5                  ; r13 = its strips' image bank: SPR_IMAGE
         clr r4                  ;   + (type - 1) * SET_BANKS + h / 16
         mult rr4, #SET_BANKS

@@ -2,6 +2,7 @@
 # once; not while it opens and stands open (A at frame 40); and again once it has shut.
 # (Hash blessed after looking, 2026-12-19: the door's planks and handle filling the view,
 # the bar under it with the hall's map, E, and A:OPEN.)
+# Blessed again after looking, 2026-12-19: the same, with the HUD's health bar (HP, full).
 description = "HUD door: the prompt shows while a shut door is ahead"
 source = "tests/carts/hall.s"
 open_bios = true
@@ -11,7 +12,7 @@ press = ["40:a:3"]
 [[check]]
 frame = 30
 ram = ["@hud_dir=00", "@hud_door=01", "@hud_cell=36"]
-hash = "ED1FBAD7"
+hash = "2FBE6216"
 
 [[check]]
 frame = 60

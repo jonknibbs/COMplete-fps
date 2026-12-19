@@ -12,15 +12,18 @@ and the milestones.
   header, boot, Timer1, the main loop, input), `view.s` (`update`: turning and walking;
   `render`; `draw`: the DMA column pass and the sprites), `cast.s` (the ray caster),
   `sprites.s` (placing the sprites for the pose), `doors.s` (A and the doors' ticks),
-  `hud.s` (the bar under the view), `sound.s` (the sound effects), `music.s` (the music) and `../out/strips.s`. Entry files set the map, the start pose,
-  `DOOR_START` and `MUSIC_ON` (0 in test carts).
+  `hud.s` (the bar under the view), `sound.s` (the sound effects), `music.s` (the
+  music), `monsters.s` (the level's start, the monsters, B's shot) and `../out/strips.s`.
+  Entry files set the map, the start pose, `DOOR_START` and `MUSIC_ON` (0 in test carts).
 - `music/theme.txt`: the tune (note names, lengths in eighths, `R` rests), made into
   `music` by `tools/tables.py`.
-- `maps/*.txt`: 16x16 maps (`#`, 1-9 walls; `D` doors; `a`-`i` sprites), made into
-  `map_<name>` by `tools/tables.py`.
+- `maps/*.txt`: 16x16 maps (`#`, 1-9 walls; `D` doors; `a`-`i` sprites; `M` monsters), made
+  into `map_<name>` by `tools/tables.py`. The tables' bank ($21) holds them all, about 550
+  bytes each: it has room for one more.
 - `art/`: `icon.txt`, the menu icon (64x64 characters, `.` `-` `+` `#` for pens 0-3);
   `wall1.txt`, `wall2.txt`..., the wall textures by type (8x16, light side);
   `door.txt`, the door; `sprite1.txt`... the sprites by type (8x16, `.` see-through);
+  `monster1.txt`-`monster4.txt`, the monster's frames (walking twice, striking, dead);
   `font.txt`, the HUD's 5x5 font. Packed by `tools/tables.py`.
 - `out/strips/*.bin`, `out/strips.s`: the wall, door and sprite strips and the HUD's
   image (a 2M cart),
@@ -66,6 +69,6 @@ drawn) against `ticks` is the frame rate.
   carts or BIOS dumps into this repo.
 - Registers: routines may change r0-r9; r10-r15 are kept unless the comment says otherwise.
 - Generated files (`src/tables.s`) are made by their tool, never by hand.
-- `src/cast.s`, `src/sprites.s` and `tools/model.py` are the same maths: change both, and
-  the `ray-*`, `sprites`, `occlude` and `door*` scenarios' expected bytes come from the
-  model.
+- `src/cast.s`, `src/sprites.s`, the monsters' walk in `src/monsters.s` and `tools/model.py`
+  are the same maths: change both, and the `ray-*`, `sprites`, `occlude`, `door*` and
+  `monster*` scenarios' expected bytes come from the model.

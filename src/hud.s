@@ -1,8 +1,9 @@
 ; The HUD: a bar of HUD_H rows under the view, with the map (a pixel a cell, the player a
-; white dot), the way the player faces (N, NE, E ...) and "A:OPEN" when a shut door is in
-; the cell ahead. Every part is a piece of one image bank (HUD_IMAGE, made by
+; white dot), the way the player faces (N, NE, E ...), their health (a bar HP_MAX pixels
+; long) and "A:OPEN" when a shut door is in the cell ahead. Every part is a piece of one image bank (HUD_IMAGE, made by
 ; tools/tables.py), copied to the back page when what it shows differs from what that page
-; holds (`hud0`, `hud1`: the heading, the prompt, the player's cell; $FF: not drawn yet).
+; holds (`hud0`, `hud1`: the heading, the prompt, the player's cell, the health; $FF: not
+; drawn yet).
 
 ; What the HUD shows now, into hud_dir (0 east, 1 south-east ... 6 north, 7 north-east),
 ; hud_door (1: show the prompt) and hud_cell (the player's cell, y * 16 + x).
@@ -79,7 +80,7 @@ hud:    movw rr12, #hud0
 .cell:  mov r0, hud_cell
         mov r1, 2(rr12)
         cmp r0, r1
-        br z, .done
+        br z, .hp
         mov 2(rr12), r0
         mov r2, GAME_MAP + MAP_MINI ; the map, which also covers the old dot
         mov r3, #HUD_MINI_ROW
@@ -100,6 +101,19 @@ hud:    movw rr12, #hud0
         mov r3, #HUD_DOT_ROW
         clr r4
         clr r5
+        call blit
+.hp:    mov r0, hp
+        mov r1, 3(rr12)
+        cmp r0, r1
+        br z, .done
+        mov 3(rr12), r0
+        mov r2, #HP_MAX         ; the bar from line HP_MAX - hp: hp full, the rest empty
+        sub r2, r0
+        mov r3, #HUD_HP_ROW
+        mov r4, #HP_MAX - 1
+        mov r5, #HUD_H - 1
+        mov r6, #HP_X
+        mov r7, #HUD_Y
         call blit
 .done:  ret
 

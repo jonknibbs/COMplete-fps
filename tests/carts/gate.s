@@ -1,0 +1,22 @@
+; The pack map's upper room (the hall's door, a monster behind it at 12.5, 3.5) from (6.25,
+; 3.5), facing east at the door (7, 3) in the next cell, shut.
+GAME_MAP = map_pack
+START_X = $0640
+START_Y = $0380
+START_ANGLE = $00
+DOOR_START = $00                ; how far open every door starts ($FF: open)
+MUSIC_ON = 0                    ; 1: the music plays (test carts: 0, so effects are heard alone)
+
+        .include "../../src/hw.s"
+        .include "../../src/tables.s"
+        .include "../../src/ram.s"
+        .include "../../src/engine.s"
+        .include "../../src/view.s"
+        .include "../../src/cast.s"
+        .include "../../src/sprites.s"
+        .include "../../src/doors.s"
+        .include "../../src/hud.s"
+        .include "../../src/sound.s"
+        .include "../../src/music.s"
+        .include "../../src/monsters.s"
+        .include "../../out/strips.s"     ; the wall and sprite strips (tools/tables.py)

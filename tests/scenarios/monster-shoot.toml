@@ -1,0 +1,32 @@
+# B shoots along the view's middle ray (tests/carts/monster.s, the lair). Turned 12 ticks
+# right (pa $18), the monster coming at the player is off the middle: the shot misses (its
+# sound, SFX_SHOT 5; mhp still $83: 3, awake). Turned back (pa 0), three shots: the first
+# two hit (SFX_HIT 6; mhp $82, $81), the third kills it (SFX_KILL 8; mhp 0, its art the dead
+# frame, type 6; kills 1). Dead, it stops where it fell, strikes no more and is no longer
+# solid: walking 121 ticks east the player passes through it to x $082C (tools/model.py
+# lair 0280 0880 00 --walk 121, no monster in the way).
+description = "Shooting: a miss, two hits, a kill; the dead monster lies still and lets the player by"
+source = "tests/carts/monster.s"
+open_bios = true
+frames = 230
+press = ["2:right:15", "30:b:3", "40:left:12", "70:b:3", "80:b:3", "90:b:3", "100:up:120"]
+
+[[check]]
+frame = 32
+ram = ["@pa=18", "@sfx=05", "@sfx_played=01", "@mhp=0383", "@kills=00"]
+
+[[check]]
+frame = 72
+ram = ["@pa=00", "@sfx=06", "@sfx_played=02", "@mhp=0382"]
+
+[[check]]
+frame = 82
+ram = ["@sfx=06", "@sfx_played=03", "@mhp=0381"]
+
+[[check]]
+frame = 92
+ram = ["@sfx=08", "@sfx_played=04", "@mhp=0300", "@stype=0306", "@kills=01", "@spx=02800682"]
+
+[[check]]
+frame = 230
+ram = ["@px=082C", "@py=0880", "@spx=02800682", "@stype=0306", "@hp=28", "@kills=01"]

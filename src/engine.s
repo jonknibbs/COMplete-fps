@@ -30,21 +30,7 @@ start:  di
         call clear_screen
         mov MMU3, #bank(tables_start)   ; the tables, maps and walk steps at 6000-7FFF
         call sound_init         ; the BIOS leaves sound as it was (after MMU3: music_wave)
-        movw rr0, #START_X      ; the player
-        movw px, rr0
-        movw rr0, #START_Y
-        movw py, rr0
-        mov r0, #START_ANGLE
-        mov pa, r0
-        mov r0, GAME_MAP + MAP_DOORS    ; the doors: all DOOR_START open, still
-        mov ndoors, r0
-        movw rr0, #dopen
-        mov r2, #DOOR_START
-.door:  mov (rr0)+, r2
-        cmpw rr0, #dopen + MAX_DOORS
-        br nz, .door
-        movw rr0, #$FFFF        ; no cast yet
-        movw cast_x, rr0
+        call restart            ; the player, the sprites and the doors (src/monsters.s)
         movw rr0, #drawn0       ; neither page's columns are known yet: draw them whole
         mov r2, #$FF            ;   (and neither holds a sprite: their records are 0)
 .unk:   mov (rr0)+, r2
@@ -56,7 +42,7 @@ start:  di
         br nz, .unk1
         movw rr0, #hud0         ; nor the HUD
 .unk2:  mov (rr0)+, r2
-        cmpw rr0, #hud1 + 3
+        cmpw rr0, #hud1 + 4
         br nz, .unk2
         bclr LCDC, #6           ; show page 0 and draw on page 1 first
         mov r0, #1
@@ -114,9 +100,14 @@ tick_irq:
         and r3, #PAD_RING - 1
         mov P1, #$FF
         mov P2, #$7F
-        mov r0, P0
+        mov r0, P0              ; U D L R Menu Pause Sound A
         com r0
+        mov r1, P1              ; B in bit 0
         mov P2, #$FF
+        bclr r0, #PAD_B         ; B in Menu's place
+        bbs r1, #0, .nob        ; (active low)
+        bset r0, #PAD_B
+.nob:
         mov pads(rr2), r0
         jmp IRQ_TAIL
 

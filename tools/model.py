@@ -6,13 +6,16 @@
     python tools/model.py box 0880 0880 00 --walk 40       # walk 40 ticks forward first
     python tools/model.py box 0880 0880 00 --walk 40 --back   # or back
     python tools/model.py hall 0480 0380 00 --doors 80     # door 0 half open (dopen, hex)
+    python tools/model.py lair 0280 0880 00 --chase 300    # the awake monsters, 300 ticks
 
 Prints the pose, then the 100 `heights` bytes and the 100 `texcols` bytes, each as one hex
 string (a scenario's `ram = ["@heights=...", "@texcols=..."]`). A `heights` byte is the
 half-height in pixels (bits 0-6) and the shade (bit 7: the ray hit a y-side, a wall face
 running east-west); a `texcols` byte the texel column (bits 0-2) and the wall's type less 1
 (bits 3-6). The steps follow `cast` in src/cast.s line by line. A map with sprites adds
-their `sproj` bytes and `sorder` (`project` in src/sprites.s).
+their `sproj` bytes and `sorder` (`project` in src/sprites.s). --chase N wakes every monster
+and walks it N ticks at the standing player (`monster` in src/monsters.s), then prints each
+sprite's x and y (`spx`, `spy`) and the tick each monster stopped, and places them there.
 """
 
 import sys
@@ -93,14 +96,27 @@ def cast_ray(cells: list[int], px: int, py: int, pa: int, i: int,
     return T.hh_of(d) | shade, texcol
 
 
+def signed(v: int) -> int:
+    """A word as the cart's signed 16 bits."""
+    v &= 0xFFFF
+    return v - 0x10000 if v & 0x8000 else v
+
+
 def neg(v: int, sign: int) -> int:
     return -v & 0xFFFF if sign else v
 
 
+def placed(sprites: list[tuple[int, int, int]]) -> list[tuple[int, int, int]]:
+    """A map's sprites (x, y cells, type) where `sprites_init` stands them: x and y 8.8, at
+    their cells' centres."""
+    return [((x << 8) | 0x80, (y << 8) | 0x80, t) for x, y, t in sprites]
+
+
 def project(sprites: list[tuple[int, int, int]], px: int, py: int, pa: int
             ) -> tuple[list[int], list[int]]:
-    """`project` in src/sprites.s: each sprite's `sproj` bytes (half-height, first ray, ray
-    after the last, first ray's place in it; all 0 when not seen) and `sorder`."""
+    """`project` in src/sprites.s: each sprite's (x, y 8.8, type) `sproj` bytes (half-height,
+    first ray, ray after the last, first ray's place in it; all 0 when not seen) and
+    `sorder`."""
     r, q = (pa * 8) & 511, pa >> 6
     smag, cmag = SIN[r], SIN[512 - r]
     if q & 1:
@@ -108,7 +124,7 @@ def project(sprites: list[tuple[int, int, int]], px: int, py: int, pa: int
     dsg, lsg = [0, 1, 3, 2][q], [1, 3, 2, 0][q]
     proj, depths = [], []
     for x, y, _ in sprites:
-        dx, dy = ((x << 8) | 0x80) - px, ((y << 8) | 0x80) - py
+        dx, dy = signed(x - px), signed(y - py)
         sgn = (dx < 0) | (dy < 0) << 1
         ax, ay = abs(dx), abs(dy)
 
@@ -151,30 +167,66 @@ def door(v: int, f: int, dopen: list[int] | None) -> tuple[int, int]:
     return T.door_type(), f - o
 
 
-def walk(cells: list[int], px: int, py: int, a: int,
-         dopen: list[int] | None = None) -> tuple[int, int]:
+def solid_at(cells: list[int], cx: int, cy: int, dopen: list[int] | None) -> int:
+    """`cell` in src/view.s: the cell as walking sees it (a door, until all the way open)."""
+    v = cells[(((cy & 0x0F) << 4) | (cy >> 4) | cx) & 0xFF]
+    if v >= T.DOOR_CELL:
+        return (dopen or [0] * T.MAX_DOORS)[v - T.DOOR_CELL] != 0xFF
+    return v
+
+
+def crowded(x: int, y: int, others: list[tuple[int, int]]) -> bool:
+    """`crowded` in src/monsters.s: (x, y) within MON_REACH of one of others on both axes."""
+    return any(abs(signed(ox - x)) < T.MON_REACH and abs(signed(oy - y)) < T.MON_REACH
+               for ox, oy in others)
+
+
+def walk(cells: list[int], px: int, py: int, a: int, dopen: list[int] | None = None,
+         monsters: list[tuple[int, int]] | None = None) -> tuple[int, int]:
     """One tick of `walk` in src/view.s: a step towards angle a, each axis on its own,
-    unless the point RADIUS ahead on that axis is in a wall."""
+    unless the point RADIUS ahead on that axis is in a wall, or the step comes within
+    MON_REACH of a live monster (at monsters) on both axes."""
     mc = T.move_cos()
     dx, dy = mc[a & 0xFF], mc[(a - 64) & 0xFF]
-
-    def cell(cx: int, cy: int) -> int:
-        v = cells[(((cy & 0x0F) << 4) | (cy >> 4) | cx) & 0xFF]
-        if v >= T.DOOR_CELL:
-            return (dopen or [0] * T.MAX_DOORS)[v - T.DOOR_CELL] != 0xFF
-        return v
-
+    monsters = monsters or []
     if dx:
         nx = (px + dx) & 0xFFFF
         probe = (nx + (T.RADIUS if dx > 0 else -T.RADIUS)) & 0xFFFF
-        if not cell(probe >> 8, py >> 8):
+        if not solid_at(cells, probe >> 8, py >> 8, dopen) and not crowded(nx, py, monsters):
             px = nx
     if dy:
         ny = (py + dy) & 0xFFFF
         probe = (ny + (T.RADIUS if dy > 0 else -T.RADIUS)) & 0xFFFF
-        if not cell(px >> 8, probe >> 8):
+        if not solid_at(cells, px >> 8, probe >> 8, dopen) and not crowded(px, ny, monsters):
             py = ny
     return px, py
+
+
+def step_of(d: int) -> int:
+    """`step_of`: MON_STEP towards signed distance d, 0 within MON_STEP."""
+    return T.MON_STEP if d > T.MON_STEP else -T.MON_STEP if d < -T.MON_STEP else 0
+
+
+def monster_step(cells: list[int], x: int, y: int, px: int, py: int,
+                 others: list[tuple[int, int]], dopen: list[int] | None = None
+                 ) -> tuple[int, int]:
+    """One tick of an awake monster's walk (`monster` in src/monsters.s) at (x, y), 8.8:
+    a step towards the player on x, then on y, each unless the point RADIUS ahead is in a
+    wall, or the step comes within MON_REACH (both axes) of the player or of others."""
+    near = others + [(px, py)]
+    sx = step_of(signed(px - x))
+    if sx:
+        nx = (x + sx) & 0xFFFF
+        probe = (nx + (T.RADIUS if sx > 0 else -T.RADIUS)) & 0xFFFF
+        if not solid_at(cells, probe >> 8, y >> 8, dopen) and not crowded(nx, y, near):
+            x = nx
+    sy = step_of(signed(py - y))
+    if sy:
+        ny = (y + sy) & 0xFFFF
+        probe = (ny + (T.RADIUS if sy > 0 else -T.RADIUS)) & 0xFFFF
+        if not solid_at(cells, x >> 8, probe >> 8, dopen) and not crowded(x, ny, near):
+            y = ny
+    return x, y
 
 
 def cast(cells: list[int], px: int, py: int, pa: int,
@@ -204,7 +256,7 @@ def view(heights: list[int], rows: int = 20) -> str:
 
 def main() -> int:
     args = [a for a in sys.argv[1:] if not a.startswith("-")]
-    for opt in ("--walk", "--doors"):
+    for opt in ("--walk", "--doors", "--chase"):
         if opt in sys.argv:
             args.remove(sys.argv[sys.argv.index(opt) + 1])
     if len(args) != 4:
@@ -224,8 +276,26 @@ def main() -> int:
         a = (pa + 128) & 0xFF if "--back" in sys.argv else pa
         for _ in range(ticks):
             px, py = walk(maps[name].solid, px, py, a, dopen)
+    sprites = placed(maps[name].sprites)
+    if "--chase" in sys.argv:
+        ticks = int(sys.argv[sys.argv.index("--chase") + 1])
+        mons = [k for k, s in enumerate(sprites) if s[2] == T.mon_type()]
+        stopped = {k: None for k in mons}
+        for tick in range(1, ticks + 1):
+            for k in mons:      # in the list's order, each seeing the others as moved
+                x, y, t = sprites[k]
+                others = [sprites[j][:2] for j in mons if j != k]
+                nx, ny = monster_step(maps[name].solid, x, y, px, py, others, dopen)
+                if (nx, ny) == (x, y) and stopped[k] is None:
+                    stopped[k] = tick
+                elif (nx, ny) != (x, y):
+                    stopped[k] = None
+                sprites[k] = (nx, ny, t)
+        print("spx=" + "".join(f"{x:04X}" for x, _, _ in sprites),
+              "spy=" + "".join(f"{y:04X}" for _, y, _ in sprites),
+              "stopped=" + ",".join(f"{stopped[k]}" for k in mons))
     hs, ts = cast(maps[name].cells, px, py, pa, dopen)
-    proj, order = project(maps[name].sprites, px, py, pa)
+    proj, order = project(sprites, px, py, pa)
     print(f"px={px:04X} py={py:04X} pa={pa:02X}")
     print("".join(f"{h:02X}" for h in hs))
     print("".join(f"{t:02X}" for t in ts))

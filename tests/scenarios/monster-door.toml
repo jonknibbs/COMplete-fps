@@ -1,0 +1,27 @@
+# A door doesn't shut on a monster (tests/carts/gate.s: the pack map's upper room, the
+# player at the shut door, a monster behind it at 12.5, 3.5). A shot first: the monster is
+# on the middle ray (sproj 0E 2B 39 00) but behind the door, taller there, so the shot
+# misses it (SFX_SHOT; mhp still $03, asleep). A opens the door; the monster
+# sees the player through it, wakes and walks west, through the doorway once the door is
+# all the way open, and stops MON_REACH from the player at x $0704 (tools/model.py pack
+# 0640 0380 00 --doors FF --chase 400), in the door's cell (7, 3). The door's DOOR_WAIT
+# runs out while the monster is in the doorway, so it waits a tick at a time (dwait 1) and
+# stays open: dopen $FF, dmove 2. The lower room's monsters sleep.
+description = "Doors: a monster in the doorway keeps the door open"
+source = "tests/carts/gate.s"
+open_bios = true
+frames = 400
+press = ["12:b:3", "20:a:3"]
+
+[[check]]
+frame = 14
+ram = ["@sproj=0E2B3900", "@mhp=030303", "@sfx=05", "@sfx_played=01"]
+
+[[check]]
+frame = 70
+ram = ["@dopen=FF", "@dmove=02", "@mhp=830303"]
+
+[[check]]
+frame = 400
+ram = ["@spx=070408800B80", "@spy=038008800880", "@mhp=830303", "@dopen=FF", "@dmove=02",
+       "@dwait=01"]

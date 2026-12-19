@@ -89,7 +89,8 @@
         .endm
 
 ; Cast every ray into `heights`, then place the sprites (`project`), unless the player
-; hasn't moved or turned since the last cast. Changes every register.
+; hasn't moved or turned since the last cast: then only place the sprites, if one moved
+; (`spr_moved`). Changes every register.
 cast:   movw rr0, px            ; the pose, against the last cast's
         movw rr2, cast_x
         cmpw rr0, rr2
@@ -102,7 +103,11 @@ cast:   movw rr0, px            ; the pose, against the last cast's
         mov r1, cast_a
         cmp r0, r1
         br nz, .moved
-        ret
+        mov r0, spr_moved
+        cmp r0, #0
+        br z, .still
+        jmp project
+.still: ret
 .moved: movw rr0, px
         movw cast_x, rr0
         movw rr0, py

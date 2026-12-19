@@ -1,5 +1,6 @@
 ; Sound effects: footsteps, a thud on walking into a wall, a door's slide and its clunk at
-; either end, on channels 0 (tones) and 2 (noise); the music (src/music.s) has channel 1.
+; either end, a shot, a monster hit, a monster's blow and a kill, on channels 0 (tones) and
+; 2 (noise); the music (src/music.s) has channel 1.
 ; Each switches only its own channels on and off in SGC, and the chip (bit 7) goes off when
 ; none is on. One effect plays at a time: of those asked for (play_sfx), the highest wins,
 ; and replaces the one playing if it is as high. `sound_tick` runs once a tick, at the end
@@ -14,6 +15,10 @@ SFX_STEP = 1                    ; a footstep, every STRIDE ticks of walking
 SFX_BUMP = 2                    ; walked into a wall (or a shut door, or a sprite)
 SFX_SLIDE = 3                   ; a door starts to open or to shut
 SFX_CLUNK = 4                   ; a door stops: all the way open, or shut
+SFX_SHOT = 5                    ; B: a shot
+SFX_HIT = 6                     ; a monster hit
+SFX_OUCH = 7                    ; a monster's blow
+SFX_KILL = 8                    ; a monster dead
 STRIDE = 16                     ; ticks a footstep (about 4 a second)
 SFX_NOISE = $80
 
@@ -172,7 +177,8 @@ sfx_wave:
 ; Each effect's first note in sfx_notes (SFX_STEP first).
 sfx_start:
         .db sfx_step - sfx_notes, sfx_bump - sfx_notes, sfx_slide - sfx_notes
-        .db sfx_clunk - sfx_notes
+        .db sfx_clunk - sfx_notes, sfx_shot - sfx_notes, sfx_hit - sfx_notes
+        .db sfx_ouch - sfx_notes, sfx_kill - sfx_notes
 sfx_notes:
 sfx_step:                       ; a soft scuff
         .db SFX_NOISE + 2, hi($700), lo($700), 8, 0
@@ -185,6 +191,17 @@ sfx_slide:                      ; a grind, as long as the door takes (32 ticks)
         .db SFX_NOISE + 4, hi($300), lo($300), 8, SFX_NOISE + 4, hi($480), lo($480), 7, 0
 sfx_clunk:                      ; a knock, then a low tone
         .db SFX_NOISE + 3, hi($900), lo($900), 16, 5, hi(1800), lo(1800), 22, 0
+sfx_shot:                       ; a crack, then its tail
+        .db SFX_NOISE + 2, hi($080), lo($080), 30, SFX_NOISE + 5, hi($200), lo($200), 14, 0
+sfx_hit:                        ; a crack and a yelp
+        .db SFX_NOISE + 2, hi($080), lo($080), 30, 3, hi(300), lo(300), 24, 3, hi(380), lo(380)
+        .db 20, 0
+sfx_ouch:                       ; a blow: a thump, a low tone falling
+        .db SFX_NOISE + 2, hi($600), lo($600), 28, 4, hi(900), lo(900), 26, 6, hi(1300)
+        .db lo(1300), 22, 0
+sfx_kill:                       ; a crack, then a growl sinking away
+        .db SFX_NOISE + 2, hi($080), lo($080), 30, 6, hi(1600), lo(1600), 24, 8, hi(2200)
+        .db lo(2200), 18, 10, hi(3000), lo(3000), 12, 0
 sfx_notes_end:
         .if sfx_notes_end - sfx_notes > 256
         .error "sfx_notes: note offsets must fit a byte"

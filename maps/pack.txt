@@ -1,0 +1,21 @@
+; Two rooms for the monsters' tests. Above, the hall's door with a monster behind it at
+; (12.5, 3.5) (the gate cart: 0640 0380, facing east at the door): opened, the door lets it
+; through, and it stops in the doorway. Below, two monsters in a line ahead of the pack
+; cart's start (0280 0880, facing east), at (8.5, 8.5) and (11.5, 8.5): the second comes up
+; behind the first. Neither room sees into the other.
+################
+#......#.......#
+#......#.......#
+#......D....M..#
+#......#.......#
+################
+#..............#
+#..............#
+#.......M..M...#
+#..............#
+#..............#
+#..............#
+#..............#
+#..............#
+#..............#
+################

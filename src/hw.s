@@ -23,11 +23,13 @@ IE0_RUN = $00                   ; LCDC (vblank) and DMA requests are polled, not
 IE0_DMA = $80                   ; IE0 while a DMA runs: only its request wakes the halt
 IE1_RUN = $50                   ; Timer1 (our tick) and the clock timer (the BIOS's clock)
 
-; --- input bits in `pad` (U D L R Menu Pause Sound A)
+; --- input bits in `pad` (U D L R B Pause Sound A: B in Menu's place, which the game
+; doesn't use)
 PAD_UP = 0
 PAD_DOWN = 1
 PAD_LEFT = 2
 PAD_RIGHT = 3
+PAD_B = 4
 PAD_SOUND = 6
 PAD_A = 7
 

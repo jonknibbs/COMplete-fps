@@ -40,8 +40,9 @@ term:   frac rr6, r6, r7, r4, r5
         addw rr6, rr0
         .endm
 
-; Place the map's sprites for the pose: sproj, sdepth, and sorder (far to near). Called by
-; cast when the pose has changed. Changes every register.
+; Place the sprites (spx, spy: src/monsters.s) for the pose: sproj, sdepth, and sorder (far
+; to near). Called by cast when the pose has changed or a sprite moved. Changes every
+; register.
 project:
         mov r3, pa              ; rr2 = 2r, rr6 = 2 (512 - r): r = (pa * 8) % 512
         clr r2
@@ -70,9 +71,9 @@ project:
         mov dsg, r0
         mov r0, lsigns(rr4)
         mov lsg, r0
-        mov r0, GAME_MAP + MAP_SPRITES
-        mov nspr, r0
-        clr r12                 ; rr12 = 3k: the sprite's x, y, type in the map's list
+        clr r0
+        mov spr_moved, r0
+        clr r12                 ; rr12 = 2k: where the sprite stands
         clr r13
         clr r15                 ; r15 = k
         clr r10                 ; rr10 = 4k: its sproj
@@ -80,12 +81,10 @@ project:
 .each:  mov r0, nspr
         cmp r15, r0
         jmp z, sort
-        mov r4, GAME_MAP + MAP_SPRITES + 1(rr12)
-        mov r5, #$80            ; dx = its centre - px
+        movw rr4, spx(rr12)     ; dx = its x - px
         movw rr0, px
         subw rr4, rr0
-        mov r6, GAME_MAP + MAP_SPRITES + 2(rr12)
-        mov r7, #$80            ; dy
+        movw rr6, spy(rr12)     ; dy
         movw rr0, py
         subw rr6, rr0
         clr r0                  ; their sizes and signs
@@ -210,7 +209,7 @@ project:
         movw rr0, #0
         movw sdepth(rr8), rr0
 .next:  inc r15
-        add r13, #3
+        add r13, #2
         add r11, #4
         jmp .each
 

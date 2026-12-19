@@ -17,6 +17,8 @@ this module, so the model and the cart read the same tables.
   The rays and walking see it as $80 + its number (0-7, in reading order).
 - Sprites are art/sprite<type>.txt: 16 rows of 8 characters as the walls, '.' (pen 0)
   see-through. A sprite is one cell wide and tall, like a wall.
+- 'M' is a monster: a sprite (empty to the rays and to walking: it moves) whose frames,
+  art/monster1-4.txt, are the sprite types after the sprite<n>.txt ones (MON_TYPE ..).
 - Textures are art/wall<type>.txt, and the door's art/door.txt (its type: DOOR_TYPE, after
   the walls'): 16 rows of 8 characters, '.' '-' '+' '#' for pens
   0-3, as the wall's light side (x sides) shows it; the dark side (y sides) is each pen one
@@ -88,6 +90,19 @@ MAX_SPRITES = 8             # in a map
 MIN_DEPTH = 0x40            # nearer than this (8.8 cells), a sprite isn't drawn
 SCALE_CAP = 0x7FFF          # rays a cell at a distance (8.8), capped like half-heights
 
+# ---- monsters: 'M' in a map, a sprite that walks at the player once it has seen them
+MON_FRAMES = 4              # art/monster1.txt ...: walking (2), attacking, dead
+MON_STEP = 6                # how far it walks a tick on each axis, 1/256 cells (half WALK)
+MON_REACH = 0xC0            # it and the player (or another monster) stay this far apart on
+                            #   one axis or the other, 1/256 cells
+MON_RANGE = 0xD0            # it attacks the player nearer than this on both axes
+MON_HP = 3                  # shots it takes
+MON_WINDUP = 20             # ticks from coming in range to its first blow
+MON_RATE = 45               # ticks between blows
+MON_SHOW = 8                # ticks it shows its attacking frame after a blow
+MON_DAMAGE = 6              # a blow's damage (not a factor of HP_MAX: the last blow takes more than is left)
+HP_MAX = 40                 # the player's health (the HUD's bar is as many pixels wide)
+
 # ---- the HUD: a bar of HUD_H rows under the view, drawn from one image bank (hud_image)
 HUD_H = 16
 HUD_PEN = 3                 # the bar's pen; its text is pen 0
@@ -103,6 +118,11 @@ HUD_MINI_ROW = 16           # map k's minimap at lines 16k..16k+15
 HUD_DIR_ROW = 32            # heading d (0 east, 1 south-east ... 7 north-east) at lines DIR_W * d ..
 HUD_PROMPT_ROW = 48         # the prompt at lines 0 .., nothing (the bar) at lines PROMPT_W ..
 HUD_DOT_ROW = 64            # line 0: the player's dot, pen 0
+HUD_HP_ROW = 80             # the health bar: lines 0..HP_MAX-1 full, HP_MAX..2*HP_MAX-1 empty
+HP_LABEL_X = 54             # "HP" on the bar (24 columns), then the health bar
+HP_X = 80
+HP_ROWS = (4, 12)           # the bar's rows in the HUD
+HP_PENS = (0, 2)            # its full part's pen and its empty part's
 FONT = ART / "font.txt"
 
 # ---- music
@@ -298,17 +318,25 @@ class Map:
 
 
 def sprite_art() -> list[list[list[int]]]:
-    """art/sprite1.txt, sprite2.txt ...: by sprite type, from 1, until one is missing."""
+    """art/sprite1.txt, sprite2.txt ...: by sprite type, from 1, until one is missing; then
+    the monster's frames, art/monster1.txt .. (types mon_type() ..)."""
     out = []
     while (ART / f"sprite{len(out) + 1}.txt").exists():
         out.append(read_art(ART / f"sprite{len(out) + 1}.txt", SPR_W, SPR_H))
+    for f in range(1, MON_FRAMES + 1):
+        out.append(read_art(ART / f"monster{f}.txt", SPR_W, SPR_H))
     return out
+
+
+def mon_type() -> int:
+    """The monster's first frame's sprite type: after the sprite<n>.txt types."""
+    return len(sprite_art()) - MON_FRAMES + 1
 
 
 def load_maps() -> dict[str, Map]:
     """Every maps/*.txt: 16 rows of 16 cells."""
     types = len(walls())
-    sprite_types = len(sprite_art())
+    sprite_types = mon_type() - 1
     maps = {}
     for path in sorted(MAPS.glob("*.txt")):
         rows = [ln.rstrip("\n") for ln in path.read_text().splitlines()
@@ -323,6 +351,9 @@ def load_maps() -> dict[str, Map]:
                     if t > sprite_types:
                         sys.exit(f"{path.name}:{y + 1}: sprite type {t} has no art/sprite{t}.txt")
                     sprites.append((x, y, t))
+                    v = 0
+                elif ch == "M":
+                    sprites.append((x, y, mon_type()))
                     v = 0
                 elif ch == "D":
                     if x in (0, 15) or y in (0, 15):
@@ -464,6 +495,10 @@ def hud_image() -> bytes:
     for d, name in enumerate(["E", "SE", "S", "SW", "W", "NW", "N", "NE"]):
         text(name, DIR_W * d, HUD_DIR_ROW, DIR_W)
     text("A:OPEN", 0, HUD_PROMPT_ROW, PROMPT_W)
+    text("HP", HP_LABEL_X, HUD_BAR_ROW, 24)
+    for x in range(2 * HP_MAX):
+        for y in range(*HP_ROWS):
+            img[x][HUD_HP_ROW + y] = HP_PENS[x >= HP_MAX]
     img[0][HUD_DOT_ROW] = 0
     out = bytearray()
     for line in img:
@@ -559,6 +594,20 @@ def generate() -> str:
         f"HUD_DIR_ROW = {HUD_DIR_ROW}",
         f"HUD_PROMPT_ROW = {HUD_PROMPT_ROW}",
         f"HUD_DOT_ROW = {HUD_DOT_ROW}",
+        f"HUD_HP_ROW = {HUD_HP_ROW}",
+        f"HP_X = {HP_X}                     ;   and the health bar",
+        f"HP_MAX = {HP_MAX}                    ; the player's health",
+        f"MON_TYPE = {mon_type()}                   ; the monster's sprite types: walking (2),",
+        f"MON_ATTACK = {mon_type() + 2}                 ;   attacking,",
+        f"MON_DEAD = {mon_type() + 3}                   ;   dead",
+        f"MON_STEP = {MON_STEP}                   ; its step a tick on each axis, 1/256 cells",
+        f"MON_REACH = ${MON_REACH:02X}               ; how near it comes, on one axis or the other",
+        f"MON_RANGE = ${MON_RANGE:02X}               ; nearer than this on both, it attacks",
+        f"MON_HP = {MON_HP}                     ; shots it takes",
+        f"MON_WINDUP = {MON_WINDUP}                ; ticks to its first blow,",
+        f"MON_RATE = {MON_RATE}                  ;   between blows,",
+        f"MON_SHOW = {MON_SHOW}                    ;   and showing a blow",
+        f"MON_DAMAGE = {MON_DAMAGE}                  ; a blow's damage",
         f"MAX_DOORS = {MAX_DOORS}                  ; doors in a map, at most",
         f"DOOR_CELL = ${DOOR_CELL:02X}               ; a door's cell value: DOOR_CELL + its number",
         f"DOOR_STEP = {DOOR_STEP}                  ; how far a door slides a tick, 1/256 cells",
