@@ -18,7 +18,7 @@ opened (or LOCKED). It runs at 60 frames a
 second standing still and a steady 30 while moving, in the emulator. See `docs/plan.md`
 for the design, the measurements and what comes next.
 
-Controls: Left and Right turn, Up and Down walk, A opens a door, B shoots, Sound mutes.
+Controls: Left and Right turn, Up and Down walk, A opens a door, B shoots, C shows the frame rate, Sound mutes.
 
 ## Building
 

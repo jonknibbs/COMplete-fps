@@ -464,6 +464,22 @@ and takes the key back; two pictures blessed after looking, the dark door near a
 Every check was tried against a broken copy of its code (15 ways) and fails.
 `monster-pack` and `monster-door` share the map and still pass.
 
+## The frame-rate counter (done)
+
+C (P1 bit 1, read into `pad` bit 5 in Pause's place) shows or hides the frame rate in the
+HUD, in the heading's place: `hud_state` counts, once each 60 Timer1 ticks (`fps_t`), the
+frames drawn since the last count (`draws`' low byte against `fps_d`) into `fps`, and
+while `fps_on` sets `hud_dir` to $80 + `fps`, so the HUD's usual comparison with the pages'
+records draws it when it changes. The two digits (the rounds' routine, now `digits`) start
+at `FPS_X`, 4 columns left of the heading, clear of "HP"; the heading blanks those columns
+when it comes back. 0 until the first second has been counted.
+
+**RAM:** 4 bytes: `ram_end` is `$F7E9`, 23 bytes to spare.
+
+**Tests:** `fps` (hidden at the start; shown, 60 standing and 30 turning, in both pages'
+records; hidden again, the heading back; two pictures blessed after looking). Every check
+was tried against a broken copy of its code (6 ways) and fails.
+
 ## Later
 
 More wall and sprite types, which need cart space first: the 2M cart is full to `$F9`
@@ -471,8 +487,7 @@ More wall and sprite types, which need cart space first: the 2M cart is full to 
 the door's, but costs too much on every wall); a second bank for maps; monsters that open
 doors, and more kinds of them; a gun to see; doors set into the cell (Wolfenstein's) and
 door frames; a release cart name; more tunes (one a map); faster casting (above); a menu
-and level select; multiplayer co-op; an external level creator; an option to show an FPS
-counter (draws a second, counted against Timer1 ticks, in the HUD).
+and level select; multiplayer co-op; an external level creator.
 
 Done: the menu icon, `art/icon.txt` (64x64 characters, one per pixel), packed by
 `tools/tables.py` into an image bank of its own (`$24`) and named by `.icon` in

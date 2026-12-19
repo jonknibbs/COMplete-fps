@@ -32,6 +32,7 @@ PAD_DOWN = 1
 PAD_LEFT = 2
 PAD_RIGHT = 3
 PAD_B = 4
+PAD_C = 5                       ; (in Pause's place)
 PAD_SOUND = 6
 PAD_A = 7
 

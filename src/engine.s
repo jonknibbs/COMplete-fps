@@ -102,12 +102,15 @@ tick_irq:
         mov P2, #$7F
         mov r0, P0              ; U D L R Menu Pause Sound A
         com r0
-        mov r1, P1              ; B in bit 0
+        mov r1, P1              ; B, C in bits 0-1
         mov P2, #$FF
         bclr r0, #PAD_B         ; B in Menu's place
         bbs r1, #0, .nob        ; (active low)
         bset r0, #PAD_B
-.nob:
+.nob:   bclr r0, #PAD_C         ; C in Pause's
+        bbs r1, #1, .noc
+        bset r0, #PAD_C
+.noc:
         mov pads(rr2), r0
         jmp IRQ_TAIL
 

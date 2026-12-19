@@ -104,6 +104,10 @@ kills:       .ds 1              ; monsters killed (mod 256)
 ammo:        .ds 1              ; the player's rounds, 0-AMMO_MAX
 keys:        .ds 1              ; keys the player holds (each opens every locked door)
 locks:       .ds 1              ; the doors still locked: bit n, door n (MAP_LOCKS at the start)
+fps_on:      .ds 1              ; 1: the HUD shows the frame rate, in the heading's place (C)
+fps:         .ds 1              ; frames drawn in the last whole second of Timer1 ticks,
+fps_t:       .ds 1              ;   which ended at tick fps_t,
+fps_d:       .ds 1              ;   when draws' low byte was fps_d
 
 hud0:        .ds 6              ; and the HUD's hud_dir, hud_door, hud_cell, hp, ammo, keys
 hud1:        .ds 6              ;   ($FF: not drawn)

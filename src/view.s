@@ -3,9 +3,17 @@
 
 ; ----------------------------------------------------------------- one tick of logic
 ; Left and Right turn TURN a tick; Up walks WALK forward, Down as far back; the player takes
-; the pickups they reach (src/pickups.s); B shoots and the monsters move (src/monsters.s); A opens a door (src/doors.s), and the doors move; then the
-; sound (src/sound.s). Health run out, the level starts again.
+; the pickups they reach (src/pickups.s); B shoots and the monsters move (src/monsters.s);
+; A opens a door (src/doors.s), and the doors move; then the
+; sound (src/sound.s). Health run out, the level starts again. C shows or hides the frame
+; rate.
 update: call read_input
+        mov r0, pad_new
+        bbc r0, #PAD_C, .pose
+        mov r0, fps_on
+        xor r0, #1
+        mov fps_on, r0
+.pose:
         movw rr0, px            ; where the player was: footsteps or a bump
         movw ox, rr0
         movw rr0, py

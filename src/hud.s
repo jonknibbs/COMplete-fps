@@ -7,16 +7,33 @@
 ; holds (`hud0`, `hud1`: the heading, the prompt, the player's cell, the health, the rounds,
 ; the keys; $FF: not drawn yet).
 
-; What the HUD shows now, into hud_dir (0 east, 1 south-east ... 6 north, 7 north-east),
-; hud_door (1: show the prompt, 2: "LOCKED", a locked door and no key) and hud_cell (the
+; What the HUD shows now, into hud_dir (0 east, 1 south-east ... 6 north, 7 north-east;
+; with fps_on, $80 + the frame rate instead), hud_door (1: show the prompt, 2: "LOCKED", a locked door and no key) and hud_cell (the
 ; player's cell, y * 16 + x).
 hud_state:
-        mov r0, pa              ; the nearest eighth: (pa + 16) / 32
+        mov r0, ticks           ; a second since the last count: the frames drawn in it
+        mov r1, fps_t
+        sub r0, r1
+        cmp r0, #60
+        br c, .head
+        add r1, #60
+        mov fps_t, r1
+        mov r0, draws + 1
+        mov r1, fps_d
+        mov fps_d, r0
+        sub r0, r1
+        mov fps, r0
+.head:  mov r0, pa              ; the nearest eighth: (pa + 16) / 32
         add r0, #16
         swap r0
         srl r0
         and r0, #7
-        mov hud_dir, r0
+        mov r1, fps_on
+        cmp r1, #0
+        br z, .dir
+        mov r0, fps
+        or r0, #$80
+.dir:   mov hud_dir, r0
         mov r0, py
         swap r0
         mov r1, px
@@ -61,6 +78,16 @@ hud:    movw rr12, #hud0
         cmp r0, r1
         br z, .door
         mov @rr12, r0
+        bbc r0, #7, .head
+        and r0, #$7F            ; the frame rate, in the heading's place (from FPS_X, apart
+        mov r6, #FPS_X          ;   from "HP")
+        call digits
+        br .door
+.head:  push r0                 ; the frame rate's first columns blank, if it was there
+        mov r1, #10
+        mov r6, #FPS_X
+        call digit
+        pop r0
         clr r2                  ; heading d: lines DIR_W * d ..
         mov r3, r0
         mult rr2, #DIR_W
@@ -138,21 +165,8 @@ hud:    movw rr12, #hud0
         cmp r0, r1
         br z, .key
         mov 4(rr12), r0
-        clr r1                  ; r1 = tens, r0 = ones
-.ten:   cmp r0, #10
-        br c, .tens
-        sub r0, #10
-        inc r1
-        br .ten
-.tens:  push r0
-        cmp r1, #0
-        br nz, .t
-        mov r1, #10             ; none: the blank
-.t:     mov r6, #AMMO_X
-        call digit
-        pop r1
-        mov r6, #AMMO_X + 12
-        call digit
+        mov r6, #AMMO_X
+        call digits
 .key:   mov r0, keys            ; the key's icon, or none
         mov r1, 5(rr12)
         cmp r0, r1
@@ -169,6 +183,30 @@ hud:    movw rr12, #hud0
         mov r7, #HUD_Y
         call blit
 .done:  ret
+
+; Number r0 (0-99) as two digits from screen column r6 of the HUD, the tens blank under
+; 10. Uses r0-r7.
+FPS_X = DIR_X - 4
+        .if FPS_X < MINI_X + 16
+        .error "the frame rate over the map"
+        .endif
+
+digits: clr r1                  ; r1 = tens, r0 = ones
+.ten:   cmp r0, #10
+        br c, .tens
+        sub r0, #10
+        inc r1
+        br .ten
+.tens:  push r0
+        push r6
+        cmp r1, #0
+        br nz, .t
+        mov r1, #10             ; none: the blank
+.t:     call digit
+        pop r6
+        pop r1
+        add r6, #12
+        jmp digit
 
 ; Digit r1 (10: a blank) at screen column r6 of the HUD. Uses r2-r5, r7.
 digit:  clr r2
