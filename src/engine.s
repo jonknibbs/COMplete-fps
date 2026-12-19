@@ -1,0 +1,108 @@
+; Boot, the Timer1 tick, the main loop (logic per tick, one draw per frame, double
+; buffered), input. The patterns are Starfall's (the studio's examples/asm/starfall).
+
+; The BIOS maps the header's bank ($20) at MMU2, 4000-5FFF, and calls 4020 with a message in
+; r2: 0 is run. Return from anything else (3, init, comes at power-on and at launch).
+        .bank $20
+        .org $4020
+entry:  cmp r2, #0
+        br z, start
+        ret
+
+start:  di
+        movw rr0, #tick_irq     ; take over Timer1: the vector, then the handler's bank
+        movw TIMER1_VECTOR, rr0
+        mov TIMER1_BANK, #bank(tick_irq)
+        mov TM1D, #TICK_LIMIT   ; the limit first: writing TM1C restarts the count
+        mov TM1C, #TICK_SELECT
+        mov IE0, #IE0_RUN
+        mov IE1, #IE1_RUN
+        movw rr0, #ram_start    ; clear our RAM
+        clr r2
+.clr:   mov (rr0)+, r2
+        cmpw rr0, #ram_end
+        br nz, .clr
+        call clear_screen
+        bclr LCDC, #6           ; show page 0 and draw on page 1 first
+        mov r0, #1
+        mov back_page, r0
+        ei
+
+; ----------------------------------------------------------------- the main loop
+; Run the logic once for every tick since the last frame (at most MAX_CATCH_UP, so a slow
+; frame doesn't change the game's speed), draw the back page, wait for vblank, flip.
+main:   mov r0, ticks
+        mov r1, done_ticks
+        mov r2, r0
+        sub r2, r1              ; ticks due (8-bit, so it wraps correctly)
+        br z, main
+        cmp r2, #MAX_CATCH_UP + 1
+        br c, .run
+        mov r2, #MAX_CATCH_UP   ; too far behind: drop the rest
+        mov r1, r0
+        sub r1, r2
+.run:   add r1, r2
+        mov done_ticks, r1
+        mov due, r2
+.tick:  call update
+        mov r0, due
+        dec r0
+        mov due, r0
+        br nz, .tick
+        call render
+        call wait_vblank
+        mov r0, back_page       ; show the page just drawn, draw on the other
+        cmp r0, #0
+        br z, .show0
+        bset LCDC, #6
+        clr r0
+        br .flip
+.show0: bclr LCDC, #6
+        mov r0, #1
+.flip:  mov back_page, r0
+        movw rr0, draws
+        incw rr0
+        movw draws, rr0
+        br main
+
+; Timer1, through the BIOS's stub, which has switched to register bank $38 (so r0 here is
+; not the main loop's r0) and saved MMU2. It must sit in 4000-5FFF: the stub maps only MMU2.
+tick_irq:
+        mov r0, ticks
+        inc r0
+        mov ticks, r0
+        jmp IRQ_TAIL
+
+; Wait for the LCD's vblank request (IR0 bit 0), or 2 ticks if it never comes.
+wait_vblank:
+        mov r1, ticks
+        add r1, #2
+        bclr IR0, #0
+.w:     bbs IR0, #0, .done
+        mov r0, ticks
+        cmp r0, r1
+        br nz, .w
+.done:  ret
+
+; The buttons into `pad` (held) and `pad_new` (pressed since the last tick), 1 = pressed.
+read_input:
+        mov P1, #$FF
+        mov P2, #$7F
+        mov r0, P0
+        com r0
+        mov P2, #$FF
+        mov r3, pad
+        com r3
+        and r3, r0
+        mov pad_new, r3
+        mov pad, r0
+        ret
+
+; Both VRAM pages to pen 0.
+clear_screen:
+        movw rr0, #VRAM0
+        clr r2
+.c:     mov (rr0)+, r2
+        cmpw rr0, #VRAM_END
+        br nz, .c
+        ret

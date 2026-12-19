@@ -1,0 +1,13 @@
+# The cart boots on the open BIOS, takes over Timer1 and draws the test scene at phase 0:
+# light walls rising from x 0, dark ones falling from x 64, light again from x 128, over
+# a pen-1 floor and a pen-0 ceiling (hash blessed after looking, 2026-12-19; it changes when
+# the test scene does).
+description = "Boot: Timer1 taken over, the test scene drawn at phase 0"
+open_bios = true
+frames = 30
+
+[[check]]
+frame = 30
+hash = "3346DA6E"
+not_blank = true
+ram = ["0102=hi(tick_irq)", "0103=lo(tick_irq)", "@phase=00"]

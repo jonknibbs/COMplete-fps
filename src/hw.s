@@ -1,0 +1,29 @@
+; The machine: screen, timing, input and BIOS constants. See the studio's docs/assembly.md.
+
+; --- the screen: 200x160, 4 pens (0 lightest, 3 darkest). VRAM is column-major: a column
+; is 40 bytes, a byte holds 4 vertical pixels, the top one in bits 7-6.
+SCREEN_W = 200
+SCREEN_H = 160
+VRAM0 = $A000                   ; VRAM page 0 (write-only); page 1 is $2000 higher
+VRAM_END = $E000
+PAGE1 = $2000                   ; VRAM page 1 - page 0
+COLUMN = 40                     ; VRAM bytes in a screen column
+
+; --- timing: Timer1 ticks 60 times a second
+TICK_SELECT = $81               ; TM1C: Timer1 on, prescaler selection 1
+TICK_LIMIT = 81                 ; TM1D: 60.3 Hz in the emulator's clock model
+MAX_CATCH_UP = 4                ; logic ticks run per frame at most
+IE0_RUN = $00                   ; LCDC (vblank) and DMA requests are polled, not taken
+IE1_RUN = $50                   ; Timer1 (our tick) and the clock timer (the BIOS's clock)
+
+; --- input bits in `pad` (U D L R Menu Pause Sound A)
+PAD_UP = 0
+PAD_DOWN = 1
+PAD_LEFT = 2
+PAD_RIGHT = 3
+PAD_A = 7
+
+; --- the BIOS
+IRQ_TAIL = $2142                ; how a Timer1 handler returns (restores MMU2, iret)
+TIMER1_VECTOR = $0102           ; the RAM vector the BIOS's Timer1 stub calls through
+TIMER1_BANK = $A6               ; and the memory bank it maps at MMU2 first
