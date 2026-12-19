@@ -1,0 +1,24 @@
+; The lobby map's upper hall from (6.25, 3.5), facing east at the shut door (7, 3), a
+; monster far behind it at (14.5, 3.5).
+GAME_BANK = bank(map_lobby)
+START_X = $0640
+START_Y = $0380
+START_ANGLE = $00
+DOOR_START = $00                ; how far open every door starts ($FF: open)
+MUSIC_ON = 0                    ; 1: the music plays (test carts: 0, so effects are heard alone)
+START_AMMO = 12                 ; rounds at the start (a shot takes one)
+
+        .include "../../src/hw.s"
+        .include "../../src/tables.s"
+        .include "../../src/ram.s"
+        .include "../../src/engine.s"
+        .include "../../src/view.s"
+        .include "../../src/cast.s"
+        .include "../../src/sprites.s"
+        .include "../../src/doors.s"
+        .include "../../src/hud.s"
+        .include "../../src/sound.s"
+        .include "../../src/music.s"
+        .include "../../src/monsters.s"
+        .include "../../src/pickups.s"
+        .include "../../out/strips.s"     ; the wall and sprite strips (tools/tables.py)

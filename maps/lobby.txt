@@ -1,0 +1,21 @@
+; Two rooms for monster tests. Above, a door at (7, 3) and a monster far behind it at
+; (14.5, 3.5): from the lobby-door cart (0640 0380, facing east at the door) A opens the
+; door, the monster wakes on sight, and by the time it reaches the door it has shut again:
+; it opens it. Below, a brute at (8.5, 10.5) (the brute cart: 0280 0A80, facing east), with
+; potted plants and stone columns about. Neither room sees into the other.
+################
+#......#.......#
+#......#.......#
+#......D......M#
+#......#.......#
+################
+#..............#
+#.c..........d.#
+#..............#
+#..............#
+#.......N......#
+#..............#
+#..............#
+#.d..........c.#
+#..............#
+################

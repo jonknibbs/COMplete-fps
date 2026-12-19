@@ -65,10 +65,7 @@ doors:  mov r0, pad_new
         mov r0, #DOOR_WAIT      ; open: wait again
         mov dwait(rr8), r0
         br .tick
-.start: mov r0, #1              ; shut or shutting: open
-        mov dmove(rr8), r0
-        mov r0, #SFX_SLIDE
-        call play_sfx
+.start: call start_open          ; shut or shutting: open
 .tick:  clr r8                  ; rr8 = the door
         clr r9
 .each:  mov r0, ndoors
@@ -141,6 +138,33 @@ doors:  mov r0, pad_new
         mov r0, #SFX_CLUNK
         call play_sfx
         jmp .next
+
+; Door rr8 starts to open, with its slide sound. Uses r0-r3.
+start_open:
+        mov r0, #1
+        mov dmove(rr8), r0
+        mov r0, #SFX_SLIDE
+        jmp play_sfx
+
+; A monster's step stopped in cell (r2 x, r3 y): if it is a door, shut or closing and not
+; locked, the monster opens it (it walks on once the door is all the way open). Uses
+; r0-r3, r8, r9.
+knock:  mov r9, r3
+        swap r9
+        or r9, r2
+        clr r8
+        mov r0, GAME_MAP + MAP_SOLID(rr8)
+        bbc r0, #7, .no
+        and r0, #$7F
+        mov r9, r0
+        call lock_of
+        br nz, .no              ; locked: it stays shut
+        mov r0, dmove(rr8)
+        cmp r0, #0
+        br z, start_open
+        cmp r0, #3
+        br z, start_open
+.no:    ret
 
 ; Z clear when door r9 is still locked (`locks`); r1 its bit. Uses r0, r1.
 lock_of:

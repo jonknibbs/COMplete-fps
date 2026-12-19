@@ -3,13 +3,13 @@
 An experiment: a first-person ray caster for the Tiger Game.com, written in SM8521 assembly
 and built with [Game.com Studio](https://github.com/jonknibbs/gc-complete-studio)'s assembler, `gcs asm`.
 
-Status: milestones 0-3 done, textured walls, sprites, doors, a HUD, sound effects, music, monsters, pickups, and keys and locked doors. The cart casts 100 rays a frame
+Status: milestones 0-3 done, textured walls, sprites, doors, a HUD, sound effects, music, monsters (two kinds) that open doors, pickups, and keys and locked doors. The cart casts 100 rays a frame
 through a 16x16 map (a DDA in 8.8 fixed point, no fisheye) and draws the walls with the DMA
 blitter from precomputed textured strips (brick, riveted panels, stone, wood and a grate), copying only the
 columns that changed, then the sprites (a barrel, a lamp) over them, far to near, hidden
 where a wall is nearer; the D-pad walks the player around, sliding along walls, and A
 opens the door ahead, which slides aside and shuts again after a few seconds. Monsters wait
-until they see the player, then come at them and strike; B shoots the one in the middle
+until they see the player, then come at them, opening doors in their way, and strike; B shoots the one in the middle
 of the view (three shots kill one; a shot takes a round), and when the player's health runs
 out the level starts again. Health packs and boxes of rounds lie about, taken by walking
 over them; a locked door opens only for the player holding a key. A bar under the view shows the level's map with the player on it, the way they

@@ -1,6 +1,6 @@
 # A box of rounds is left while the player has AMMO_MAX (tests/carts/pickup-full.s: the
 # lair facing south, START_AMMO 99): walking south they stand on it (y $0D30, within
-# PICK_REACH of its 13.5) and it stays (type 10). One shot (98 rounds) and it is of use: taken
+# PICK_REACH of its 13.5) and it stays (type 14). One shot (98 rounds) and it is of use: taken
 # at once (type 0, SFX_PICKUP), the rounds 98 + 8 held to AMMO_MAX: 99 ($63).
 description = "Pickups: rounds left when full; taken up to AMMO_MAX"
 source = "tests/carts/pickup-full.s"
@@ -10,8 +10,8 @@ press = ["10:up:100", "120:b:3"]
 
 [[check]]
 frame = 112
-ram = ["@py=0D30", "@ammo=63", "@stype=0505090A"]
+ram = ["@py=0D30", "@ammo=63", "@stype=05050D0E"]
 
 [[check]]
 frame = 125
-ram = ["@ammo=63", "@stype=05050900", "@sfx=09"]
+ram = ["@ammo=63", "@stype=05050D00", "@sfx=09"]

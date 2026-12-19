@@ -17,8 +17,9 @@ this module, so the model and the cart read the same tables.
   The rays and walking see it as $80 + its number (0-7, in reading order).
 - Sprites are art/sprite<type>.txt: 16 rows of 8 characters as the walls, '.' (pen 0)
   see-through. A sprite is one cell wide and tall, like a wall.
-- 'M' is a monster: a sprite (empty to the rays and to walking: it moves) whose frames,
-  art/monster1-4.txt, are the sprite types after the sprite<n>.txt ones (MON_TYPE ..).
+- 'M' is a monster and 'N' a brute (MON_KINDS): sprites (empty to the rays and to walking:
+  they move) whose frames, art/monster1-4.txt and brute1-4.txt, are the sprite types after
+  the sprite<n>.txt ones (MON_TYPE .., 4 a kind), with their kind's stats in mon_kinds.
 - '+' is a health pack, '*' a box of rounds and 'K' a key: pickups, sprites (walked over)
   of types PICK_TYPE .. after the monster's (art/health.txt, ammo.txt, key.txt)
   (spr_base: each sprite type's first image bank).
@@ -105,15 +106,19 @@ SCALE_CAP = 0x7FFF          # rays a cell at a distance (8.8), capped like half-
 
 # ---- monsters: 'M' in a map, a sprite that walks at the player once it has seen them
 MON_FRAMES = 4              # art/monster1.txt ...: walking (2), attacking, dead
-MON_STEP = 6                # how far it walks a tick on each axis, 1/256 cells (half WALK)
+MON_KINDS = (               # by kind: its art (art/<name>1-4.txt), its map letter, its health
+    ("monster", "M", 3, 6, 6),   #   (shots), its step (1/256 cells a tick on each axis) and its
+    ("brute", "N", 6, 4, 10),    #   blow's damage. The first kind's are MON_HP .. below.
+)
+MON_STEP = MON_KINDS[0][3]  # the first kind's step a tick on each axis (half WALK)
 MON_REACH = 0xC0            # it and the player (or another monster) stay this far apart on
                             #   one axis or the other, 1/256 cells
 MON_RANGE = 0xD0            # it attacks the player nearer than this on both axes
-MON_HP = 3                  # shots it takes
+MON_HP = MON_KINDS[0][2]    # the first kind's shots to kill
 MON_WINDUP = 20             # ticks from coming in range to its first blow
 MON_RATE = 45               # ticks between blows
 MON_SHOW = 8                # ticks it shows its attacking frame after a blow
-MON_DAMAGE = 6              # a blow's damage (not a factor of HP_MAX: the last blow takes more than is left)
+MON_DAMAGE = MON_KINDS[0][4]  # the first kind's blow (not a factor of HP_MAX: the last blow takes more than is left)
 HP_MAX = 40                 # the player's health (the HUD's bar is as many pixels wide)
 
 # ---- pickups: '+' a health pack, '*' a box of ammunition, taken by walking over them
@@ -359,8 +364,9 @@ def sprite_art() -> list[list[list[int]]]:
     out = []
     while (ART / f"sprite{len(out) + 1}.txt").exists():
         out.append(read_art(ART / f"sprite{len(out) + 1}.txt", SPR_W, SPR_H))
-    for f in range(1, MON_FRAMES + 1):
-        out.append(read_art(ART / f"monster{f}.txt", SPR_W, SPR_H))
+    for name, *_ in MON_KINDS:
+        for f in range(1, MON_FRAMES + 1):
+            out.append(read_art(ART / f"{name}{f}.txt", SPR_W, SPR_H))
     for name in PICK_ART:
         out.append(read_art(ART / f"{name}.txt", SPR_W, SPR_H))
     return out
@@ -368,12 +374,12 @@ def sprite_art() -> list[list[list[int]]]:
 
 def mon_type() -> int:
     """The monster's first frame's sprite type: after the sprite<n>.txt types."""
-    return len(sprite_art()) - MON_FRAMES - len(PICK_ART) + 1
+    return len(sprite_art()) - MON_FRAMES * len(MON_KINDS) - len(PICK_ART) + 1
 
 
 def pick_type() -> int:
     """The first pickup's sprite type (the health pack's; the ammunition's after it)."""
-    return mon_type() + MON_FRAMES
+    return mon_type() + MON_FRAMES * len(MON_KINDS)
 
 
 def sets_of(t: int) -> int:
@@ -415,8 +421,9 @@ def load_maps() -> dict[str, Map]:
                         sys.exit(f"{path.name}:{y + 1}: sprite type {t} has no art/sprite{t}.txt")
                     sprites.append((x, y, t))
                     v = 0
-                elif ch == "M":
-                    sprites.append((x, y, mon_type()))
+                elif ch in "".join(k[1] for k in MON_KINDS):
+                    kind = [k[1] for k in MON_KINDS].index(ch)
+                    sprites.append((x, y, mon_type() + MON_FRAMES * kind))
                     v = 0
                 elif ch in "+*K":
                     sprites.append((x, y, pick_type() + "+*K".index(ch)))
@@ -742,7 +749,12 @@ def generate() -> str:
         f"MON_WINDUP = {MON_WINDUP}                ; ticks to its first blow,",
         f"MON_RATE = {MON_RATE}                  ;   between blows,",
         f"MON_SHOW = {MON_SHOW}                    ;   and showing a blow",
-        f"MON_DAMAGE = {MON_DAMAGE}                  ; a blow's damage",
+        f"MON_DAMAGE = {MON_DAMAGE}                  ; a blow's damage (the first kind's)",
+        f"MON_FRAMES = {MON_FRAMES}                  ; a monster kind's frames (sprite types),",
+        f"MON_KIND_N = {len(MON_KINDS)}                  ; monster kinds: mon_kinds holds each one's",
+        "MK_HP = 0                       ;   health,",
+        "MK_STEP = 1                     ;   step,",
+        "MK_DAMAGE = 2                   ;   and blow's damage",
         f"PICK_TYPE = {pick_type()}                  ; the pickups' sprite types: a health pack,",
         f"PICK_AMMO = {pick_type() + 1}                  ;   a box of ammunition",
         f"PICK_KEY = {pick_type() + 2}                   ;   a key",
@@ -813,6 +825,11 @@ def generate() -> str:
         "",
     ]
     out += [
+        ";; ---- by monster kind (MON_KINDS: its frames MON_TYPE + 4 * kind ..): its health, its",
+        ";; step a tick (1/256 cells, each axis), its blow's damage, and a byte unused",
+        "mon_kinds:",
+        *[f"        .db {hp}, {step}, {dmg}, 0" for _, _, hp, step, dmg in MON_KINDS],
+        "",
         ";; ---- by sprite type from 1: the DMBR of its first strips (each type's strips take",
         ";; SET_BANKS image banks)",
         "spr_base:",

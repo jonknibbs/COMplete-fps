@@ -1,5 +1,5 @@
 # Pickups (src/pickups.s) and rounds, on the lair map facing south (tests/carts/pickup.s): a
-# health pack (type 9) 4 cells ahead, a box of rounds (type 10) behind it, placed as
+# health pack (type 13) 4 cells ahead, a box of rounds (type 14) behind it, placed as
 # tools/model.py lair 0280 0880 40 places them. The player starts with START_AMMO (12)
 # rounds, shown in the HUD (both pages' records). Thirteen presses of B: twelve shots
 # (SFX_SHOT) use them up and the thirteenth only clicks (SFX_CLICK 10): sfx_played 13. Then
@@ -24,17 +24,17 @@ ram = ["@ammo=00", "@sfx=0A", "@sfx_played=0D", "@hud0=0200822800", "@hud1=02008
 
 [[check]]
 frame = 205
-ram = ["@py=0BEC", "@sproj=00000000000000007F00640D37174E00", "@stype=0505090A"]
+ram = ["@py=0BEC", "@sproj=00000000000000007F00640D37174E00", "@stype=05050D0E"]
 
 [[check]]
 frame = 215
-ram = ["@py=0C7C", "@stype=0505090A", "@hp=28", "@ammo=00"]
+ram = ["@py=0C7C", "@stype=05050D0E", "@hp=28", "@ammo=00"]
 
 [[check]]
 frame = 225
-ram = ["@sfx=09", "@stype=05050900", "@ammo=08"]
+ram = ["@sfx=09", "@stype=05050D00", "@ammo=08"]
 
 [[check]]
 frame = 240
-ram = ["@py=0D3C", "@ammo=08", "@hp=28", "@stype=05050900", "@sproj=00000000000000000000000000000000",
+ram = ["@py=0D3C", "@ammo=08", "@hp=28", "@stype=05050D00", "@sproj=00000000000000000000000000000000",
        "@hud0=0200D22808", "@hud1=0200D22808"]

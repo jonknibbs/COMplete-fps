@@ -1,0 +1,22 @@
+# Monsters open a closing door too (tests/carts/lobby-door.s, as monster-opens): A opens the
+# door at frame 20, and again at 110 while it waits, so it starts to slide shut just as the
+# monster comes. By 300 it is closing (dmove 3) with the monster at x $0856; at 310 the
+# monster has stopped at $0844 and opened it again (dmove 1, dopen up from $AF), and it
+# walks through to stop MON_REACH from the player at $0700 (src/doors.s, knock).
+description = "Monsters: one opens a door that is closing"
+source = "tests/carts/lobby-door.s"
+open_bios = true
+frames = 380
+press = ["20:a:3", "110:a:3"]
+
+[[check]]
+frame = 300
+ram = ["@dmove=03", "@dopen=AF", "@spx=0856"]
+
+[[check]]
+frame = 310
+ram = ["@dmove=01", "@dopen=C7", "@spx=0844"]
+
+[[check]]
+frame = 380
+ram = ["@dmove=02", "@dopen=FF", "@spx=0700", "@spy=0380"]

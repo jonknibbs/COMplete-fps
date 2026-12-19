@@ -74,10 +74,14 @@ sprites_init:
         movw spy(rr4), rr0
         mov r0, GAME_MAP + MAP_SPRITES + 3(rr2)
         mov stype(rr6), r0
-        clr r1
+        clr r1                  ; a monster (a kind's first frame): its kind's health
         cmp r0, #MON_TYPE
-        br nz, .hp
-        mov r1, #MON_HP
+        br c, .hp
+        cmp r0, #MON_TYPE + MON_FRAMES * MON_KIND_N
+        br nc, .hp
+        mov r1, #MK_HP
+        call stat_of
+        mov r1, r0
 .hp:    mov mhp(rr6), r1
         mov r1, #MON_WINDUP
         mov mtime(rr6), r1
@@ -132,7 +136,11 @@ monster:
 .wake:  mov r0, mhp(rr14)
         or r0, #$80
         mov mhp(rr14), r0
-.x:     movw rr0, px            ; a step towards the player on x
+.x:     mov r0, stype(rr14)     ; a step towards the player on x, its kind's
+        mov r1, #MK_STEP
+        call stat_of
+        mov mstep_n, r0
+        movw rr0, px
         movw rr2, spx(rr12)
         subw rr0, rr2
         call step_of
@@ -146,8 +154,15 @@ monster:
         br .xp
 .xl:    subw rr2, #RADIUS
 .xp:    mov r3, spy(rr12)       ; in its row
+        push r2
+        push r3
         call cell
-        br nz, .y
+        pop r3
+        pop r2
+        br z, .xfree
+        call knock              ; a door in the way: it opens it
+        br .y
+.xfree:
         movw rr2, spy(rr12)
         call crowded
         br nz, .y
@@ -169,8 +184,15 @@ monster:
 .yl:    subw rr2, #RADIUS
 .yp:    mov r3, r2              ; the point's row, in its column
         mov r2, spx(rr12)
+        push r2
+        push r3
         call cell
-        br nz, .near
+        pop r3
+        pop r2
+        br z, .yfree
+        call knock
+        br .near
+.yfree:
         movw rr2, rr0
         movw rr0, spx(rr12)
         call crowded
@@ -193,8 +215,12 @@ monster:
         mov r0, mtime(rr14)     ; in range: a blow when its time comes
         dec r0
         br nz, .wait
+        mov r0, stype(rr14)     ; its kind's damage
+        mov r1, #MK_DAMAGE
+        call stat_of
+        mov r1, r0
         mov r0, hp
-        sub r0, #MON_DAMAGE
+        sub r0, r1
         br nc, .hurt
         clr r0
 .hurt:  mov hp, r0
@@ -205,11 +231,16 @@ monster:
         br .frame
 .far:   mov r0, #MON_WINDUP     ; out of range: wind up again
         mov mtime(rr14), r0
-.frame: mov r1, #MON_ATTACK     ; its art: striking MON_SHOW ticks after a blow,
+.frame: mov r2, stype(rr14)     ; its kind's frames from r2
+        sub r2, #MON_TYPE
+        and r2, #$FC
+        add r2, #MON_TYPE
+        mov r1, r2              ; its art: striking MON_SHOW ticks after a blow,
+        add r1, #MON_ATTACK - MON_TYPE
         mov r0, mtime(rr14)
         cmp r0, #MON_RATE - MON_SHOW + 1
         br nc, .set
-        mov r1, #MON_TYPE       ;   walking: its two frames, 8 ticks each,
+        mov r1, r2              ;   walking: its two frames, 8 ticks each,
         mov r0, mstep
         cmp r0, #0
         br z, .set              ;   or standing: the first
@@ -228,19 +259,44 @@ monster:
         mov spr_moved, r0
 .done:  ret
 
-; The step towards a signed distance rr0 (8.8): MON_STEP its way, or 0 within MON_STEP.
-; Into rr4.
+; The step towards a signed distance rr0 (8.8): mstep_n (the monster's kind's) its way, or
+; 0 within it. Into rr4. Uses r6.
 step_of:
         movw rr4, #0
+        mov r6, mstep_n
         bbs r0, #7, .neg
-        cmpw rr0, #MON_STEP + 1
-        br c, .z
-        movw rr4, #MON_STEP
+        cmp r0, #0
+        br nz, .pos             ; 256 or more
+        cmp r6, r1
+        br nc, .z               ; no further than the step
+.pos:   mov r5, r6
         ret
-.neg:   cmpw rr0, #-MON_STEP & $FFFF
-        br nc, .z
-        movw rr4, #-MON_STEP & $FFFF
+.neg:   cmp r0, #$FF
+        br nz, .npos            ; -256 or less
+        mov r4, r1              ; |d| = 256 - r1: within the step when r1 + step carries
+        add r4, r6
+        br c, .z0
+.npos:  mov r4, #$FF            ; rr4 = -step
+        mov r5, r6
+        com r5
+        inc r5
+        ret
+.z0:    clr r4
 .z:     ret
+
+; Stat r1 (MK_HP, MK_STEP, MK_DAMAGE) of monster type r0's kind (mon_kinds, by the type's
+; kind: (type - MON_TYPE) / MON_FRAMES): into r0. Uses r8, r9.
+stat_of:
+        sub r0, #MON_TYPE
+        and r0, #$FC
+        add r0, r1
+        clr r8
+        mov r9, r0
+        mov r0, mon_kinds(rr8)
+        ret
+        .if MON_FRAMES != 4
+        .error "stat_of finds a kind as (type - MON_TYPE) & $FC, 4 bytes a kind"
+        .endif
 
 ; Z clear when the player sees monster k (rr14): it is on the view (sproj), and at its
 ; middle ray the wall is further (shorter) than it. As the last frame placed it. Uses
@@ -402,7 +458,10 @@ shoot:  mov r0, ammo
         jmp play_sfx
 .dead:  clr r0
         mov mhp(rr2), r0
-        mov r0, #MON_DEAD
+        mov r0, stype(rr2)      ; its kind's dead frame
+        sub r0, #MON_TYPE
+        and r0, #$FC
+        add r0, #MON_DEAD
         mov stype(rr2), r0
         mov r0, #1
         mov spr_moved, r0

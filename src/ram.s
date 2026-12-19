@@ -99,6 +99,7 @@ mhp:         .ds MAX_SPRITES    ; a monster's health (bits 0-6; 0: dead, or no m
 mtime:       .ds MAX_SPRITES    ; ticks to its next blow
 spr_moved:   .ds 1              ; 1: a sprite moved or changed: place them again (`project`)
 mstep:       .ds 1              ; 1: the monster being moved has moved this tick
+mstep_n:     .ds 1              ;   and its kind's step (step_of)
 hp:          .ds 1              ; the player's health, 0-HP_MAX
 kills:       .ds 1              ; monsters killed (mod 256)
 ammo:        .ds 1              ; the player's rounds, 0-AMMO_MAX

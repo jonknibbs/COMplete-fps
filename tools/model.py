@@ -202,25 +202,31 @@ def walk(cells: list[int], px: int, py: int, a: int, dopen: list[int] | None = N
     return px, py
 
 
-def step_of(d: int) -> int:
-    """`step_of`: MON_STEP towards signed distance d, 0 within MON_STEP."""
-    return T.MON_STEP if d > T.MON_STEP else -T.MON_STEP if d < -T.MON_STEP else 0
+def step_of(d: int, step: int = T.MON_STEP) -> int:
+    """`step_of`: the kind's step towards signed distance d, 0 within it."""
+    return step if d > step else -step if d < -step else 0
+
+
+def kind_of(t: int) -> int | None:
+    """A sprite type's monster kind (MON_KINDS' index), or None."""
+    k = t - T.mon_type()
+    return k // T.MON_FRAMES if 0 <= k < T.MON_FRAMES * len(T.MON_KINDS) else None
 
 
 def monster_step(cells: list[int], x: int, y: int, px: int, py: int,
-                 others: list[tuple[int, int]], dopen: list[int] | None = None
-                 ) -> tuple[int, int]:
+                 others: list[tuple[int, int]], dopen: list[int] | None = None,
+                 step: int = T.MON_STEP) -> tuple[int, int]:
     """One tick of an awake monster's walk (`monster` in src/monsters.s) at (x, y), 8.8:
     a step towards the player on x, then on y, each unless the point RADIUS ahead is in a
     wall, or the step comes within MON_REACH (both axes) of the player or of others."""
     near = others + [(px, py)]
-    sx = step_of(signed(px - x))
+    sx = step_of(signed(px - x), step)
     if sx:
         nx = (x + sx) & 0xFFFF
         probe = (nx + (T.RADIUS if sx > 0 else -T.RADIUS)) & 0xFFFF
         if not solid_at(cells, probe >> 8, y >> 8, dopen) and not crowded(nx, y, near):
             x = nx
-    sy = step_of(signed(py - y))
+    sy = step_of(signed(py - y), step)
     if sy:
         ny = (y + sy) & 0xFFFF
         probe = (ny + (T.RADIUS if sy > 0 else -T.RADIUS)) & 0xFFFF
@@ -279,13 +285,14 @@ def main() -> int:
     sprites = placed(maps[name].sprites)
     if "--chase" in sys.argv:
         ticks = int(sys.argv[sys.argv.index("--chase") + 1])
-        mons = [k for k, s in enumerate(sprites) if s[2] == T.mon_type()]
+        mons = [k for k, s in enumerate(sprites) if kind_of(s[2]) is not None]
         stopped = {k: None for k in mons}
         for tick in range(1, ticks + 1):
             for k in mons:      # in the list's order, each seeing the others as moved
                 x, y, t = sprites[k]
                 others = [sprites[j][:2] for j in mons if j != k]
-                nx, ny = monster_step(maps[name].solid, x, y, px, py, others, dopen)
+                nx, ny = monster_step(maps[name].solid, x, y, px, py, others, dopen,
+                                      T.MON_KINDS[kind_of(t)][3])
                 if (nx, ny) == (x, y) and stopped[k] is None:
                     stopped[k] = tick
                 elif (nx, ny) != (x, y):

@@ -527,9 +527,35 @@ after the maps (`tex_bank()`, on an image bank). The tables' bank has 2,958 byte
 
 **Tests:** every scenario runs on a map mapped this way; all pass unchanged.
 
+## Monsters that open doors, and a second kind (done)
+
+A monster whose step stops in a door's cell opens the door, as A does (`knock`, in
+`src/doors.s`: shut or closing, not locked; the slide's sound), and walks on once it is all
+the way open; a locked door stays shut against it. And a second kind, the brute
+(`art/brute1.txt`-`brute4.txt`, map letter `N`): slower (step 4), tougher (6 shots) and
+harder hitting (10 a blow).
+
+- **Kinds:** `MON_KINDS` in `tools/tables.py` (name, letter, shots, step, damage) makes
+  `mon_kinds` (4 bytes a kind) and `MON_KIND_N`; each kind has `MON_FRAMES` (4) sprite
+  types from `MON_TYPE` (walking twice, striking, dead), so a monster's kind is
+  `(stype - MON_TYPE) / 4`, and the pickups follow (`PICK_TYPE` 13). `stat_of` reads a
+  kind's stat; the step goes in `mstep_n` for `step_of`. `tools/model.py` steps each kind
+  by its own step.
+- **Levels:** two new maps, `lobby` (a hall behind a door with a monster in it, and a
+  lower room with a brute, the plant and the column) and `vault` (a locked door with a
+  monster behind it), each in a bank of its own; for now they are reached by the test
+  carts, and by the level select later.
+- **Tests:** `monster-opens` (the door shut in its way, opened, walked through, against
+  the model), `monster-reopens` (a door closing as it comes), `monster-locked` (a locked
+  door stays shut, the monster waits behind it) and `brute` (six shots to kill one, its
+  dead frame, the picture blessed after looking). Each of `knock`'s and the kinds' parts
+  was tried broken (10 ways) and fails.
+- **RAM:** `mstep_n`: `ram_end` is `$F7EA`, 22 bytes to spare. The cart ends at bank
+  `$D5`: 21 image banks free.
+
 ## Later
 
-Monsters that open doors, and more kinds of them; a gun to see; doors set into the cell (Wolfenstein's) and
+A gun to see; doors set into the cell (Wolfenstein's) and
 door frames; a release cart name; more tunes (one a map); faster casting (above); a menu
 and level select; multiplayer co-op; an external level creator.
 

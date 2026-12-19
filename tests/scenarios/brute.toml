@@ -1,0 +1,38 @@
+# A second monster kind (tests/carts/brute.s: the lobby map's lower room, a brute ahead):
+# the brute's frames are types 9-12 (MON_TYPE + 4), its stats mon_kinds' second entry:
+# 6 health (mhp $86 once awake), a step of 4 a tick (tools/model.py lobby 0280 0A80 00
+# --chase 400: it stops MON_REACH from the player at x $0340 after 337 ticks), blows of 10
+# (hp $28, $1E, $14). Six shots kill it: its dead frame, 12; kills 1. The plant (type 3)
+# and the column (type 4) stand about; the upper room's monster sleeps.
+# (Hash blessed after looking, 2026-12-19, at 345: the brute standing close, filling the
+# view: its eyes, its mouth, its broad body.)
+description = "Brutes: their own frames, health, step and blow"
+source = "tests/carts/brute.s"
+open_bios = true
+frames = 430
+press = ["372:b:3:8:6"]
+
+[[check]]
+frame = 10
+ram = ["@mhp=03000086", "@stype=05030409", "@spx+6=0874", "@hp=28"]
+
+[[check]]
+frame = 100
+ram = ["@stype+3=0A", "@spx+6=0708"]
+
+[[check]]
+frame = 345
+ram = ["@spx=0E8002800D800340", "@stype=05030409", "@hp=28"]
+hash = "348543A9"
+
+[[check]]
+frame = 360
+ram = ["@hp=1E", "@stype+3=0B", "@sfx_played=01"]
+
+[[check]]
+frame = 405
+ram = ["@mhp+3=82", "@hp=14"]
+
+[[check]]
+frame = 430
+ram = ["@mhp=03000000", "@stype=0503040C", "@kills=01", "@ammo=06", "@hp=14"]
