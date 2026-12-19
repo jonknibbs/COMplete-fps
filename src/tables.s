@@ -19,6 +19,13 @@ PAIRS = 64                     ; half-heights h and 2 * PAIRS - h share a strip 
 BG_IMAGE = $12                ; the ceiling and floor: image bank BG_IMAGE,
 BG_ROW = 64                    ;   lines 0-199, rows BG_ROW + screen row
 ICON_BANK = $24               ; the menu icon (art/icon.txt): its cart bank
+GUN_RAY = 42                   ; the gun: the first ray it covers,
+GUN_RAYS = 16                  ;   the rays it covers,
+GUN_ROW = 96                  ;   its top screen row, GUN_H rows,
+GUN_H = 48
+GUN_LINE = 64                  ;   its frames from this line of BG_IMAGE,
+GUN_W = 32                     ;   GUN_W lines each
+GUN_FLASH = 6                  ; ticks the firing frame shows after a shot
 SPR_IMAGE = $2F                ; DMBR of the first sprite strips (type 1),
                                 ;   SET_BANKS image banks a type
 SPR_W = 8                      ; sprite art columns

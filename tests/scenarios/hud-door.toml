@@ -14,7 +14,7 @@ press = ["40:a:3"]
 [[check]]
 frame = 30
 ram = ["@hud_dir=00", "@hud_door=01", "@hud_cell=36", "@hud0=00013628FF", "@hud1=00013628FF"]
-hash = "2FBE6216"
+hash = "BF44FC2B"
 
 [[check]]
 frame = 60

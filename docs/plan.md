@@ -553,9 +553,31 @@ harder hitting (10 a blow).
 - **RAM:** `mstep_n`: `ram_end` is `$F7EA`, 22 bytes to spare. The cart ends at bank
   `$D5`: 21 image banks free.
 
+## A gun to see (done)
+
+A pistol in a fist at the bottom middle of the view (`art/gun1.txt`), and when B fires, a
+firing frame for `GUN_FLASH` (6) ticks: the gun recoiled with the muzzle's flash
+(`gun2.txt`). Both are 32 x 48, in the icon's image bank (lines `GUN_LINE` 64 up, rows 0-47,
+beside the icon and above the ceiling and floor).
+
+- **Drawing:** the gun goes last, over the columns redrawn this frame (as the sprites do),
+  one see-through copy for each run of them (`gun_draw`). Columns not redrawn still hold the
+  gun from that page's last frame, so `gun_pg` records the frame each page holds: when it
+  changes, `draw` marks the gun's 16 columns not known first, and they are drawn whole.
+- **White:** the copy's see-through test is on the source pen, before the pen map, so the
+  art uses pen 1 where it shows white and `PEN_GUN` ($E0) maps 1 to 0 (white, dark grey and
+  black: no light grey, the floor's).
+- **Speed:** turning (every column redrawn each frame) draws 299 frames in 640 ticks
+  against 308 without the gun, 3% fewer; walking and turning 305 against 304.
+- **Tests:** `gun` (the firing frame's time, `gun_pg` by page, the flash's picture blessed
+  after looking, and at 40 the walls scenario's view exactly). Every other picture changed
+  only inside the gun's box (compared with the build before, picture by picture) and was
+  blessed again. Each part was tried broken (9 ways) and fails.
+- **RAM:** `gun`, `gun_pg`: `ram_end` is `$F7ED`, 19 bytes to spare.
+
 ## Later
 
-A gun to see; doors set into the cell (Wolfenstein's) and
+Doors set into the cell (Wolfenstein's) and
 door frames; a release cart name; more tunes (one a map); faster casting (above); a menu
 and level select; multiplayer co-op; an external level creator.
 

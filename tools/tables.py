@@ -94,6 +94,10 @@ MAP_BANK = 0x26             # the first map's cart bank: a bank each, every map 
 MAP_WINDOW = 0x8000         #   (MMU4 maps the level's): GAME_MAP
 PAIRS = (MAX_H + 1) // 2    # strip lines a texel column: half-heights h and 128 - h share one
 SET_BANKS = PAIRS // 16     # image banks a texture (or sprite type) takes: 16 pairs each
+GUN_W = 32                 # the gun's picture (art/gun1.txt, gun2.txt): screen columns
+GUN_H = 48                 #   and rows, at the view's bottom, in the middle
+GUN_LINE = 64              # its frames in the icon's image bank: from this line, rows 0 ..
+GUN_FLASH = 6              # ticks the firing frame shows after a shot
 BG_ROW = 64                 # the ceiling and floor: the icon's image bank, lines 0-199 (one a
                             #   screen column), rows BG_ROW .. (pen 0 for HORIZON rows, then pen 1)
 
@@ -629,15 +633,30 @@ def hud_image() -> bytes:
     return bytes(out)
 
 
+def guns() -> list[list[list[int]]]:
+    """art/gun1.txt (held) and gun2.txt (firing): GUN_W x GUN_H, '.' see-through, and drawn
+    through PEN_GUN, so '-' shows white."""
+    return [read_art(ART / f"gun{k}.txt", GUN_W, GUN_H) for k in (1, 2)]
+
+
 def icon_image() -> bytes:
     """The icon's image bank: the menu icon (art/icon.txt) at lines 0-63, rows 0-63, one
-    line a picture column; and the view's ceiling and floor at lines 0-199, rows BG_ROW ..,
-    which `draw` copies where walls shrank, many columns at once."""
+    line a picture column; the gun's frames at lines GUN_LINE + GUN_W * frame .., rows 0 ..;
+    and the view's ceiling and floor at lines 0-199, rows BG_ROW .., which `draw` copies
+    where walls shrank, many columns at once."""
     icon = read_art(ICON, 64, 64)
-    assert BG_ROW >= 64 and BG_ROW + VIEW_H <= LINE * 4
+    gun = guns()
+    assert BG_ROW >= max(64, GUN_H) and BG_ROW + VIEW_H <= LINE * 4
+    assert GUN_LINE >= 64 and GUN_LINE + 2 * GUN_W <= IMAGE // LINE
     out = bytearray()
     for x in range(IMAGE // LINE):
-        pens = [icon[y][x] for y in range(64)] if x < 64 else [0] * 64
+        f, gx = divmod(x - GUN_LINE, GUN_W)
+        if x < 64:
+            pens = [icon[y][x] for y in range(64)]
+        elif 0 <= f < 2:
+            pens = [gun[f][y][gx] for y in range(GUN_H)] + [0] * (64 - GUN_H)
+        else:
+            pens = [0] * 64
         pens += [0] * (BG_ROW - 64)
         pens += ([0] * HORIZON + [1] * (VIEW_H - HORIZON)) if x < RAYS * RAY_W else [0] * VIEW_H
         out += pack(pens + [0] * (LINE * 4 - len(pens)))
@@ -713,6 +732,13 @@ def generate() -> str:
         f"BG_IMAGE = ${ICON_BANK // 2:02X}                ; the ceiling and floor: image bank BG_IMAGE,",
         f"BG_ROW = {BG_ROW}                    ;   lines 0-199, rows BG_ROW + screen row",
         f"ICON_BANK = ${ICON_BANK:02X}               ; the menu icon (art/icon.txt): its cart bank",
+        f"GUN_RAY = {RAYS // 2 - GUN_W // (2 * RAY_W)}                   ; the gun: the first ray it covers,",
+        f"GUN_RAYS = {GUN_W // RAY_W}                  ;   the rays it covers,",
+        f"GUN_ROW = {VIEW_H - GUN_H}                  ;   its top screen row, GUN_H rows,",
+        f"GUN_H = {GUN_H}",
+        f"GUN_LINE = {GUN_LINE}                  ;   its frames from this line of BG_IMAGE,",
+        f"GUN_W = {GUN_W}                     ;   GUN_W lines each",
+        f"GUN_FLASH = {GUN_FLASH}                  ; ticks the firing frame shows after a shot",
         f"SPR_IMAGE = ${spr_bank() // 2:02X}                ; DMBR of the first sprite strips (type 1),",
         f"                                ;   SET_BANKS image banks a type",
         f"SPR_W = {SPR_W}                      ; sprite art columns",

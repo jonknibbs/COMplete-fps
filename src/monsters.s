@@ -102,7 +102,12 @@ sprites_init:
 monsters:
         pushw rr12
         pushw rr14
-        mov r0, pad_new
+        mov r0, gun             ; the firing frame's time runs down
+        cmp r0, #0
+        br z, .b
+        dec r0
+        mov gun, r0
+.b:     mov r0, pad_new
         bbc r0, #PAD_B, .walk
         call shoot
 .walk:  clr r14                 ; rr14 = k
@@ -414,6 +419,8 @@ shoot:  mov r0, ammo
         jmp play_sfx
 .fire:  dec r0
         mov ammo, r0
+        mov r0, #GUN_FLASH      ; the gun fires
+        mov gun, r0
         mov r0, #SFX_SHOT
         call play_sfx
         mov r6, heights + RAYS / 2

@@ -15,6 +15,7 @@ DMC_CLEAR = $82                 ;   or every pen but 0 (see-through)
 PEN_LIGHT = $E4                 ; DMPL: pens as they are
 PEN_DARK = $F8                  ;   or each one darker (3 stays 3) but 0 (the ceiling's):
                                 ;   a wall's y-side
+PEN_GUN = $E0                   ;   or the gun's: pen 1 white (pen 0 is see-through)
 
 ; --- timing: Timer1 ticks 60 times a second
 TICK_SELECT = $81               ; TM1C: Timer1 on, prescaler selection 1

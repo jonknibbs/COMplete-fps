@@ -109,6 +109,8 @@ fps_on:      .ds 1              ; 1: the HUD shows the frame rate, in the headin
 fps:         .ds 1              ; frames drawn in the last whole second of Timer1 ticks,
 fps_t:       .ds 1              ;   which ended at tick fps_t,
 fps_d:       .ds 1              ;   when draws' low byte was fps_d
+gun:         .ds 1              ; ticks the gun's firing frame shows yet (GUN_FLASH a shot)
+gun_pg:      .ds 2              ; the gun's frame each VRAM page holds (0 held, 1 firing)
 
 hud0:        .ds 6              ; and the HUD's hud_dir, hud_door, hud_cell, hp, ammo, keys
 hud1:        .ds 6              ;   ($FF: not drawn)

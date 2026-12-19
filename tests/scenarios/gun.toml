@@ -1,0 +1,26 @@
+# The gun (tests/carts/walls.s, as the walls scenario): B at frame 30 fires, a round gone,
+# and the gun shows its firing frame (art/gun2.txt: recoiled, the muzzle's flash) for
+# GUN_FLASH (6) ticks: each page marks the gun's columns not known when its frame there
+# changes (gun_pg), so they are drawn whole, then the gun over them. By 40 it is held again
+# and the view is the walls scenario's at 20, exactly (the HUD's count of rounds aside).
+# (Hashes blessed after looking, 2026-12-19: at 34 the flash over the recoiled gun, at 40
+# the gun held, the key hidden behind it.)
+description = "The gun: B shows the firing frame, then the held one, the view whole"
+source = "tests/carts/walls.s"
+open_bios = true
+frames = 41
+press = ["30:b:1"]
+
+[[check]]
+frame = 32
+ram = ["@gun=06", "@gun_pg=0001", "@ammo=0B"]
+
+[[check]]
+frame = 34
+ram = ["@gun=04", "@gun_pg=0101"]
+hash = "F83EF10D"
+
+[[check]]
+frame = 40
+ram = ["@gun=00", "@gun_pg=0000"]
+hash = "AABC091C"

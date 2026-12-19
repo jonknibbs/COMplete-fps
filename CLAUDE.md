@@ -26,7 +26,8 @@ and the milestones.
   `wall1.txt`-`wall5.txt`, the wall textures by type (8x16, light side);
   `door.txt`, the door; `sprite1.txt`... the sprites by type (8x16, `.` see-through);
   `monster1.txt`-`monster4.txt` and `brute1.txt`-`brute4.txt`, the monsters' frames by kind (walking twice, striking, dead);
-  `health.txt`, `ammo.txt`, `key.txt`, the pickups;
+  `health.txt`, `ammo.txt`, `key.txt`, the pickups; `gun1.txt`, `gun2.txt`, the gun held
+  and firing (32x48, `-` shows white);
   `font.txt`, the HUD's 5x5 font. Packed by `tools/tables.py`.
 - `out/strips/*.bin`, `out/strips.s`: the wall, door and sprite strips (4 image banks a
   type: only the rows the view shows, half-heights h and 128 - h sharing a line), the

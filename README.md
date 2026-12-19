@@ -9,7 +9,7 @@ blitter from precomputed textured strips (brick, riveted panels, stone, wood and
 columns that changed, then the sprites (a barrel, a lamp) over them, far to near, hidden
 where a wall is nearer; the D-pad walks the player around, sliding along walls, and A
 opens the door ahead, which slides aside and shuts again after a few seconds. Monsters wait
-until they see the player, then come at them, opening doors in their way, and strike; B shoots the one in the middle
+until they see the player, then come at them, opening doors in their way, and strike; B shoots (the gun in the player's hand flashes) the one in the middle
 of the view (three shots kill one; a shot takes a round), and when the player's health runs
 out the level starts again. Health packs and boxes of rounds lie about, taken by walking
 over them; a locked door opens only for the player holding a key. A bar under the view shows the level's map with the player on it, the way they

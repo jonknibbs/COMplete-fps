@@ -185,7 +185,22 @@ draw:   movw rr12, #drawn0
 .same:  inc r10
         add r15, #4
         jmp .spr
-.walls: movw rr10, #0           ; rr10 = the ray
+.walls: clr r4                  ; the gun: its frame changed on this page? (rr4: the page)
+        mov r5, back_page
+        clr r1                  ; r1 = its frame now
+        mov r0, gun
+        cmp r0, #0
+        br z, .held
+        inc r1
+.held:  mov r0, gun_pg(rr4)
+        cmp r0, r1
+        br z, .walls1
+        mov gun_pg(rr4), r1
+        mov r2, #GUN_RAY        ; then its columns are drawn whole
+        mov r3, #GUN_RAY + GUN_RAYS
+        call unknown
+.walls1:
+        movw rr10, #0           ; rr10 = the ray
         clr r9                  ; r9 = the first column after the ceiling and floor filled
         mov r0, back_page       ; r15 = DMVP: bit 1, write VRAM page 1
         sll r0
@@ -266,7 +281,8 @@ draw:   movw rr12, #drawn0
         inc r11
         cmp r11, #RAYS
         jmp nz, .col
-        jmp sprites
+        call sprites
+        jmp gun_draw
 
 ; From column r11 (the page's record at rr12), while columns changed and shrink, fill the
 ; rows the tallest old wall among them took with the ceiling and floor: one copy across
@@ -428,6 +444,59 @@ sprites:
         br nz, .col
 .next:  inc r15
         jmp .each
+
+; The gun over this frame's redrawn columns among its own (GUN_RAY, GUN_RAYS of them), its
+; frame `gun_pg` holds for the page, see-through and through PEN_GUN: one copy for each run
+; of redrawn columns. Uses r0-r7, r10, r11.
+gun_draw:
+        clr r4
+        mov r5, back_page
+        mov r7, gun_pg(rr4)     ; r6 = the frame's first line, GUN_LINE + GUN_W * frame
+        mult rr6, #GUN_W        ;   (r6 zero, r7 the product's low byte)
+        add r7, #GUN_LINE
+        mov r6, r7
+        mov r1, dframe
+        clr r10
+        mov r11, #GUN_RAY       ; rr10 = the ray
+.scan:  cmp r11, #GUN_RAY + GUN_RAYS
+        br nz, .look
+        ret
+.look:  mov r0, fresh(rr10)
+        cmp r0, r1
+        br z, .run
+        inc r11
+        br .scan
+.run:   mov r2, r11             ; r2 = the run's first ray
+.more:  inc r11
+        cmp r11, #GUN_RAY + GUN_RAYS
+        br z, .copy
+        mov r0, fresh(rr10)
+        cmp r0, r1
+        br z, .more
+.copy:  mov DMBR, #BG_IMAGE
+        mov r7, r2              ; from line GUN_LINE + GUN_W * frame + 2 (first - GUN_RAY)
+        sub r7, #GUN_RAY
+        sll r7
+        add r7, r6
+        mov DMY1, r7
+        mov r7, r2              ; to screen columns 2 first ..
+        sll r7
+        mov DMY2, r7
+        mov r7, r11             ; .. 2 (after - first) of them
+        sub r7, r2
+        sll r7
+        dec r7
+        mov DMDY, r7
+        mov DMX1, #0
+        mov DMX2, #GUN_ROW
+        mov DMDX, #GUN_H - 1
+        mov DMPL, #PEN_GUN
+        mov r7, back_page
+        sll r7
+        mov DMVP, r7
+        mov r7, #DMC_CLEAR
+        call dma_go
+        br .scan
 
 ; Copy r3 rows (1-VIEW_H) to screen row r2 of the back page's columns at DMY2, from row r4
 ; of the strip DMBR and DMY1 name, with DMC r7, pens as they are. Uses r3, r7.

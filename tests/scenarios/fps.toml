@@ -22,7 +22,7 @@ ram = ["@fps_on=01", "@hud_dir=80", "@hud0=80", "@hud1=80"]
 [[check]]
 frame = 160
 ram = ["@fps=3C", "@hud_dir=BC", "@hud0=BC", "@hud1=BC"]
-hash = "E63C9EA5"
+hash = "1B7D7511"
 
 [[check]]
 frame = 320
@@ -31,4 +31,4 @@ ram = ["@fps=1E", "@hud_dir=9E", "@hud0=9E", "@hud1=9E"]
 [[check]]
 frame = 460
 ram = ["@fps_on=00", "@hud_dir=03", "@hud0=03", "@hud1=03"]
-hash = "B7BD8F45"
+hash = "6EA2D37B"

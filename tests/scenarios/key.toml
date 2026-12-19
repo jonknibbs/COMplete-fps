@@ -20,7 +20,7 @@ press = ["30:a:3", "50:down:60", "130:up:90", "230:a:3", "400:right:40"]
 [[check]]
 frame = 28
 ram = ["@hud_door=02", "@hud0=060263", "@hud1=060263", "@locks=02", "@keys=00", "@stype=0505050F"]
-hash = "74910F6F"
+hash = "94E2A3DD"
 
 [[check]]
 frame = 40
@@ -29,7 +29,7 @@ ram = ["@sfx=0B", "@sfx_played=01", "@dmove=0000", "@dopen=0000", "@locks=02", "
 [[check]]
 frame = 115
 ram = ["@py=0990", "@keys=01", "@stype=05050500", "@hud0=06009328", "@hud0+5=01", "@hud1+5=01"]
-hash = "A706721F"
+hash = "A667BBB3"
 
 [[check]]
 frame = 225
