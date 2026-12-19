@@ -166,10 +166,52 @@ together under one frame (now about 135k): fewer rays, or a smaller view.
 model as well as `heights`; `ray-grid` catches a face read the wrong way round, and
 `wander` against `redraw` a column not redrawn when only its texel column changes.
 
+## Sprites (done)
+
+Things standing in a cell, drawn as flat pictures that always face the player: a barrel
+(`a` in a map) and a lamp (`b`). A map letter `a`-`i` places a sprite of type 1-9 at the
+cell's centre; its art is `art/sprite<type>.txt`, 8 columns by 16 rows over one cell like
+a wall texture, `.` (pen 0) see-through. At most 8 sprites a map.
+
+- **Maps:** `map_<name>` is now three parts: the cells the rays see (a sprite's cell is
+  empty), at +256 the cells walking sees (`MAP_SOLID`: a sprite's cell is solid, so the
+  player stops RADIUS short of it, as at a wall), and at +512 the sprite list
+  (`MAP_SPRITES`: a count, then x and y cells and type for each).
+- **Strips:** as the walls': one per type, half-height (1-127) and texel column, two
+  lines each, 8 image banks a type, after the wall strips (`SPR_IMAGE`). Above and below
+  the sprite the strip is pen 0. Still a 1M cart (banks `$20-$85`), room for one more
+  sprite type before 2M.
+- **Projection** (`project` in `src/sprites.s`, once a pose, after the rays): the
+  sprite's offset from the player turned into depth along the view (dx cos + dy sin) and
+  lateral across it (-dx sin + dy cos), each term a `frac` of the offset's size by |sin|
+  or |cos|, signed by a table for the quadrant. Depth gives the half-height (the walls'
+  tables) and a scale, D / depth rays a cell (new word tables, `sc_close` ... `sc_far2`,
+  in the same four ranges); lateral times scale places its centre. It is h rays wide: a
+  square cell. Hidden under `MIN_DEPTH` (0.25 cells), from 64 cells, or wholly off the
+  view. `sproj` keeps, by sprite, its half-height, first ray, the ray after its last and
+  the first ray's place in it; `sorder` the sprites far to near (an insertion sort).
+- **Drawing:** after the walls, each sprite far to near over the columns it covers, where
+  it is taller (nearer) than the wall: texel column (8j + 4) / h by `div`, a see-through
+  copy (DMC `$82`, pen 0 left out) over the rows it covers. Only columns the wall pass
+  redrew this frame (`fresh`, marked with a frame count) get it: the rest still hold it.
+  A sprite whose `sproj` differs from what the page holds (a third part of `drawn0` and
+  `drawn1`) first marks its old and new columns not known, so they are redrawn whole.
+
+**Measured** (`gc-cli profile`, 2026-12-19, `occlude` cart turning left, both sprites in
+view much of the time): 27.5 frames a second against 29.9 with no sprites; `project` and
+the sprite copies are under 2% of the time, the rest is the walls' cast and copy as
+before.
+
+**Tests:** `sprites` (the start: `sproj` and `sorder` against the model, and walking into
+the lamp stops RADIUS short), `occlude` (the pillar hides half the lamp, column by
+column), `redraw` (`sproj` at the wander pose), and the `boot`, `wander` and `redraw`
+pictures, blessed again with the sprites in them; `wander` against `redraw` catches a
+sprite's old columns not redrawn.
+
 ## Later
 
-Doors; more wall types (each 128 KiB a side: a 2M cart holds about 6); sprites
-(billboarded, clipped against `heights`); a HUD; a release cart name; sound; faster
+Doors; more wall types (each 128 KiB a side: a 2M cart holds about 6); more sprite types,
+and sprites that move (monsters, pickups); a HUD; a release cart name; sound; faster
 casting (above).
 
 Done: the menu icon, `art/icon.txt` (64x64 characters, one per pixel), packed by

@@ -1,0 +1,18 @@
+# Sprites are placed across the view once a pose, as tools/model.py places them. From the
+# start (maps/start.txt: the barrel a at 1, 12 and the lamp b at 2, 12, two cells ahead),
+# the barrel's right half is in view (its first ray, 0, is 14 rays into it) and the lamp is
+# whole. Walking north stops at the lamp, whose cell is solid: y stops RADIUS short of it,
+# at $0D48 (tools/model.py start 0280 0E80 C0 --walk 60). There the barrel is out of view
+# (sproj 0, last in the order) and the lamp, 0.78 cells off, fills the view.
+description = "Sprites: projected for the pose, drawn far to near, solid to walking"
+open_bios = true
+frames = 90
+press = ["10:up:60"]
+
+[[check]]
+frame = 8
+ram = ["@nspr=02", "@sproj=2B001D0E2B1D4800", "@sorder=0001"]
+
+[[check]]
+frame = 90
+ram = ["@px=0280", "@py=0D48", "@sproj=000000006F006405", "@sorder=0100"]

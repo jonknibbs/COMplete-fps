@@ -15,6 +15,10 @@ heights:     .ds RAYS           ; the last cast, by ray: half-height (bits 0-6, 
                                 ;   7 set for a y-side (east-west face, the dark shade)
 texcols:     .ds RAYS           ;   and the texel column hit (bits 0-2) and the wall's type
                                 ;   less 1 (bits 3-6)
+nspr:        .ds 1              ; the map's sprites (src/sprites.s), projected for the pose:
+sproj:       .ds 4 * MAX_SPRITES ;   by sprite, its half-height (0: not seen), first ray,
+                                ;   the ray after its last, and its first ray's place in it
+sorder:      .ds MAX_SPRITES    ;   the sprites far to near: the order they are drawn in
 
 ; --- the loop
 due:         .ds 1              ; ticks left to run this frame
@@ -35,10 +39,27 @@ cast_x:      .ds 2              ; the pose of the last cast (cast_x $FFFF: none 
 cast_y:      .ds 2
 cast_a:      .ds 1
 
+; --- the sprites' projection (src/sprites.s)
+cmag:        .ds 1              ; |cos pa|, |sin pa| (0.8)
+smag:        .ds 1
+dsg:         .ds 1              ; the signs of depth's terms for this quadrant (bit 0: x's,
+lsg:         .ds 1              ;   bit 1: y's), and of lateral's
+sgn:         .ds 1              ; the sprite's offset: bit 0 x negative, bit 1 y negative
+sdx:         .ds 2              ;   and its size on each axis (8.8)
+sdy:         .ds 2
+acc:         .ds 2              ; a sum's first term
+latm:        .ds 2              ; |lateral| (8.8), and its sign (bit 7)
+lneg:        .ds 1
+shh:         .ds 1              ; the half-height
+sdepth:      .ds 2 * MAX_SPRITES ; depth by sprite (8.8; 0 when not seen), for the sort
+dframe:      .ds 1              ; frames drawn, mod 256: `fresh` marks
+fresh:       .ds RAYS           ; dframe where draw redrew the ray's column this frame
+
 ; --- the drawing (src/view.s): what each VRAM page holds, by ray: `heights` bytes, then
 ; `texcols` bytes ($FF there: not known, draw the whole column)
-drawn0:      .ds 2 * RAYS
-drawn1:      .ds 2 * RAYS
+; `texcols` bytes ($FF there: not known, draw the whole column), then the sprites' `sproj`
+drawn0:      .ds 2 * RAYS + 4 * MAX_SPRITES
+drawn1:      .ds 2 * RAYS + 4 * MAX_SPRITES
 ram_end:
         .if ram_end > $F800
         .error "out of the game's RAM (F400-F7FF)"

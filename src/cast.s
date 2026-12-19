@@ -87,8 +87,8 @@
         add r13, r10
         .endm
 
-; Cast every ray into `heights`, unless the player hasn't moved or turned since the last
-; cast. Changes every register.
+; Cast every ray into `heights`, then place the sprites (`project`), unless the player
+; hasn't moved or turned since the last cast. Changes every register.
 cast:   movw rr0, px            ; the pose, against the last cast's
         movw rr2, cast_x
         cmpw rr0, rr2
@@ -288,4 +288,4 @@ store:  or r0, r8
         inc r15
         cmp r15, #RAYS
         jmp nz, cast_ray
-        ret
+        jmp project             ; and place the sprites

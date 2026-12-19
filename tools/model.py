@@ -1,5 +1,5 @@
-"""A model of the cart's ray caster in the same integer maths: the exact `heights` bytes
-for a map and a pose, for scenarios to assert.
+"""A model of the cart's ray caster and sprites in the same integer maths: the exact
+`heights` bytes (and the rest) for a map and a pose, for scenarios to assert.
 
     python tools/model.py box 0880 0880 00          # map, x, y (8.8 hex), angle (hex)
     python tools/model.py box 0880 0880 00 --view   # and draw the view in characters
@@ -10,7 +10,8 @@ Prints the pose, then the 100 `heights` bytes and the 100 `texcols` bytes, each 
 string (a scenario's `ram = ["@heights=...", "@texcols=..."]`). A `heights` byte is the
 half-height in pixels (bits 0-6) and the shade (bit 7: the ray hit a y-side, a wall face
 running east-west); a `texcols` byte the texel column (bits 0-2) and the wall's type less 1
-(bits 3-6). The steps follow `cast` in src/cast.s line by line.
+(bits 3-6). The steps follow `cast` in src/cast.s line by line. A map with sprites adds
+their `sproj` bytes and `sorder` (`project` in src/sprites.s).
 """
 
 import sys
@@ -82,6 +83,53 @@ def cast_ray(cells: list[int], px: int, py: int, pa: int, i: int) -> tuple[int, 
     return T.hh_of(d) | shade, texcol
 
 
+def neg(v: int, sign: int) -> int:
+    return -v & 0xFFFF if sign else v
+
+
+def project(sprites: list[tuple[int, int, int]], px: int, py: int, pa: int
+            ) -> tuple[list[int], list[int]]:
+    """`project` in src/sprites.s: each sprite's `sproj` bytes (half-height, first ray, ray
+    after the last, first ray's place in it; all 0 when not seen) and `sorder`."""
+    r, q = (pa * 8) & 511, pa >> 6
+    smag, cmag = SIN[r], SIN[512 - r]
+    if q & 1:
+        smag, cmag = cmag, smag
+    dsg, lsg = [0, 1, 3, 2][q], [1, 3, 2, 0][q]
+    proj, depths = [], []
+    for x, y, _ in sprites:
+        dx, dy = ((x << 8) | 0x80) - px, ((y << 8) | 0x80) - py
+        sgn = (dx < 0) | (dy < 0) << 1
+        ax, ay = abs(dx), abs(dy)
+
+        def terms(signs: int, xm: int, ym: int) -> int:
+            return (neg(frac(ax, xm), signs & 1) + neg(frac(ay, ym), signs & 2)) & 0xFFFF
+
+        depth = terms(sgn ^ dsg, cmag, smag)
+        seen = None
+        if not depth & 0x8000 and T.MIN_DEPTH <= depth < 0x4000:
+            lat = terms(sgn ^ lsg, smag, cmag)
+            lneg, lm = bool(lat & 0x8000), (-lat & 0xFFFF if lat & 0x8000 else lat)
+            h, sc = T.hh_of(depth), T.scale_of(depth)
+            xoff = ((lm >> 8) * (sc >> 8) << 8) + (lm >> 8) * (sc & 0xFF) \
+                + (lm & 0xFF) * (sc >> 8) + (((lm & 0xFF) * (sc & 0xFF)) >> 8)
+            if (lm >> 8) * (sc >> 8) < 0x74 and xoff < 0x7400:
+                xr = (xoff + 0x80) >> 8
+                left = T.RAYS // 2 + (-xr if lneg else xr) - (h >> 1)
+                x0, x1 = max(left, 0), min(left + h, T.RAYS)
+                if x1 > 0 and x0 < x1:
+                    seen = [h, x0, x1, x0 - left]
+        proj += seen or [0, 0, 0, 0]
+        depths.append(depth if seen else 0)
+    order: list[int] = []
+    for k in range(len(sprites)):
+        j = len(order)
+        while j and depths[order[j - 1]] < depths[k]:
+            j -= 1
+        order.insert(j, k)
+    return proj, order
+
+
 def walk(cells: list[int], px: int, py: int, a: int) -> tuple[int, int]:
     """One tick of `walk` in src/view.s: a step towards angle a, each axis on its own,
     unless the point RADIUS ahead on that axis is in a wall."""
@@ -143,11 +191,15 @@ def main() -> int:
         ticks = int(sys.argv[sys.argv.index("--walk") + 1])
         a = (pa + 128) & 0xFF if "--back" in sys.argv else pa
         for _ in range(ticks):
-            px, py = walk(maps[name], px, py, a)
-    hs, ts = cast(maps[name], px, py, pa)
+            px, py = walk(maps[name].solid, px, py, a)
+    hs, ts = cast(maps[name].cells, px, py, pa)
+    proj, order = project(maps[name].sprites, px, py, pa)
     print(f"px={px:04X} py={py:04X} pa={pa:02X}")
     print("".join(f"{h:02X}" for h in hs))
     print("".join(f"{t:02X}" for t in ts))
+    if maps[name].sprites:
+        print("".join(f"{b:02X}" for b in proj))
+        print("".join(f"{k:02X}" for k in order))
     if "--view" in sys.argv:
         print(view(hs))
     return 0

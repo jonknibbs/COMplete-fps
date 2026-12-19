@@ -19,4 +19,5 @@ START_ANGLE = $C0               ; north
         .include "engine.s"
         .include "view.s"
         .include "cast.s"
-        .include "../out/strips.s"     ; the wall strips (tools/tables.py)
+        .include "sprites.s"
+        .include "../out/strips.s"     ; the wall and sprite strips (tools/tables.py)

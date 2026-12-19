@@ -11,6 +11,7 @@ COLUMN = 40                     ; VRAM bytes in a screen column
 
 ; --- the DMA blitter (see view.s, `band`)
 DMC_OPAQUE = $83                ; DMC: image bank to VRAM, every pen copied
+DMC_CLEAR = $82                 ;   or every pen but 0 (see-through)
 PEN_LIGHT = $E4                 ; DMPL: pens as they are
 
 ; --- timing: Timer1 ticks 60 times a second

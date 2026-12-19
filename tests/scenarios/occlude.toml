@@ -1,0 +1,13 @@
+# A sprite shows only in the columns where it is nearer than the wall (taller): here the
+# pillar hides the lamp's left half, rays 16-24, and the barrel stands clear (sproj from
+# tools/model.py box 0900 0280 40; hash blessed after looking, 2026-12-19: the pillar near
+# on the left, the right half of the lamp's head and base past its edge, the barrel ahead).
+description = "Occlude: a wall in front of a sprite hides it, column by column"
+source = "tests/carts/occlude.s"
+open_bios = true
+frames = 20
+
+[[check]]
+frame = 20
+ram = ["@sproj=1632480011102100", "@sorder=0100"]
+hash = "9267DDB3"

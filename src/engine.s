@@ -38,10 +38,14 @@ start:  di
         movw rr0, #$FFFF        ; no cast yet
         movw cast_x, rr0
         movw rr0, #drawn0       ; neither page's columns are known yet: draw them whole
-        mov r2, #$FF
+        mov r2, #$FF            ;   (and neither holds a sprite: their records are 0)
 .unk:   mov (rr0)+, r2
-        cmpw rr0, #drawn1 + 2 * RAYS
+        cmpw rr0, #drawn0 + 2 * RAYS
         br nz, .unk
+        movw rr0, #drawn1
+.unk1:  mov (rr0)+, r2
+        cmpw rr0, #drawn1 + 2 * RAYS
+        br nz, .unk1
         bclr LCDC, #6           ; show page 0 and draw on page 1 first
         mov r0, #1
         mov back_page, r0

@@ -1,5 +1,6 @@
 ; The first level: 16 rows of 16 cells, '#' (type 1) or 1-9 a wall of that type, '.' empty.
 ; The border is wall. The pillar at 3-4, 2-3 is panelled (type 2), the rest brick.
+; a-i: a sprite of that type (art/sprite<n>.txt) standing in the cell, which is solid.
 ################
 #..............#
 #..22......#...#
@@ -12,7 +13,7 @@
 #..#....##..#..#
 #...........#..#
 #####..........#
-#..............#
+#ab............#
 #..#....#####..#
 #..............#
 ################

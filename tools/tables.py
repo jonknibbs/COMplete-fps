@@ -8,7 +8,12 @@ Every number the cart and tools/model.py share is made here, once. tools/model.p
 this module, so the model and the cart read the same tables.
 
 - Maps are 16x16 text files in maps/ ('#' is wall type 1, 1-9 a wall of that type, '.'
-  empty); each becomes the label map_<name>. Every type used needs a texture.
+  empty, a-i a sprite of type 1-9 standing at the cell's centre); each becomes the label
+  map_<name>: the cells the rays see (256 bytes: sprites' cells are empty), then the cells
+  walking sees (256: sprites' cells are solid), then the sprites (a count, then x and y
+  cells and type for each). Every wall type used needs a texture, every sprite type art.
+- Sprites are art/sprite<type>.txt: 16 rows of 8 characters as the walls, '.' (pen 0)
+  see-through. A sprite is one cell wide and tall, like a wall.
 - Textures are art/wall<type>.txt: 16 rows of 8 characters, '.' '-' '+' '#' for pens
   0-3, as the wall's light side (x sides) shows it; the dark side (y sides) is each pen one
   darker. Pen 0 is the ceiling's and pen 1 the floor's, so walls mostly use pens 1-3.
@@ -64,6 +69,13 @@ LINE = 64                   # bytes in an image bank line (256 pixels)
 IMAGE = 0x4000              # bytes in an image bank
 TEX_BANK = 0x26             # the first strips' image bank (cart banks $26-$27)
 SET_BANKS = (MAX_H + 1) // 16   # image banks a texture side takes: 16 heights each
+
+# ---- sprites
+SPR_W = 8                   # sprite art: texel columns
+SPR_H = 16                  #   and rows
+MAX_SPRITES = 8             # in a map
+MIN_DEPTH = 0x40            # nearer than this (8.8 cells), a sprite isn't drawn
+SCALE_CAP = 0x7FFF          # rays a cell at a distance (8.8), capped like half-heights
 
 
 def rnd(x: float) -> int:
@@ -124,6 +136,39 @@ def hh_far2() -> list[int]:
     return [half_height(64 * j + 32) for j in range(64, 256)]
 
 
+def scale(perp: float) -> int:
+    """Rays a cell spans at perp (8.8 cells), in 8.8: what places a sprite across the view."""
+    return min(SCALE_CAP, rnd(D * 65536 / perp))
+
+
+def scale_tables() -> list[list[int]]:
+    """scale by perp, in the same four ranges and steps as the half-height tables."""
+    return [[scale(j + 0.5) for j in range(256)],
+            [scale(0x100 + 4 * j + 2) for j in range(192)],
+            [scale(16 * j + 8) for j in range(64, 256)],
+            [scale(64 * j + 32) for j in range(64, 256)]]
+
+
+def range_of(perp: int) -> tuple[int, int] | None:
+    """Which range table (0-3) and index the lookups use for perp; None beyond 64 cells."""
+    hi, lo = perp >> 8, perp & 0xFF
+    if hi == 0:
+        return 0, lo
+    if hi < 4:
+        return 1, ((hi - 1) << 6) | (lo >> 2)
+    if hi < 16:
+        return 2, ((hi << 4) | (lo >> 4)) - 64
+    if hi < 64:
+        return 3, ((hi << 2) | (lo >> 6)) - 64
+    return None
+
+
+def scale_of(perp: int) -> int:
+    """What the cart's `lookup2` gives for perp: the model's copy."""
+    r = range_of(perp)
+    return scale_tables()[r[0]][r[1]] if r else 0
+
+
 def hh_of(perp: int) -> int:
     """What the cart's lookup gives for perp (8.8): the model's copy of `hh_lookup`."""
     hi, lo = perp >> 8, perp & 0xFF
@@ -159,19 +204,42 @@ def textures() -> list[list[list[int]]]:
     return out
 
 
-def load_maps() -> dict[str, list[int]]:
-    """Every maps/*.txt: 16 rows of 16 cells, row-major (index y * 16 + x)."""
+class Map:
+    """A map: the cells the rays see, the cells walking sees, and the sprites (x and y
+    cells, type), row-major (index y * 16 + x)."""
+
+    def __init__(self, cells: list[int], solid: list[int], sprites: list[tuple[int, int, int]]):
+        self.cells, self.solid, self.sprites = cells, solid, sprites
+
+
+def sprite_art() -> list[list[list[int]]]:
+    """art/sprite1.txt, sprite2.txt ...: by sprite type, from 1, until one is missing."""
+    out = []
+    while (ART / f"sprite{len(out) + 1}.txt").exists():
+        out.append(read_art(ART / f"sprite{len(out) + 1}.txt", SPR_W, SPR_H))
+    return out
+
+
+def load_maps() -> dict[str, Map]:
+    """Every maps/*.txt: 16 rows of 16 cells."""
     types = len(textures())
+    sprite_types = len(sprite_art())
     maps = {}
     for path in sorted(MAPS.glob("*.txt")):
         rows = [ln.rstrip("\n") for ln in path.read_text().splitlines()
                 if ln.strip() and not ln.startswith(";")]
         if len(rows) != 16 or any(len(r) != 16 for r in rows):
             sys.exit(f"{path.name}: want 16 rows of 16 cells")
-        cells = []
+        cells, solid, sprites = [], [], []
         for y, row in enumerate(rows):
             for x, ch in enumerate(row):
-                if ch == ".":
+                if "a" <= ch <= "i":
+                    t = ord(ch) - ord("a") + 1
+                    if t > sprite_types:
+                        sys.exit(f"{path.name}:{y + 1}: sprite type {t} has no art/sprite{t}.txt")
+                    sprites.append((x, y, t))
+                    v = 0
+                elif ch == ".":
                     v = 0
                 elif ch == "#":
                     v = 1
@@ -184,7 +252,10 @@ def load_maps() -> dict[str, list[int]]:
                 if v > types:
                     sys.exit(f"{path.name}:{y + 1}: wall type {v} has no art/wall{v}.txt")
                 cells.append(v)
-        maps[path.stem] = cells
+                solid.append(v or (1 if "a" <= ch <= "i" else 0))
+        if len(sprites) > MAX_SPRITES:
+            sys.exit(f"{path.name}: {len(sprites)} sprites, at most {MAX_SPRITES}")
+        maps[path.stem] = Map(cells, solid, sprites)
     if not maps:
         sys.exit("no maps in maps/")
     return maps
@@ -226,6 +297,33 @@ def strip_bank(tex: list[list[int]], dark: bool, part: int) -> bytes:
     return bytes(out)
 
 
+def sprite_strip(h: int, column: list[int]) -> bytes:
+    """A sprite's line: rows 80-h to 80+h show the art column (SPR_H pens), the rest pen 0,
+    which a transparent copy leaves out."""
+    pens = []
+    for y in range(LINE * 4):
+        if HORIZON - h <= y < HORIZON + h and y < 2 * HORIZON:
+            pens.append(column[math.floor((y - (HORIZON - h) + 0.5) * SPR_H / (2 * h))])
+        else:
+            pens.append(0)
+    return pack(pens)
+
+
+def sprite_bank(art: list[list[int]], part: int) -> bytes:
+    """Image bank `part` (0-7) of a sprite type: as strip_bank, art column u at 2u, 2u+1."""
+    out = bytearray()
+    for h in range(16 * part, 16 * part + 16):
+        for u in range(SPR_W):
+            out += sprite_strip(h, [art[v][u] for v in range(SPR_H)]) * RAY_W
+    assert len(out) == IMAGE
+    return bytes(out)
+
+
+def spr_bank() -> int:
+    """The first sprite image bank's cart bank: after the wall strips."""
+    return TEX_BANK + len(textures()) * 2 * SET_BANKS * 2
+
+
 def strip_banks() -> list[tuple[int, bytes]]:
     """(cart bank, 16 KiB) for every strips' image bank: by type, then side, then part."""
     out = []
@@ -235,11 +333,15 @@ def strip_banks() -> list[tuple[int, bytes]]:
             for part in range(SET_BANKS):
                 out.append((bank, strip_bank(tex, dark, part)))
                 bank += 2
+    for art in sprite_art():
+        for part in range(SET_BANKS):
+            out.append((bank, sprite_bank(art, part)))
+            bank += 2
     return out
 
 
 def last_bank() -> int:
-    return TEX_BANK + len(textures()) * 2 * SET_BANKS * 2 - 1
+    return spr_bank() + len(sprite_art()) * SET_BANKS * 2 - 1
 
 
 def chip() -> str:
@@ -283,6 +385,13 @@ def generate() -> str:
         f"TEX_IMAGE = ${TEX_BANK // 2:02X}                ; DMBR of the first strips: type 1's light side;",
         f"SET_BANKS = {SET_BANKS}                  ;   each side takes SET_BANKS image banks, 16 heights each",
         f"ICON_BANK = ${ICON_BANK:02X}               ; the menu icon (art/icon.txt): its cart bank",
+        f"SPR_IMAGE = ${spr_bank() // 2:02X}                ; DMBR of the first sprite strips (type 1),",
+        f"                                ;   SET_BANKS image banks a type",
+        f"SPR_W = {SPR_W}                      ; sprite art columns",
+        f"MAX_SPRITES = {MAX_SPRITES}                ; sprites in a map, at most",
+        f"MIN_DEPTH = ${MIN_DEPTH:02X}                ; a sprite nearer than this isn't drawn",
+        f"MAP_SOLID = 256                 ; a map's cells walking sees, after the rays' cells",
+        f"MAP_SPRITES = 512               ; and its sprites: a count, then x, y cells and type",
         "",
         f"        .chip {chip()}               ; banks $20-${last_bank():02X}",
         "",
@@ -324,10 +433,26 @@ def generate() -> str:
         "hh_far2:                        ; perp $1000-$3FFF, by perp / 64 - 64",
         *rows(hh_far2(), 16, ".db", byte),
         "",
+        ";; rays a cell spans by perpendicular distance, 8.8 (words), in the same four ranges:",
+        ";; where a sprite goes across the view (see lookup2 in src/sprites.s)",
+        "sc_close:",
+        *rows(scale_tables()[0], 8, ".dw", word),
+        "sc_near:",
+        *rows(scale_tables()[1], 8, ".dw", word),
+        "sc_far:",
+        *rows(scale_tables()[2], 8, ".dw", word),
+        "sc_far2:",
+        *rows(scale_tables()[3], 8, ".dw", word),
+        "",
     ]
-    for name, cells in load_maps().items():
+    for name, m in load_maps().items():
         out += [f";; maps/{name}.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type",
-                f"map_{name}:", *rows(cells, 16, ".db", byte), ""]
+                f"map_{name}:", *rows(m.cells, 16, ".db", byte),
+                ";; the cells walking sees: walls and sprites solid",
+                *rows(m.solid, 16, ".db", byte),
+                ";; the sprites: a count, then x, y (cells) and type for each",
+                f"        .db {len(m.sprites)}",
+                *[f"        .db {x}, {y}, {t}" for x, y, t in m.sprites], ""]
     out += [
         "tables_end:",
         "        .if tables_end > $8000",
@@ -351,7 +476,7 @@ def generate() -> str:
 def strips_stamp() -> str:
     """What the strips are made from: this script and the textures."""
     h = hashlib.sha256(Path(__file__).read_bytes())
-    for path in sorted(ART.glob("wall*.txt")):
+    for path in sorted(ART.glob("wall*.txt")) + sorted(ART.glob("sprite*.txt")):
         h.update(path.name.encode() + path.read_bytes())
     return h.hexdigest()
 

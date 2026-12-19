@@ -1,0 +1,15 @@
+; The box room from (9.0, 2.5), facing south (angle $40): the panelled pillar (10-11, 4-5)
+; stands in front of the lamp (10, 7) and hides its left half; the barrel (8, 6) is clear.
+GAME_MAP = map_box
+START_X = $0900
+START_Y = $0280
+START_ANGLE = $40
+
+        .include "../../src/hw.s"
+        .include "../../src/tables.s"
+        .include "../../src/ram.s"
+        .include "../../src/engine.s"
+        .include "../../src/view.s"
+        .include "../../src/cast.s"
+        .include "../../src/sprites.s"
+        .include "../../out/strips.s"     ; the wall and sprite strips (tools/tables.py)
