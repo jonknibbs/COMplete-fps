@@ -120,8 +120,15 @@ turning.
 
 Doors; textured walls (4 shades suits simple patterns: more strips per half-height, a
 column of texture each, by DMA); wall types from the map's values (1-9 are walls, all
-alike so far); sprites (billboarded, clipped against `heights`); a HUD; the menu icon
-(`.icon`) and a release cart name; sound; faster casting (above).
+alike so far); sprites (billboarded, clipped against `heights`); a HUD; a release cart
+name; sound; faster casting (above).
+
+Done: the menu icon, `art/icon.txt` (64x64 characters, one per pixel), packed by
+`tools/tables.py` into lines 192-255 of the strips' image bank and named by `.icon` in
+`src/engine.s`. The BIOS shows it only on the chooser it draws when two carts are in
+(with one, Cartridge launches the game at once): `gc-cli run --cart out/raycaster.tgc
+--cart2 OTHER.tgc --frames 1000 --tap 700:30:40:30 --screenshot x.png` shows it, under
+the console BIOS (not in this repo).
 
 ## Testing
 

@@ -5,7 +5,9 @@
 
 Every number the cart and tools/model.py share is made here, once. tools/model.py imports
 this module, so the model and the cart read the same tables. Maps are 16x16 text files in
-maps/ ('#' or 1-9 a wall, '.' empty); each becomes the label map_<name>.
+maps/ ('#' or 1-9 a wall, '.' empty); each becomes the label map_<name>. The menu icon,
+art/icon.txt (64x64 characters, '.' '-' '+' '#' for pens 0-3), goes in the strips' image
+bank after the strips.
 """
 
 import math
@@ -15,6 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 TABLES = ROOT / "src" / "tables.s"
 MAPS = ROOT / "maps"
+ICON = ROOT / "art" / "icon.txt"
 
 # ---- the view
 RAYS = 100                  # rays a frame, one per RAY_W screen columns
@@ -38,6 +41,8 @@ SEC_CAP = 0x7FFF            # |sec| in 8.8, capped: 128 cells, more than any map
 TABLE_BANK = 0x21           # mapped at MMU3 (6000-7FFF) for the CPU
 STRIP_BANK = 0x24           # the strips' image bank: cart banks $24-$25, DMBR $12
 LINE = 64                   # bytes in an image bank line (256 pixels)
+ICON_X = 192                # the icon's first line in the strips' bank (lines 192-255)
+ICON_Y = 0                  # and its first pixel along them
 
 
 def rnd(x: float) -> int:
@@ -144,8 +149,26 @@ def strip(h: int) -> bytes:
             pens.append(1)
         else:
             pens.append(0)
+    return pack(pens)
+
+
+def pack(pens: list[int]) -> bytes:
+    """Pens, top first, into image bank bytes: 4 pixels a byte, the top one in bits 7-6."""
     return bytes((pens[i] << 6) | (pens[i + 1] << 4) | (pens[i + 2] << 2) | pens[i + 3]
                  for i in range(0, len(pens), 4))
+
+
+def icon_lines() -> list[bytes]:
+    """art/icon.txt as 64 image bank lines (one per picture column), the picture at ICON_Y."""
+    rows = [ln.rstrip("\n") for ln in ICON.read_text().splitlines() if not ln.startswith(";")]
+    pen = {".": 0, "-": 1, "+": 2, "#": 3}
+    if len(rows) != 64 or any(len(r) != 64 for r in rows) or any(c not in pen for r in rows for c in r):
+        sys.exit(f"{ICON.name}: want 64 rows of 64 of . - + #")
+    out = []
+    for x in range(64):
+        column = [0] * ICON_Y + [pen[rows[y][x]] for y in range(64)]
+        out.append(pack(column + [0] * (LINE * 4 - len(column))))
+    return out
 
 
 def rows(values, per_line: int, directive: str, fmt) -> list[str]:
@@ -176,6 +199,9 @@ def generate() -> str:
         f"RADIUS = ${RADIUS:02X}                   ; the player's distance from walls, 1/256 cells",
         f"STRIP_BANK = ${STRIP_BANK // 2:02X}               ; DMBR of the strips (cart banks "
         f"${STRIP_BANK:02X}-${STRIP_BANK + 1:02X})",
+        f"ICON_BANK = ${STRIP_BANK:02X}               ; the menu icon (art/icon.txt): its cart bank,",
+        f"ICON_X = {ICON_X}                   ;   first line and first pixel along them",
+        f"ICON_Y = {ICON_Y}",
         "",
         f"        .bank ${TABLE_BANK:02X}               ; mapped at MMU3 by `start`",
         "        .org $6000",
@@ -231,11 +257,17 @@ def generate() -> str:
             out += rows(list(line), 16, ".db", byte)
     out += [
         "strips_end:",
-        f"        .if strips_end - strips > $4000",
-        '        .error "the strips outgrow their image bank"',
+        f"        .if strips_end - strips > {ICON_X} * {LINE}",
+        '        .error "the strips run into the icon"',
         "        .endif",
+        f"        .ds strips + {ICON_X} * {LINE} - strips_end, 0",
         "",
+        ";; ---- the menu icon (art/icon.txt), one line per picture column",
+        "icon:",
     ]
+    for line in icon_lines():
+        out += rows(list(line), 16, ".db", byte)
+    out += [""]
     return "\n".join(out)
 
 

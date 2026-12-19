@@ -4,6 +4,7 @@
         .title "RAYCAST"        ; the name on the BIOS menu (9 characters at most)
         .program_id 0           ; no save record (yet)
         .chip 256K              ; the smallest cart: 32 banks of 8 KiB
+        .icon ICON_BANK, ICON_X, ICON_Y ; the picture on the BIOS's cart chooser (art/icon.txt)
 
 ; The BIOS maps the header's bank ($20) at MMU2, 4000-5FFF, and calls 4020 with a message in
 ; r2: 0 is run. Return from anything else (3, init, comes at power-on and at launch).

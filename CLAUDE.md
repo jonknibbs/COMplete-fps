@@ -12,9 +12,12 @@ and the milestones.
   header, boot, Timer1, the main loop, input), `view.s` (`update`: turning and walking;
   `render`; `draw`: the DMA column pass) and `cast.s` (the ray caster).
 - `maps/*.txt`: 16x16 maps, made into `map_<name>` by `tools/tables.py`.
+- `art/icon.txt`: the menu icon, 64x64 characters (`.` `-` `+` `#`, pens 0-3), packed by
+  `tools/tables.py` into the strips' image bank.
 - `tests/scenarios/*.toml`: headless scenarios, run by `tools/check.py`. `tests/carts/*.s`:
   test entry files with their own map and pose (same constants, same includes).
-- `tools/`: `check.py` (build and test), `tables.py` (writes `src/tables.s`), `model.py`
+- `tools/`: `check.py` (build and test), `tables.py` (writes `src/tables.s` from the maps
+  and the icon), `model.py`
   (the ray caster and walking in Python: the exact values scenarios assert), `peek.py`
   (read RAM labels after a scripted run), `common.py` (tool paths).
 - Sibling repos: the studio `../Game.com development tooling` (gcs, the assembly guide
