@@ -1,0 +1,18 @@
+; Wall type 5: a metal grate, bars over darkness, in a frame with rivets. 16 rows of 8, as
+; wall1.txt. Frame pen 1, bars pen 2, the dark behind pen 3.
+--------
+-#----#-
+-+#+#+#-
+-+#+#+#-
+-+#+#+#-
+-+#+#+#-
+-+#+#+#-
+--------
+-+#+#+#-
+-+#+#+#-
+-+#+#+#-
+-+#+#+#-
+-+#+#+#-
+-+#+#+#-
+-#----#-
+--------

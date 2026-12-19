@@ -1,0 +1,18 @@
+; Wall type 4: wooden planks, upright, with their grain and nails. 16 rows of 8, as
+; wall1.txt. Wood pen 1, grain pen 2, the gaps between planks pen 3.
+-+-#-+-#
+---#---#
+-+-#--+#
+-+-#--+#
+---#-+-#
+-+-#-+-#
+#--#---#
+-+-#-+-#
+-+-#-+-#
+---#---#
+-+-#--+#
+-+-#--+#
+---#-#-#
+-+-#-+-#
+-+-#-+-#
+---#---#

@@ -19,7 +19,7 @@ press = ["30:a:3", "50:down:60", "130:up:90", "230:a:3", "400:right:40"]
 
 [[check]]
 frame = 28
-ram = ["@hud_door=02", "@hud0=060263", "@hud1=060263", "@locks=02", "@keys=00", "@stype=03030309"]
+ram = ["@hud_door=02", "@hud0=060263", "@hud1=060263", "@locks=02", "@keys=00", "@stype=0505050B"]
 hash = "74910F6F"
 
 [[check]]
@@ -28,7 +28,7 @@ ram = ["@sfx=0B", "@sfx_played=01", "@dmove=0000", "@dopen=0000", "@locks=02", "
 
 [[check]]
 frame = 115
-ram = ["@py=0990", "@keys=01", "@stype=03030300", "@hud0=06009328", "@hud0+5=01", "@hud1+5=01"]
+ram = ["@py=0990", "@keys=01", "@stype=05050500", "@hud0=06009328", "@hud0+5=01", "@hud1+5=01"]
 hash = "A706721F"
 
 [[check]]
@@ -46,5 +46,5 @@ ram = ["@locks=00", "@dopen=00FF", "@keys=01", "@hud0+5=01", "@mhp=03030300", "@
 
 [[check]]
 frame = 1000
-ram = ["@py=06C0", "@pa=C0", "@hp=28", "@keys=00", "@locks=02", "@dopen=0000", "@stype=03030309",
+ram = ["@py=06C0", "@pa=C0", "@hp=28", "@keys=00", "@locks=02", "@dopen=0000", "@stype=0505050B",
        "@hud_door=02", "@hud0+5=FF", "@hud1+5=FF"]

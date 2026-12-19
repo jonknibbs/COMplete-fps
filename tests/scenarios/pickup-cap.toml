@@ -9,8 +9,8 @@ press = ["255:right:33", "295:up:90"]
 
 [[check]]
 frame = 294
-ram = ["@pa=42", "@hp=1C", "@stype=03050708"]
+ram = ["@pa=42", "@hp=1C", "@stype=0507090A"]
 
 [[check]]
 frame = 400
-ram = ["@hp=28", "@stype=03040008"]
+ram = ["@hp=28", "@stype=0506000A"]

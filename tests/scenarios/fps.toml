@@ -5,6 +5,7 @@
 # columns (FPS_X, left of the heading's) blanked.
 # (Hashes blessed after looking, 2026-12-19: at 160 the bar with the map, 60, HP and its
 # bar, 12 rounds; at 460 the same with SW and nothing of the counter left.)
+# Blessed again after looking, 2026-12-19 (160): the start's walls wood now.
 description = "FPS: C shows the frames drawn a second in the HUD, and hides them"
 open_bios = true
 frames = 460
@@ -21,7 +22,7 @@ ram = ["@fps_on=01", "@hud_dir=80", "@hud0=80", "@hud1=80"]
 [[check]]
 frame = 160
 ram = ["@fps=3C", "@hud_dir=BC", "@hud0=BC", "@hud1=BC"]
-hash = "E1155FA4"
+hash = "E63C9EA5"
 
 [[check]]
 frame = 320

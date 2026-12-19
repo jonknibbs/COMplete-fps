@@ -1,19 +1,21 @@
 # The cart boots on the open BIOS, takes over Timer1, and draws the first level from the
-# start: (2.5, 14.5) facing north, the brick wall of row 11 ahead (dark: its south face)
-# and the brick pillar at x 3 close on the right (light: its west face, taller than the
+# start: (2.5, 14.5) facing north, the wooden wall of row 11 ahead (dark: its south face)
+# and the wooden wall at x 3 close on the right (light: its west face, taller than the
 # screen, so its bricks are magnified), and two cells ahead the lamp, with the barrel's
 # right half beside it: the bricks show through their clear pens. heights and texcols from
 # tools/model.py start 0280 0E80 C0 (hash blessed after looking, 2026-12-19, with the HUD: N).
 # Blessed again after looking, 2026-12-19: the same, with the HUD's health bar (HP,
 # full) and rounds (12).
+# Blessed again after looking, 2026-12-19: the wall behind the lamp is wood now (type 4,
+# dark planks), as is the near one on the right.
 description = "Boot: Timer1 taken over, the player at the start, the first view cast and drawn"
 open_bios = true
 frames = 30
 
 [[check]]
 frame = 30
-hash = "E6A33ED7"
+hash = "E18AFFD6"
 not_blank = true
 ram = ["0102=hi(tick_irq)", "0103=lo(tick_irq)", "@px=0280", "@py=0E80", "@pa=C0",
        "@heights=A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A33B3D3F41424547484A4C4F51535557595B5D5F6063",
-       "@texcols=00000101010101020202020303030304040404050505050506060606070707070700000000010101010202020203030303030404040405050505050606060607070707000000000001010101020202000001010102020202030303030304040404040405"]
+       "@texcols=181819191919191A1A1A1A1B1B1B1B1C1C1C1C1D1D1D1D1D1E1E1E1E1F1F1F1F1F18181818191919191A1A1A1A1B1B1B1B1B1C1C1C1C1D1D1D1D1D1E1E1E1E1F1F1F1F1818181818191919191A1A1A18181919191A1A1A1A1B1B1B1B1B1C1C1C1C1C1C1D"]

@@ -2,10 +2,10 @@
 # cells ahead of the player at (8.5, 8.5), monster 0 behind them at (2.5, 2.5). The first
 # frame places monster 1 as tools/model.py lair 0280 0880 00 does (sproj 0F 2B 3A 00), the
 # player sees it (in front of the wall at its middle ray) and the next tick it wakes (mhp
-# bit 7) and walks west, MON_STEP a tick, its two frames (types 3 and 4) 8 ticks each by
+# bit 7) and walks west, MON_STEP a tick, its two frames (types 5 and 6) 8 ticks each by
 # the tick count. It stops MON_REACH from the player, at x $0340 (tools/model.py lair 0280
 # 0880 00 --chase 300: 224 steps), and strikes MON_WINDUP ticks later, then every MON_RATE:
-# 6 health a blow (hp $28 = 40 at first), each showing its attacking frame (type 5) for
+# 6 health a blow (hp $28 = 40 at first), each showing its attacking frame (type 7) for
 # MON_SHOW ticks. The HUD's bar follows hp on both pages. Six blows leave 4; the seventh
 # takes it to 0, not under (by frame 515), and the level starts again: hp 40, both
 # monsters back where they started, asleep. Monster 0 sleeps throughout. The picture at
@@ -26,11 +26,11 @@ ram = ["@mhp=0383", "@spx=0280086E", "@spy=02800880"]
 
 [[check]]
 frame = 20
-ram = ["@ticks=0F", "@stype=0304"]
+ram = ["@ticks=0F", "@stype=0506"]
 
 [[check]]
 frame = 24
-ram = ["@ticks=13", "@stype=0303"]
+ram = ["@ticks=13", "@stype=0505"]
 
 [[check]]
 frame = 240
@@ -38,11 +38,11 @@ ram = ["@spx=02800340", "@spy=02800880", "@hp=28", "@sfx_played=00", "@mhp=0383"
 
 [[check]]
 frame = 293
-ram = ["@mtime=142A", "@stype=0305"]
+ram = ["@mtime=142A", "@stype=0507"]
 
 [[check]]
 frame = 300
-ram = ["@hp=1C", "@sfx_played=02", "@mtime=1423", "@stype=0303",
+ram = ["@hp=1C", "@sfx_played=02", "@mtime=1423", "@stype=0505",
        "@hud0=0000821C", "@hud1=0000821C", "@spx=02800340", "@mhp=0383"]
 hash = "BE547060"
 
@@ -52,4 +52,4 @@ ram = ["@hp=04", "@spx=02800340", "@mhp=0383"]
 
 [[check]]
 frame = 515
-ram = ["@hp=28", "@px=0280", "@spx=02800880", "@spy=02800880", "@mhp=0303", "@stype=0303"]
+ram = ["@hp=28", "@px=0280", "@spx=02800880", "@spy=02800880", "@mhp=0303", "@stype=0505"]

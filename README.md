@@ -5,7 +5,7 @@ and built with [Game.com Studio](https://github.com/jonknibbs/gc-complete-studio
 
 Status: milestones 0-3 done, textured walls, sprites, doors, a HUD, sound effects, music, monsters, pickups, and keys and locked doors. The cart casts 100 rays a frame
 through a 16x16 map (a DDA in 8.8 fixed point, no fisheye) and draws the walls with the DMA
-blitter from precomputed textured strips (brick and riveted panels), copying only the
+blitter from precomputed textured strips (brick, riveted panels, stone, wood and a grate), copying only the
 columns that changed, then the sprites (a barrel, a lamp) over them, far to near, hidden
 where a wall is nearer; the D-pad walks the player around, sliding along walls, and A
 opens the door ahead, which slides aside and shuts again after a few seconds. Monsters wait

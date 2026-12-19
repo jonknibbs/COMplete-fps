@@ -499,10 +499,25 @@ when it comes back. 0 until the first second has been counted.
 records; hidden again, the heading back; two pictures blessed after looking). Every check
 was tried against a broken copy of its code (6 ways) and fails.
 
+## More wall and sprite types (done)
+
+Three more wall textures, original art in the same 8x16 four pens: rough stone blocks
+(type 3, `art/wall3.txt`), upright wooden planks (4) and a metal grate in a riveted frame
+(5); and two more sprites, a plant in a pot (`c`) and a stone column (`d`). The first
+level's locked room and south-east walls are stone, its short western walls wood, and the
+block in the middle a grate. Each type takes 4 image banks (64 KiB): the cart is 2M again,
+to bank `$AD`, with 41 image banks free.
+
+- **Types move up:** the door is the last texture (`DOOR_TYPE` 6: texcols `$28-$2F`), and
+  the monster's frames and the pickups follow the sprite types (`MON_TYPE` 5,
+  `PICK_TYPE` 9). Scenarios' `texcols` and `stype` bytes moved with them.
+- **Tests:** `walls` (brick, stone, wood and the grate in one view, against the model, and
+  its picture blessed after looking); `boot` and `fps` blessed again (the start's wall is
+  wood now). The plant and the column are first placed on the second level (below).
+
 ## Later
 
-More wall and sprite types (the space is there now: see Smaller strips); a second bank
-for maps; monsters that open
+A second bank for maps; monsters that open
 doors, and more kinds of them; a gun to see; doors set into the cell (Wolfenstein's) and
 door frames; a release cart name; more tunes (one a map); faster casting (above); a menu
 and level select; multiplayer co-op; an external level creator.
