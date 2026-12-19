@@ -1,6 +1,6 @@
 ; Sound effects: footsteps, a thud on walking into a wall, a door's slide and its clunk at
-; either end, a shot, a monster hit, a monster's blow and a kill, on channels 0 (tones) and
-; 2 (noise); the music (src/music.s) has channel 1.
+; either end, a shot, a monster hit, a monster's blow, a kill, a pickup taken and a click
+; (no rounds), on channels 0 (tones) and 2 (noise); the music (src/music.s) has channel 1.
 ; Each switches only its own channels on and off in SGC, and the chip (bit 7) goes off when
 ; none is on. One effect plays at a time: of those asked for (play_sfx), the highest wins,
 ; and replaces the one playing if it is as high. `sound_tick` runs once a tick, at the end
@@ -19,6 +19,8 @@ SFX_SHOT = 5                    ; B: a shot
 SFX_HIT = 6                     ; a monster hit
 SFX_OUCH = 7                    ; a monster's blow
 SFX_KILL = 8                    ; a monster dead
+SFX_PICKUP = 9                  ; a pickup taken
+SFX_CLICK = 10                  ; B with no rounds
 STRIDE = 16                     ; ticks a footstep (about 4 a second)
 SFX_NOISE = $80
 
@@ -178,7 +180,8 @@ sfx_wave:
 sfx_start:
         .db sfx_step - sfx_notes, sfx_bump - sfx_notes, sfx_slide - sfx_notes
         .db sfx_clunk - sfx_notes, sfx_shot - sfx_notes, sfx_hit - sfx_notes
-        .db sfx_ouch - sfx_notes, sfx_kill - sfx_notes
+        .db sfx_ouch - sfx_notes, sfx_kill - sfx_notes, sfx_pickup - sfx_notes
+        .db sfx_click - sfx_notes
 sfx_notes:
 sfx_step:                       ; a soft scuff
         .db SFX_NOISE + 2, hi($700), lo($700), 8, 0
@@ -202,6 +205,10 @@ sfx_ouch:                       ; a blow: a thump, a low tone falling
 sfx_kill:                       ; a crack, then a growl sinking away
         .db SFX_NOISE + 2, hi($080), lo($080), 30, 6, hi(1600), lo(1600), 24, 8, hi(2200)
         .db lo(2200), 18, 10, hi(3000), lo(3000), 12, 0
+sfx_pickup:                     ; a chime rising: C5, F5, A5
+        .db 3, hi(300), lo(300), 22, 3, hi(225), lo(225), 22, 6, hi(180), lo(180), 22, 0
+sfx_click:                      ; a dry click
+        .db SFX_NOISE + 1, hi($040), lo($040), 18, 0
 sfx_notes_end:
         .if sfx_notes_end - sfx_notes > 256
         .error "sfx_notes: note offsets must fit a byte"

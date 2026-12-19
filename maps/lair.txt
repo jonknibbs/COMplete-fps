@@ -1,5 +1,6 @@
-; A room for the monsters' tests: one ahead of the player's start (the monster cart:
-; 0280 0880, facing east), one behind them, out of sight.
+; A room for the monsters' and pickups' tests: one monster ahead of the player's start (the
+; monster cart: 0280 0880, facing east), one behind them, out of sight; south of the start,
+; a health pack at (2.5, 12.5) and a box of rounds at (2.5, 13.5).
 ################
 #..............#
 #.M............#
@@ -12,7 +13,7 @@
 #..............#
 #..............#
 #..............#
-#..............#
-#..............#
+#.+............#
+#.*............#
 #..............#
 ################

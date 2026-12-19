@@ -1,0 +1,16 @@
+# A health pack taken when hurt (tests/carts/monster.s, the lair): the monster strikes the
+# player down to $10 (16); they turn south (pa $44) and walk over the pack at (2.5, 12.5),
+# outpacing the monster: it is taken (type 0) and gives HEAL (15): hp $1F.
+description = "Pickups: a health pack heals a hurt player by HEAL"
+source = "tests/carts/monster.s"
+open_bios = true
+frames = 480
+press = ["345:right:33", "385:up:90"]
+
+[[check]]
+frame = 384
+ram = ["@pa=44", "@hp=10", "@stype=03050708"]
+
+[[check]]
+frame = 480
+ram = ["@hp=1F", "@stype=03040008"]

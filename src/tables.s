@@ -26,7 +26,7 @@ MAP_SOLID = 256                 ; a map's cells walking sees, after the rays' ce
 MAP_SPRITES = 512               ; and its sprites: a count, then x, y cells and type
 MAP_DOORS = 544               ; and its doors: a count, then each one's cell
 MAP_MINI = 543                ; and which minimap is its (a line of the HUD image)
-HUD_IMAGE = $73                ; DMBR of the HUD image (see tools/tables.py)
+HUD_IMAGE = $11                ; DMBR of the HUD image (see tools/tables.py)
 HUD_Y = 144                    ; the HUD's first screen row, and its rows
 HUD_H = 16
 MINI_X = 4                     ; its parts' screen columns: the minimap,
@@ -53,12 +53,21 @@ MON_WINDUP = 20                ; ticks to its first blow,
 MON_RATE = 45                  ;   between blows,
 MON_SHOW = 8                    ;   and showing a blow
 MON_DAMAGE = 6                  ; a blow's damage
+PICK_TYPE = 7                  ; the pickups' sprite types: a health pack,
+PICK_AMMO = 8                  ;   a box of ammunition
+PICK_H = 95                    ; their half-heights' largest (drawn no nearer)
+PICK_REACH = $A0              ; taken this near on both axes
+HEAL = 15                       ; a health pack's health
+AMMO_BOX = 8                    ; a box's rounds
+AMMO_MAX = 99                   ; rounds at most
+HUD_DIGIT_ROW = 96              ; the HUD's digits (12 lines each, 10: blank)
+AMMO_X = 132                   ; the ammunition count's screen column
 MAX_DOORS = 8                  ; doors in a map, at most
 DOOR_CELL = $80               ; a door's cell value: DOOR_CELL + its number
 DOOR_STEP = 8                  ; how far a door slides a tick, 1/256 cells
 DOOR_WAIT = 180                ; ticks a door stays open
 
-        .chip 2M               ; banks $20-$E7
+        .chip 2M               ; banks $20-$FD
 
         .bank $21               ; mapped at MMU3 by `start`
         .org $6000
@@ -535,10 +544,12 @@ map_lair:
         .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
 ;; the sprites: a count, then x, y (cells) and type for each
-        .db 2
+        .db 4
         .db 2, 2, 3
         .db 8, 8, 3
-        .ds 24, 0
+        .db 2, 12, 7
+        .db 2, 13, 8
+        .ds 18, 0
         .db 32                   ; its minimap's line in the HUD image
 ;; the doors: a count, then each one's cell (y * 16 + x)
         .db 0
@@ -625,17 +636,25 @@ map_start:
         .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
 ;; the sprites: a count, then x, y (cells) and type for each
-        .db 5
+        .db 8
+        .db 14, 1, 7
         .db 9, 2, 3
         .db 13, 3, 3
+        .db 1, 6, 8
         .db 6, 7, 3
         .db 1, 12, 1
         .db 2, 12, 2
-        .ds 15, 0
+        .db 13, 13, 7
+        .ds 6, 0
         .db 64                   ; its minimap's line in the HUD image
 ;; the doors: a count, then each one's cell (y * 16 + x)
         .db 1
         .db $3B
+
+;; ---- by sprite type from 1: the DMBR of its first strips (each type's strips take
+;; SET_BANKS image banks, a pickup's PICK_H / 16 + 1)
+spr_base:
+        .db $43, $4B, $53, $5B, $63, $6B, $73, $79
 
 ;; ---- the music (music/theme.txt, src/music.s): a note is its length in ticks, then
 ;; its time constant (high byte first; 0: a rest). A length of 0: back to the start.

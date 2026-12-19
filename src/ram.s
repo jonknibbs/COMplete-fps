@@ -101,9 +101,10 @@ spr_moved:   .ds 1              ; 1: a sprite moved or changed: place them again
 mstep:       .ds 1              ; 1: the monster being moved has moved this tick
 hp:          .ds 1              ; the player's health, 0-HP_MAX
 kills:       .ds 1              ; monsters killed (mod 256)
+ammo:        .ds 1              ; the player's rounds, 0-AMMO_MAX
 
-hud0:        .ds 4              ; and the HUD's hud_dir, hud_door, hud_cell, hp ($FF: not drawn)
-hud1:        .ds 4
+hud0:        .ds 5              ; and the HUD's hud_dir, hud_door, hud_cell, hp, ammo ($FF:
+hud1:        .ds 5              ;   not drawn)
 ram_end:
         .if ram_end > $F800
         .error "out of the game's RAM (F400-F7FF)"

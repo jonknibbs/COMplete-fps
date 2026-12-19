@@ -2,8 +2,8 @@
 ; (`render`: cast the rays, then draw the columns that changed).
 
 ; ----------------------------------------------------------------- one tick of logic
-; Left and Right turn TURN a tick; Up walks WALK forward, Down as far back; B shoots and the
-; monsters move (src/monsters.s); A opens a door (src/doors.s), and the doors move; then the
+; Left and Right turn TURN a tick; Up walks WALK forward, Down as far back; the player takes
+; the pickups they reach (src/pickups.s); B shoots and the monsters move (src/monsters.s); A opens a door (src/doors.s), and the doors move; then the
 ; sound (src/sound.s). Health run out, the level starts again.
 update: call read_input
         movw rr0, px            ; where the player was: footsteps or a bump
@@ -27,7 +27,8 @@ update: call read_input
         mov r1, pa
         add r1, #128            ; backwards
         call walk
-.doors: call monsters
+.doors: call pickups
+        call monsters
         call doors
         call footsteps
         mov r0, hp
@@ -279,15 +280,13 @@ sprites:
         mov r3, r0              ; its type
         clr r2
         mov r5, stype(rr2)
-        dec r5                  ; r13 = its strips' image bank: SPR_IMAGE
-        clr r4                  ;   + (type - 1) * SET_BANKS + h / 16
-        mult rr4, #SET_BANKS
+        clr r4                  ; r13 = its strips' image bank: spr_base[type] + h / 16
+        mov r1, spr_base - 1(rr4)
         mov r7, r8
         swap r7
         and r7, #$07
-        add r5, r7
-        add r5, #SPR_IMAGE
-        mov r13, r5
+        add r1, r7
+        mov r13, r1
 .col:   mov r0, fresh(rr10)     ; redrawn this frame?
         mov r1, dframe
         cmp r0, r1

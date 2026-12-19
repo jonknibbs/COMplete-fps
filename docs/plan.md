@@ -366,12 +366,74 @@ a shut door; the door stays open on a monster in the doorway), `sprites` (the st
 monsters asleep). Every check was tried against a broken copy of its code (17 ways) and
 fails.
 
+## Smaller strips (next)
+
+The 2M cart is full: wall, door, sprite, monster and pickup strips reach bank `$FD`, with
+16 KiB to spare. A wall type takes 256 KiB and a sprite type 128 KiB, mostly waste:
+
+- Every strip is a whole 160-row column, ceiling and floor included, though only the wall
+  (2h rows, at most 144) differs from one strip to the next.
+- The dark side is a second copy, though DMPL could darken the light side as it is drawn
+  (`$F9`: each pen one darker), if the strip held no ceiling or floor pens to spoil.
+- A strip uses 160 of its line's 256 pixels.
+
+**The plan:** strips hold only the visible wall, min(2h, 144) rows. Half-heights k and
+128 - k fill one line exactly (64 alone), so a strip is still found by arithmetic (one
+compare more), with no table. Lines stay doubled (a ray is two screen columns). Dark sides
+come from DMPL. A wall type becomes 64 KiB (4 image banks), and a sprite type, the same way
+without shading, 64 KiB: about 1 MB free, for 8 more wall types and 2 more monster kinds.
+If more is needed, only every other half-height above 72 (~36 KiB a side).
+
+- **Drawing:** a wall that grew is one DMA of the new wall, as now. One that shrank first
+  needs its old span filled from a fixed ceiling/floor strip, then the wall: up to about
+  50 more DMAs a frame while turning. Measure with `gc-cli profile` (and `--dma-timing`)
+  against the 30 a second moving views hold now; if it costs a frame, give strips a few
+  rows of ceiling and floor so small shrinks stay one DMA.
+- **Order:** walls (and the door) first and measure, then sprites, monsters and pickups.
+- **Touches:** `tools/tables.py` (the layout, `SET_BANKS`, `PICK_SETS`), `draw`, `band`
+  and `sprites` in `src/view.s`. Not the ray caster or `tools/model.py`.
+- **Tests:** the pictures must not change by a pixel: `wander` against `redraw`, and every
+  blessed hash, unchanged. A scenario for a shrinking wall's fill (ceiling and floor where
+  it was), and one for a dark side through DMPL.
+
+## Pickups (done)
+
+A map's `+` is a health pack and `*` a box of rounds (`src/pickups.s`), lying on the floor
+(`art/health.txt`, `art/ammo.txt`, sprite types `PICK_TYPE` and after). Walking within
+`PICK_REACH` ($A0) of one on both axes takes it if it is any use: a pack gives `HEAL` (15)
+health up to `HP_MAX`, and stays at full health; a box `AMMO_BOX` (8) rounds up to
+`AMMO_MAX` (99), and stays when full. Taken, its type becomes 0: `project` no longer
+places it. `restart` lays them out again. The first level has two packs and a box.
+
+- **Rounds:** B now takes a round (`START_AMMO`, from the entry file: 12 in the game); with
+  none it only clicks (SFX_CLICK). The HUD shows a round's icon and the count (two digits,
+  the tens blank under 10) in the door prompt's place: the prompt covers it, and the
+  pages' records of it go to $FF so it is drawn again when the prompt goes.
+- **Cart space:** the 2M cart was full. The HUD's image moved to banks `$22-$23` (empty
+  before), but for one byte: the BIOS's second security check reads the cart at `$5673`
+  from the header for program id 0, and gcs needs one of its three bytes free to make the
+  sum, so `out/strips.s` leaves `SECURITY_GAP` (line 89, rows 204-207, unused) out of the
+  image. The pickups' strips stop at half-height `PICK_H` (95, 6 image banks a type instead
+  of 8); nearer, one is drawn at 95 (it lies on the floor, so it is mostly below the view).
+  Each type's first image bank is in `spr_base`. The strips now end at bank `$FD`.
+- **Sounds:** a chime (SFX_PICKUP 9), a click (SFX_CLICK 10).
+- **RAM:** `ammo` and the HUD records: `ram_end` is `$F7E1`, 31 bytes to spare. The tables'
+  bank has 233 bytes left: no room for another map.
+
+**Tests:** `pickup` (12 shots and a click; a pack left at full health, drawn at `PICK_H`
+near, as the model says; a box taken), `pickup-heal` (16 + 15), `pickup-cap` (28 + 15 held
+to 40), `pickup-full` (a box left at 99 rounds, then taken at 98, held to 99), `hud-door`
+(the count under the prompt, drawn again after), `sprites` (the start's eight sprites).
+Every check was tried against a broken copy of its code (15 ways) and fails.
+
 ## Later
 
-More wall types (each 128 KiB a side; the strips now reach bank `$E7` of a 2M cart's
-`$FF`); more sprite types and pickups; monsters that open doors, and more kinds of them;
-a gun to see; doors set into the cell (Wolfenstein's) and door frames; more for the HUD to
-count (keys, items); a release cart name; more tunes (one a map); faster casting (above).
+More wall and sprite types, which need cart space first: the 2M cart is full to `$FD`
+(the walls' dark sides as their own strips are the most to win back, if the DMA's pen map
+could darken a strip); a second bank for maps; keys and locked doors; monsters that open
+doors, and more kinds of them; a gun to see; doors set into the cell (Wolfenstein's) and
+door frames; a release cart name; more tunes (one a map); faster casting (above); a menu
+and level select; multiplayer co-op; an external level creator.
 
 Done: the menu icon, `art/icon.txt` (64x64 characters, one per pixel), packed by
 `tools/tables.py` into an image bank of its own (`$24`) and named by `.icon` in

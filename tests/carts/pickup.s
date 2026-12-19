@@ -1,0 +1,24 @@
+; The lair map from (2.5, 8.5), facing south (angle $40): a health pack 4 cells ahead at
+; (2.5, 12.5), a box of rounds behind it at (2.5, 13.5); the monsters east and north, unseen.
+GAME_MAP = map_lair
+START_X = $0280
+START_Y = $0880
+START_ANGLE = $40
+DOOR_START = $00                ; how far open every door starts ($FF: open)
+MUSIC_ON = 0                    ; 1: the music plays (test carts: 0, so effects are heard alone)
+START_AMMO = 12                 ; rounds at the start (a shot takes one)
+
+        .include "../../src/hw.s"
+        .include "../../src/tables.s"
+        .include "../../src/ram.s"
+        .include "../../src/engine.s"
+        .include "../../src/view.s"
+        .include "../../src/cast.s"
+        .include "../../src/sprites.s"
+        .include "../../src/doors.s"
+        .include "../../src/hud.s"
+        .include "../../src/sound.s"
+        .include "../../src/music.s"
+        .include "../../src/monsters.s"
+        .include "../../src/pickups.s"
+        .include "../../out/strips.s"     ; the wall and sprite strips (tools/tables.py)

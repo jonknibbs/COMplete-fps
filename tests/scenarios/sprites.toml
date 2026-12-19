@@ -1,8 +1,9 @@
 # Sprites are placed across the view once a pose, as tools/model.py places them. From the
-# start (maps/start.txt: the monsters at 9, 2, 13, 3 and 6, 7, then the barrel a at 1, 12
-# and the lamp b at 2, 12, two cells ahead), the barrel's right half is in view (its first
-# ray, 0, is 14 rays into it) and the lamp is whole; two monsters are on the view's right,
-# behind walls (still asleep: mhp $03). Walking north stops at the lamp, whose cell is solid: y stops RADIUS short of it,
+# start (maps/start.txt, in reading order: a health pack at 14, 1, monsters at 9, 2 and
+# 13, 3, a box of rounds at 1, 6, a monster at 6, 7, the barrel a at 1, 12 and the lamp b
+# at 2, 12, two cells ahead, and a health pack at 13, 13), the barrel's right half is in
+# view (its first ray, 0, is 14 rays into it) and the lamp is whole; two monsters and the
+# box are on the view, behind walls (the monsters still asleep: mhp $03). Walking north stops at the lamp, whose cell is solid: y stops RADIUS short of it,
 # at $0D48 (tools/model.py start 0280 0E80 C0 --walk 60). There the barrel is out of view
 # (sproj 0) and the lamp, 0.78 cells off, fills the view; the monsters sleep on.
 description = "Sprites: projected for the pose, drawn far to near, solid to walking"
@@ -12,10 +13,11 @@ press = ["10:up:60"]
 
 [[check]]
 frame = 8
-ram = ["@nspr=05", "@sproj=07616400000000000C5E64002B001D0E2B1D4800", "@sorder=0002030401",
-       "@mhp=0303030000"]
+ram = ["@nspr=08", "@sproj=0000000007616400000000000B222D000C5E64002B001D0E2B1D480000000000",
+       "@sorder=0103040506000207", "@mhp=0003030003000000"]
 
 [[check]]
 frame = 90
-ram = ["@px=0280", "@py=0D48", "@sproj=000000000000000000000000000000006F006405",
-       "@sorder=0400010203", "@mhp=0303030000"]
+ram = ["@px=0280", "@py=0D48",
+       "@sproj=0000000000000000000000000D1F2C0000000000000000006F00640500000000",
+       "@sorder=0306000102040507", "@mhp=0003030003000000"]

@@ -6,7 +6,8 @@
 ; strikes: MON_WINDUP ticks after it comes in range, then every MON_RATE, MON_DAMAGE off the
 ; player's health (`hp`). At 0 the level starts again (`restart`). B shoots: the nearest
 ; live monster on the view's middle ray, in front of the wall, loses one of its MON_HP, and
-; at 0 lies dead (MON_DEAD: no longer solid). tools/model.py has the same steps.
+; at 0 lies dead (MON_DEAD: no longer solid). A shot takes a round (src/pickups.s has more).
+; tools/model.py has the same steps.
 ;
 ; By sprite k: spx, spy (8.8, where it stands), stype (its art), mhp (bits 0-6: health, 0
 ; for a still sprite or a dead monster; bit 7: awake) and mtime (ticks to its next blow).
@@ -20,8 +21,9 @@
 .p\@:
         .endm
 
-; The level from its start: the player where the entry file puts them, whole; the sprites
-; where the map puts them, the monsters asleep; every door DOOR_START open, still. At boot,
+; The level from its start: the player where the entry file puts them, whole, with
+; START_AMMO rounds; the sprites where the map puts them, the monsters asleep, the pickups
+; back; every door DOOR_START open, still. At boot,
 ; and when the player's health runs out. Uses r0-r7.
 restart:
         movw rr0, #START_X
@@ -32,6 +34,8 @@ restart:
         mov pa, r0
         mov r0, #HP_MAX
         mov hp, r0
+        mov r0, #START_AMMO
+        mov ammo, r0
         mov r0, GAME_MAP + MAP_DOORS
         mov ndoors, r0
         movw rr0, #dopen
@@ -340,10 +344,17 @@ mon_in: clr r2                  ; rr2 = k
 .no:    cmp r3, r3              ; Z set: none
         ret
 
-; B: a shot along the view's middle ray. Of the live monsters on it, in front of the wall,
-; the nearest (tallest) is hit: one of its MON_HP off, and awake; at 0 it dies. As the last
-; frame placed them. Uses r0-r7.
-shoot:  mov r0, #SFX_SHOT
+; B: a shot along the view's middle ray, a round gone (none left: a click, and no shot). Of
+; the live monsters on it, in front of the wall, the nearest (tallest) is hit: one of its
+; MON_HP off, and awake; at 0 it dies. As the last frame placed them. Uses r0-r7.
+shoot:  mov r0, ammo
+        cmp r0, #0
+        br nz, .fire
+        mov r0, #SFX_CLICK
+        jmp play_sfx
+.fire:  dec r0
+        mov ammo, r0
+        mov r0, #SFX_SHOT
         call play_sfx
         mov r6, heights + RAYS / 2
         and r6, #$7F            ; r6: the tallest so far, the wall's

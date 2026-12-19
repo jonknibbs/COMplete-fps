@@ -1,9 +1,10 @@
 ; The HUD: a bar of HUD_H rows under the view, with the map (a pixel a cell, the player a
 ; white dot), the way the player faces (N, NE, E ...), their health (a bar HP_MAX pixels
-; long) and "A:OPEN" when a shut door is in the cell ahead. Every part is a piece of one image bank (HUD_IMAGE, made by
+; long), their rounds (an icon and two digits), and "A:OPEN" when a shut door is in the
+; cell ahead, in the rounds' place. Every part is a piece of one image bank (HUD_IMAGE, made by
 ; tools/tables.py), copied to the back page when what it shows differs from what that page
-; holds (`hud0`, `hud1`: the heading, the prompt, the player's cell, the health; $FF: not
-; drawn yet).
+; holds (`hud0`, `hud1`: the heading, the prompt, the player's cell, the health, the rounds;
+; $FF: not drawn yet).
 
 ; What the HUD shows now, into hud_dir (0 east, 1 south-east ... 6 north, 7 north-east),
 ; hud_door (1: show the prompt) and hud_cell (the player's cell, y * 16 + x).
@@ -67,7 +68,7 @@ hud:    movw rr12, #hud0
         cmp r0, r1
         br z, .cell
         mov 1(rr12), r0
-        mov r2, #PROMPT_W       ; the prompt at lines 0 .., or the bar's pen at PROMPT_W ..
+        mov r2, #PROMPT_W       ; the prompt at lines 0 .., or the rounds' place at PROMPT_W ..
         cmp r0, #0
         br z, .off
         clr r2
@@ -77,6 +78,8 @@ hud:    movw rr12, #hud0
         mov r6, #PROMPT_X
         mov r7, #HUD_Y
         call blit
+        mov r0, #$FF            ; the count, under it or not, to draw again
+        mov 4(rr12), r0
 .cell:  mov r0, hud_cell
         mov r1, 2(rr12)
         cmp r0, r1
@@ -105,7 +108,7 @@ hud:    movw rr12, #hud0
 .hp:    mov r0, hp
         mov r1, 3(rr12)
         cmp r0, r1
-        br z, .done
+        br z, .ammo
         mov 3(rr12), r0
         mov r2, #HP_MAX         ; the bar from line HP_MAX - hp: hp full, the rest empty
         sub r2, r0
@@ -115,7 +118,41 @@ hud:    movw rr12, #hud0
         mov r6, #HP_X
         mov r7, #HUD_Y
         call blit
+.ammo:  mov r0, hud_door        ; the rounds, unless the prompt is there
+        cmp r0, #0
+        br nz, .done
+        mov r0, ammo
+        mov r1, 4(rr12)
+        cmp r0, r1
+        br z, .done
+        mov 4(rr12), r0
+        clr r1                  ; r1 = tens, r0 = ones
+.ten:   cmp r0, #10
+        br c, .tens
+        sub r0, #10
+        inc r1
+        br .ten
+.tens:  push r0
+        cmp r1, #0
+        br nz, .t
+        mov r1, #10             ; none: the blank
+.t:     mov r6, #AMMO_X
+        call digit
+        pop r1
+        mov r6, #AMMO_X + 12
+        call digit
 .done:  ret
+
+; Digit r1 (10: a blank) at screen column r6 of the HUD. Uses r2-r5, r7.
+digit:  clr r2
+        mov r3, r1
+        mult rr2, #12
+        mov r2, r3
+        mov r3, #HUD_DIGIT_ROW
+        mov r4, #11
+        mov r5, #HUD_H - 1
+        mov r7, #HUD_Y
+        jmp blit
 
 ; Copy (r4 + 1) columns by (r5 + 1) rows of the HUD image, from line r2, row r3, to the
 ; back page at column r6, row r7. Uses r3, r7.

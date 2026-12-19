@@ -1,5 +1,7 @@
 # The HUD prompts "A:OPEN" while a shut (or closing) door is in the cell ahead: here at
-# once; not while it opens and stands open (A at frame 40); and again once it has shut.
+# once; not while it opens and stands open (A at frame 40); and again once it has shut. It
+# shows in the rounds' place: while it is up the pages' records of the count are $FF (to
+# be drawn again), and with it gone the count (12) is drawn back.
 # (Hash blessed after looking, 2026-12-19: the door's planks and handle filling the view,
 # the bar under it with the hall's map, E, and A:OPEN.)
 # Blessed again after looking, 2026-12-19: the same, with the HUD's health bar (HP, full).
@@ -11,13 +13,13 @@ press = ["40:a:3"]
 
 [[check]]
 frame = 30
-ram = ["@hud_dir=00", "@hud_door=01", "@hud_cell=36"]
+ram = ["@hud_dir=00", "@hud_door=01", "@hud_cell=36", "@hud0=00013628FF", "@hud1=00013628FF"]
 hash = "2FBE6216"
 
 [[check]]
 frame = 60
-ram = ["@hud_door=00", "@dmove=01"]
+ram = ["@hud_door=00", "@dmove=01", "@hud0=000036280C", "@hud1=000036280C"]
 
 [[check]]
 frame = 330
-ram = ["@hud_door=01", "@dopen=00"]
+ram = ["@hud_door=01", "@dopen=00", "@hud0=00013628FF", "@hud1=00013628FF"]

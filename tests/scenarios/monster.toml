@@ -9,7 +9,8 @@
 # MON_SHOW ticks. The HUD's bar follows hp on both pages. Six blows leave 4; the seventh
 # takes it to 0, not under (by frame 515), and the level starts again: hp 40, both
 # monsters back where they started, asleep. Monster 0 sleeps throughout. The picture at
-# 300 (the monster close, between blows, hp 28) is blessed after looking, 2026-12-19.
+# 300 (the monster close, between blows, hp 28, 12 rounds) is blessed after looking,
+# 2026-12-19.
 description = "Monsters: wake on sight, walk to the player, stop short, strike; health out, restart"
 source = "tests/carts/monster.s"
 open_bios = true
@@ -43,7 +44,7 @@ ram = ["@mtime=142A", "@stype=0305"]
 frame = 300
 ram = ["@hp=1C", "@sfx_played=02", "@mtime=1423", "@stype=0303",
        "@hud0=0000821C", "@hud1=0000821C", "@spx=02800340", "@mhp=0383"]
-hash = "A3667304"
+hash = "BE547060"
 
 [[check]]
 frame = 510

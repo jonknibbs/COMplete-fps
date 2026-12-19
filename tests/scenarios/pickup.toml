@@ -1,0 +1,40 @@
+# Pickups (src/pickups.s) and rounds, on the lair map facing south (tests/carts/pickup.s): a
+# health pack (type 7) 4 cells ahead, a box of rounds (type 8) behind it, placed as
+# tools/model.py lair 0280 0880 40 places them. The player starts with START_AMMO (12)
+# rounds, shown in the HUD (both pages' records). Thirteen presses of B: twelve shots
+# (SFX_SHOT) use them up and the thirteenth only clicks (SFX_CLICK 10): sfx_played 13. Then
+# walking south: near, the pack is drawn no taller than PICK_H ($5F) though it is 0.58 cells
+# off (tools/model.py lair 0280 0BEC 40); at full health the player walks over it and it
+# stays; the box is taken (SFX_PICKUP 9, type 0: no longer placed) for 8 rounds. 101 ticks
+# of walking end at y $0D3C (tools/model.py lair 0280 0880 40 --walk 101).
+description = "Pickups: rounds used up and a click; a box taken for rounds; health left at full"
+source = "tests/carts/pickup.s"
+open_bios = true
+frames = 240
+press = ["20:b:3:8:13", "130:up:100"]
+
+[[check]]
+frame = 9
+ram = ["@sproj=000000000000000016273D00112A3B00", "@sorder=03020001", "@ammo=0C",
+       "@hud1=020082280C"]
+
+[[check]]
+frame = 118
+ram = ["@ammo=00", "@sfx=0A", "@sfx_played=0D", "@hud0=0200822800", "@hud1=0200822800"]
+
+[[check]]
+frame = 205
+ram = ["@py=0BEC", "@sproj=00000000000000005F03620037174E00", "@stype=03030708"]
+
+[[check]]
+frame = 215
+ram = ["@py=0C7C", "@stype=03030708", "@hp=28", "@ammo=00"]
+
+[[check]]
+frame = 225
+ram = ["@sfx=09", "@stype=03030700", "@ammo=08"]
+
+[[check]]
+frame = 240
+ram = ["@py=0D3C", "@ammo=08", "@hp=28", "@stype=03030700", "@sproj=00000000000000000000000000000000",
+       "@hud0=0200D22808", "@hud1=0200D22808"]

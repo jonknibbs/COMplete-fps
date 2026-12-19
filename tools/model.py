@@ -116,14 +116,15 @@ def project(sprites: list[tuple[int, int, int]], px: int, py: int, pa: int
             ) -> tuple[list[int], list[int]]:
     """`project` in src/sprites.s: each sprite's (x, y 8.8, type) `sproj` bytes (half-height,
     first ray, ray after the last, first ray's place in it; all 0 when not seen) and
-    `sorder`."""
+    `sorder`. A sprite of type 0 (a pickup taken) is not seen; a pickup is no taller than
+    PICK_H."""
     r, q = (pa * 8) & 511, pa >> 6
     smag, cmag = SIN[r], SIN[512 - r]
     if q & 1:
         smag, cmag = cmag, smag
     dsg, lsg = [0, 1, 3, 2][q], [1, 3, 2, 0][q]
     proj, depths = [], []
-    for x, y, _ in sprites:
+    for x, y, kind in sprites:
         dx, dy = signed(x - px), signed(y - py)
         sgn = (dx < 0) | (dy < 0) << 1
         ax, ay = abs(dx), abs(dy)
@@ -133,10 +134,12 @@ def project(sprites: list[tuple[int, int, int]], px: int, py: int, pa: int
 
         depth = terms(sgn ^ dsg, cmag, smag)
         seen = None
-        if not depth & 0x8000 and T.MIN_DEPTH <= depth < 0x4000:
+        if kind and not depth & 0x8000 and T.MIN_DEPTH <= depth < 0x4000:
             lat = terms(sgn ^ lsg, smag, cmag)
             lneg, lm = bool(lat & 0x8000), (-lat & 0xFFFF if lat & 0x8000 else lat)
             h, sc = T.hh_of(depth), T.scale_of(depth)
+            if kind >= T.pick_type():
+                h = min(h, T.PICK_H)
             xoff = ((lm >> 8) * (sc >> 8) << 8) + (lm >> 8) * (sc & 0xFF) \
                 + (lm & 0xFF) * (sc >> 8) + (((lm & 0xFF) * (sc & 0xFF)) >> 8)
             if (lm >> 8) * (sc >> 8) < 0x74 and xoff < 0x7400:

@@ -19,6 +19,11 @@ this module, so the model and the cart read the same tables.
   see-through. A sprite is one cell wide and tall, like a wall.
 - 'M' is a monster: a sprite (empty to the rays and to walking: it moves) whose frames,
   art/monster1-4.txt, are the sprite types after the sprite<n>.txt ones (MON_TYPE ..).
+- '+' is a health pack and '*' a box of rounds: pickups, sprites (walked over) of types
+  PICK_TYPE and PICK_TYPE + 1 after the monster's (art/health.txt, art/ammo.txt), whose
+  strips stop at PICK_H to fit the cart (spr_base: each type's first image bank).
+- The HUD's image is at cart banks $22-$23, but for one byte (SECURITY_GAP): gcs writes the
+  BIOS's security check byte there.
 - Textures are art/wall<type>.txt, and the door's art/door.txt (its type: DOOR_TYPE, after
   the walls'): 16 rows of 8 characters, '.' '-' '+' '#' for pens
   0-3, as the wall's light side (x sides) shows it; the dark side (y sides) is each pen one
@@ -103,6 +108,16 @@ MON_SHOW = 8                # ticks it shows its attacking frame after a blow
 MON_DAMAGE = 6              # a blow's damage (not a factor of HP_MAX: the last blow takes more than is left)
 HP_MAX = 40                 # the player's health (the HUD's bar is as many pixels wide)
 
+# ---- pickups: '+' a health pack, '*' a box of ammunition, taken by walking over them
+PICK_ART = ("health", "ammo")   # art/health.txt, art/ammo.txt: sprite types after the monster's
+PICK_SETS = 6               # their strips' image banks: half-heights 0-95 (the cart's last
+PICK_H = 16 * PICK_SETS - 1 #   banks); nearer, one is drawn at 95 (it lies on the floor, so
+                            #   it is mostly below the view by then)
+PICK_REACH = 0xA0           # taken within this of the player on both axes, 1/256 cells
+HEAL = 15                   # a health pack's health, up to HP_MAX (taken only when hurt)
+AMMO_BOX = 8                # a box's rounds, up to AMMO_MAX (taken only when not full)
+AMMO_MAX = 99
+
 # ---- the HUD: a bar of HUD_H rows under the view, drawn from one image bank (hud_image)
 HUD_H = 16
 HUD_PEN = 3                 # the bar's pen; its text is pen 0
@@ -116,13 +131,20 @@ MINI_PENS = {"empty": 1, "wall": 3, "thing": 2}   # minimap pens: walls are the 
 HUD_BAR_ROW = 0             # lines 0-199: the bar
 HUD_MINI_ROW = 16           # map k's minimap at lines 16k..16k+15
 HUD_DIR_ROW = 32            # heading d (0 east, 1 south-east ... 7 north-east) at lines DIR_W * d ..
-HUD_PROMPT_ROW = 48         # the prompt at lines 0 .., nothing (the bar) at lines PROMPT_W ..
+HUD_PROMPT_ROW = 48         # the prompt at lines 0 .., the ammunition's place (the bar and its
+                            #   icon) at lines PROMPT_W ..: the prompt covers the count
 HUD_DOT_ROW = 64            # line 0: the player's dot, pen 0
 HUD_HP_ROW = 80             # the health bar: lines 0..HP_MAX-1 full, HP_MAX..2*HP_MAX-1 empty
 HP_LABEL_X = 54             # "HP" on the bar (24 columns), then the health bar
 HP_X = 80
 HP_ROWS = (4, 12)           # the bar's rows in the HUD
 HP_PENS = (0, 2)            # its full part's pen and its empty part's
+HUD_DIGIT_ROW = 96          # digits 0-9 at lines 12d .. 12d+11, then a blank (line 120 ..)
+AMMO_X = PROMPT_X + 8       # the ammunition count's two digits (after its icon)
+HUD_BANK = 0x22             # the HUD's image bank (cart banks $22-$23, before the icon's)
+SECURITY_GAP = 0x1673       # left out of it: the BIOS's security check (program id 0) reads
+                            #   the cart at header + $5673, and gcs writes its fix-up byte
+                            #   there (line 89, rows 204-207: the HUD uses rows 0-111)
 FONT = ART / "font.txt"
 
 # ---- music
@@ -325,12 +347,33 @@ def sprite_art() -> list[list[list[int]]]:
         out.append(read_art(ART / f"sprite{len(out) + 1}.txt", SPR_W, SPR_H))
     for f in range(1, MON_FRAMES + 1):
         out.append(read_art(ART / f"monster{f}.txt", SPR_W, SPR_H))
+    for name in PICK_ART:
+        out.append(read_art(ART / f"{name}.txt", SPR_W, SPR_H))
     return out
 
 
 def mon_type() -> int:
     """The monster's first frame's sprite type: after the sprite<n>.txt types."""
-    return len(sprite_art()) - MON_FRAMES + 1
+    return len(sprite_art()) - MON_FRAMES - len(PICK_ART) + 1
+
+
+def pick_type() -> int:
+    """The first pickup's sprite type (the health pack's; the ammunition's after it)."""
+    return mon_type() + MON_FRAMES
+
+
+def sets_of(t: int) -> int:
+    """Image banks sprite type t's strips take."""
+    return PICK_SETS if t >= pick_type() else SET_BANKS
+
+
+def spr_bases() -> list[int]:
+    """By sprite type from 1: the DMBR of its first strips."""
+    out, bank = [], spr_bank()
+    for t in range(1, len(sprite_art()) + 1):
+        out.append(bank // 2)
+        bank += 2 * sets_of(t)
+    return out
 
 
 def load_maps() -> dict[str, Map]:
@@ -354,6 +397,9 @@ def load_maps() -> dict[str, Map]:
                     v = 0
                 elif ch == "M":
                     sprites.append((x, y, mon_type()))
+                    v = 0
+                elif ch in "+*":
+                    sprites.append((x, y, pick_type() + "+*".index(ch)))
                     v = 0
                 elif ch == "D":
                     if x in (0, 15) or y in (0, 15):
@@ -448,8 +494,8 @@ def spr_bank() -> int:
 
 
 def hud_bank() -> int:
-    """The HUD's image bank's cart bank: after the sprites'."""
-    return spr_bank() + len(sprite_art()) * SET_BANKS * 2
+    """The HUD's image bank's cart bank."""
+    return HUD_BANK
 
 
 def read_font() -> dict[str, list[str]]:
@@ -495,6 +541,13 @@ def hud_image() -> bytes:
     for d, name in enumerate(["E", "SE", "S", "SW", "W", "NW", "N", "NE"]):
         text(name, DIR_W * d, HUD_DIR_ROW, DIR_W)
     text("A:OPEN", 0, HUD_PROMPT_ROW, PROMPT_W)
+    for y in range(5, 12):          # the ammunition's icon, a round, under the prompt's place
+        for x in range(2, 6):
+            if (y, x) not in ((5, 2), (5, 5)):
+                img[PROMPT_W + x][HUD_PROMPT_ROW + y] = 0
+    for d in range(10):
+        text(str(d), 12 * d, HUD_DIGIT_ROW, 12)
+    assert HUD_DIGIT_ROW + HUD_H <= 4 * (SECURITY_GAP % LINE), "the HUD reaches the security byte"
     text("HP", HP_LABEL_X, HUD_BAR_ROW, 24)
     for x in range(2 * HP_MAX):
         for y in range(*HP_ROWS):
@@ -516,8 +569,8 @@ def strip_banks() -> list[tuple[int, bytes]]:
             for part in range(SET_BANKS):
                 out.append((bank, strip_bank(tex, dark, part)))
                 bank += 2
-    for art in sprite_art():
-        for part in range(SET_BANKS):
+    for t, art in enumerate(sprite_art(), 1):
+        for part in range(sets_of(t)):
             out.append((bank, sprite_bank(art, part)))
             bank += 2
     out.append((hud_bank(), hud_image()))
@@ -525,7 +578,8 @@ def strip_banks() -> list[tuple[int, bytes]]:
 
 
 def last_bank() -> int:
-    return hud_bank() + 1
+    """The last cart bank: the strips'."""
+    return spr_bank() + 2 * sum(sets_of(t) for t in range(1, len(sprite_art()) + 1)) - 1
 
 
 def chip() -> str:
@@ -608,6 +662,15 @@ def generate() -> str:
         f"MON_RATE = {MON_RATE}                  ;   between blows,",
         f"MON_SHOW = {MON_SHOW}                    ;   and showing a blow",
         f"MON_DAMAGE = {MON_DAMAGE}                  ; a blow's damage",
+        f"PICK_TYPE = {pick_type()}                  ; the pickups' sprite types: a health pack,",
+        f"PICK_AMMO = {pick_type() + 1}                  ;   a box of ammunition",
+        f"PICK_H = {PICK_H}                    ; their half-heights' largest (drawn no nearer)",
+        f"PICK_REACH = ${PICK_REACH:02X}              ; taken this near on both axes",
+        f"HEAL = {HEAL}                       ; a health pack's health",
+        f"AMMO_BOX = {AMMO_BOX}                    ; a box's rounds",
+        f"AMMO_MAX = {AMMO_MAX}                   ; rounds at most",
+        f"HUD_DIGIT_ROW = {HUD_DIGIT_ROW}              ; the HUD's digits (12 lines each, 10: blank)",
+        f"AMMO_X = {AMMO_X}                   ; the ammunition count's screen column",
         f"MAX_DOORS = {MAX_DOORS}                  ; doors in a map, at most",
         f"DOOR_CELL = ${DOOR_CELL:02X}               ; a door's cell value: DOOR_CELL + its number",
         f"DOOR_STEP = {DOOR_STEP}                  ; how far a door slides a tick, 1/256 cells",
@@ -679,6 +742,11 @@ def generate() -> str:
                 f"        .db {len(m.doors)}",
                 *[f"        .db ${c:02X}" for c in m.doors], ""]
     out += [
+        ";; ---- by sprite type from 1: the DMBR of its first strips (each type's strips take",
+        ";; SET_BANKS image banks, a pickup's PICK_H / 16 + 1)",
+        "spr_base:",
+        *rows(spr_bases(), 16, ".db", byte),
+        "",
         ";; ---- the music (music/theme.txt, src/music.s): a note is its length in ticks, then",
         ";; its time constant (high byte first; 0: a rest). A length of 0: back to the start.",
         "music:",
@@ -707,11 +775,10 @@ def generate() -> str:
 
 
 def strips_stamp() -> str:
-    """What the strips are made from: this script, the textures, the font and the maps
-    (the HUD's minimaps)."""
+    """What the strips are made from: this script, the art (the textures, sprites, monster,
+    pickups, font) and the maps (the HUD's minimaps)."""
     h = hashlib.sha256(Path(__file__).read_bytes())
-    for path in (sorted(ART.glob("wall*.txt")) + sorted(ART.glob("sprite*.txt"))
-                 + [ART / "door.txt", FONT] + sorted(MAPS.glob("*.txt"))):
+    for path in sorted(ART.glob("*.txt")) + sorted(MAPS.glob("*.txt")):
         h.update(path.name.encode() + path.read_bytes())
     return h.hexdigest()
 
@@ -732,10 +799,14 @@ def ensure_strips() -> None:
         ";; TEX_IMAGE + ((t - 1) * 2 + s) * SET_BANKS + h / 16, lines (h % 16) * 16 + 2u, + 1.",
     ]
     for bank, data in strip_banks():
-        path = STRIPS_DIR / f"{bank:02X}.bin"
-        path.write_bytes(data)
-        lines += [f"        .bank ${bank:02X}", "        .org $6000",
-                  f'        .incbin "{path.as_posix()}"']
+        parts = [(0, data)]
+        if bank == HUD_BANK:            # the security check's byte left out (SECURITY_GAP)
+            parts = [(0, data[:SECURITY_GAP]), (SECURITY_GAP + 1, data[SECURITY_GAP + 1:])]
+        for k, (at, part) in enumerate(parts):
+            path = STRIPS_DIR / f"{bank:02X}{'' if len(parts) == 1 else 'ab'[k]}.bin"
+            path.write_bytes(part)
+            lines += [f"        .bank ${bank:02X}", f"        .org ${0x6000 + at:04X}",
+                      f'        .incbin "{path.as_posix()}"']
     STRIPS_S.write_text("\n".join(lines) + "\n")
     stamp.write_text(want)
 
