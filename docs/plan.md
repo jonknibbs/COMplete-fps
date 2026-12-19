@@ -208,10 +208,47 @@ column), `redraw` (`sproj` at the wander pose), and the `boot`, `wander` and `re
 pictures, blessed again with the sprites in them; `wander` against `redraw` catches a
 sprite's old columns not redrawn.
 
+## Doors (done)
+
+A map's `D` cell is a door (up to 8 a map), shown with its own texture, `art/door.txt`
+(texture type `DOOR_TYPE`, after the walls': planks in a frame, with a handle). A, facing
+a door in the next cell (the way faced, to the nearest quarter turn), slides it open
+sideways; it stays open `DOOR_WAIT` (180) ticks, then slides shut, unless the player is
+standing in the doorway (then it tries again every tick).
+
+- **Maps:** a door's cell holds `DOOR_CELL` ($80) + its number in both the rays' and the
+  walking cells, and the map gains a door list at `MAP_DOORS` (+544: a count, then each
+  door's cell). Entry files set `DOOR_START`, how far open every door starts (0 in the
+  game; the `door-half` test cart starts at $80).
+- **State** (`src/doors.s`, one tick at a time from `update`): by door, `dopen` (0 shut
+  to $FF open, in 256ths of a cell: `DOOR_STEP` = 8 a tick, 32 ticks to open), `dmove`
+  (0 still, 1 opening, 2 waiting, 3 closing) and `dwait`. Any change to `dopen` clears
+  `cast_x`, so the next frame casts again though the player hasn't moved.
+- **Rays:** a door is drawn on its cell's faces (not inset like Wolfenstein's: no extra
+  step in the walk). It slides towards the face's far end (f 255): where the ray crosses
+  the face, f under `dopen` is the open part, and the ray goes on through (all of the face
+  at $FF); the rest shows the door's texture from its edge, f - `dopen`. Going on means
+  going back into the walk: the hit keeps the walk's registers (`sv4`, `sv10`, `sv12`)
+  before `along` overwrites them, and `resume` picks the quadrant's loop (`walk0`-`walk3`)
+  by bit tests, since every register is in use there. A wall costs one more bit test per
+  hit; the type is read into r0 first, because r7 is half of rr6.
+- **Walking:** `cell` sees a door as a wall until `dopen` is $FF.
+- **Cart:** the door's strips (256 KiB) make it 2M (banks `$20-$A5`; the file starts at
+  bank 0, so bank `$20` is at `$40000`).
+
+**Measured** (`gc-cli profile`, 2026-12-19): turning on the start map, 29.7 frames a
+second, as before; standing at a sliding door (every tick a new cast), 43.8.
+
+**Tests:** `door` (A opens it: `dopen` $48 after 9 ticks, open and waiting, closing, shut
+again; the view open and shut against the model), `door-walk` (a shut door stops the
+player RADIUS short, an open one lets them through), `doorway` (it doesn't shut on the
+player), `door-half` (a half-open door's view against the model, and its picture).
+
 ## Later
 
-Doors; more wall types (each 128 KiB a side: a 2M cart holds about 6); more sprite types,
-and sprites that move (monsters, pickups); a HUD; a release cart name; sound; faster
+More wall types (each 128 KiB a side: a 2M cart holds about 5 with the door and two
+sprites); more sprite types, and sprites that move (monsters, pickups); doors set into
+the cell (Wolfenstein's) and door frames; a HUD; a release cart name; sound; faster
 casting (above).
 
 Done: the menu icon, `art/icon.txt` (64x64 characters, one per pixel), packed by

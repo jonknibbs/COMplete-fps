@@ -5,6 +5,7 @@
     python tools/model.py box 0880 0880 00 --view   # and draw the view in characters
     python tools/model.py box 0880 0880 00 --walk 40       # walk 40 ticks forward first
     python tools/model.py box 0880 0880 00 --walk 40 --back   # or back
+    python tools/model.py hall 0480 0380 00 --doors 80     # door 0 half open (dopen, hex)
 
 Prints the pose, then the 100 `heights` bytes and the 100 `texcols` bytes, each as one hex
 string (a scenario's `ram = ["@heights=...", "@texcols=..."]`). A `heights` byte is the
@@ -39,7 +40,8 @@ def along(d: int, s: int) -> int:
     return (((d >> 8) * s) + (((d & 0xFF) * s) >> 8)) & 0xFF
 
 
-def cast_ray(cells: list[int], px: int, py: int, pa: int, i: int) -> tuple[int, int]:
+def cast_ray(cells: list[int], px: int, py: int, pa: int, i: int,
+             dopen: list[int] | None = None) -> tuple[int, int]:
     ra = (pa * 8 + OFS[i]) & 0xFFFF
     q, r = (ra >> 9) & 3, ra & 511
     fx, fy = px & 0xFF, py & 0xFF
@@ -61,23 +63,31 @@ def cast_ray(cells: list[int], px: int, py: int, pa: int, i: int) -> tuple[int, 
         if sx < sy:
             sx += dx
             idx += step_x
-            if cells[idx & 0xFF]:
+            v = cells[idx & 0xFF]
+            if v:
                 d, shade = sx - dx, 0
                 f = (fy + (along(d, sin) if step_y > 0 else -along(d, sin))) & 0xFF
+                v, f = door(v, f, dopen)
+                if not v:
+                    continue
                 if step_x < 0:
                     f = 255 - f
                 break
         else:
             sy += dy
             idx += step_y
-            if cells[idx & 0xFF]:
+            v = cells[idx & 0xFF]
+            if v:
                 d, shade = sy - dy, 0x80
                 f = (fx + (along(d, cos) if step_x > 0 else -along(d, cos))) & 0xFF
+                v, f = door(v, f, dopen)
+                if not v:
+                    continue
                 if step_y > 0:
                     f = 255 - f
                 break
         assert 0 <= idx < 256 and sx < 0x10000 and sy < 0x10000, "the ray left the map"
-    texcol = (f >> 5) | ((cells[idx & 0xFF] - 1) << 3)
+    texcol = (f >> 5) | ((v - 1) << 3)
     if K[i]:
         d = (d - frac(d, K[i])) & 0xFFFF
     return T.hh_of(d) | shade, texcol
@@ -130,14 +140,29 @@ def project(sprites: list[tuple[int, int, int]], px: int, py: int, pa: int
     return proj, order
 
 
-def walk(cells: list[int], px: int, py: int, a: int) -> tuple[int, int]:
+def door(v: int, f: int, dopen: list[int] | None) -> tuple[int, int]:
+    """`door_test`: a ray at f across a cell of value v. A door's open part, f under its
+    dopen (all of it at $FF), lets the ray on (0); the rest shows the door from its edge."""
+    if v < T.DOOR_CELL:
+        return v, f
+    o = (dopen or [0] * T.MAX_DOORS)[v - T.DOOR_CELL]
+    if o == 0xFF or f < o:
+        return 0, f
+    return T.door_type(), f - o
+
+
+def walk(cells: list[int], px: int, py: int, a: int,
+         dopen: list[int] | None = None) -> tuple[int, int]:
     """One tick of `walk` in src/view.s: a step towards angle a, each axis on its own,
     unless the point RADIUS ahead on that axis is in a wall."""
     mc = T.move_cos()
     dx, dy = mc[a & 0xFF], mc[(a - 64) & 0xFF]
 
     def cell(cx: int, cy: int) -> int:
-        return cells[(((cy & 0x0F) << 4) | (cy >> 4) | cx) & 0xFF]
+        v = cells[(((cy & 0x0F) << 4) | (cy >> 4) | cx) & 0xFF]
+        if v >= T.DOOR_CELL:
+            return (dopen or [0] * T.MAX_DOORS)[v - T.DOOR_CELL] != 0xFF
+        return v
 
     if dx:
         nx = (px + dx) & 0xFFFF
@@ -152,9 +177,10 @@ def walk(cells: list[int], px: int, py: int, a: int) -> tuple[int, int]:
     return px, py
 
 
-def cast(cells: list[int], px: int, py: int, pa: int) -> tuple[list[int], list[int]]:
-    """The `heights` and `texcols` bytes for a pose."""
-    rays = [cast_ray(cells, px, py, pa, i) for i in range(T.RAYS)]
+def cast(cells: list[int], px: int, py: int, pa: int,
+         dopen: list[int] | None = None) -> tuple[list[int], list[int]]:
+    """The `heights` and `texcols` bytes for a pose (and the doors' dopen)."""
+    rays = [cast_ray(cells, px, py, pa, i, dopen) for i in range(T.RAYS)]
     return [h for h, _ in rays], [t for _, t in rays]
 
 
@@ -178,8 +204,9 @@ def view(heights: list[int], rows: int = 20) -> str:
 
 def main() -> int:
     args = [a for a in sys.argv[1:] if not a.startswith("-")]
-    if "--walk" in sys.argv:
-        args.remove(sys.argv[sys.argv.index("--walk") + 1])
+    for opt in ("--walk", "--doors"):
+        if opt in sys.argv:
+            args.remove(sys.argv[sys.argv.index(opt) + 1])
     if len(args) != 4:
         print(__doc__)
         return 2
@@ -187,12 +214,17 @@ def main() -> int:
     maps = T.load_maps()
     if name not in maps:
         sys.exit(f"no map {name}: have {', '.join(maps)}")
+    dopen = [0] * T.MAX_DOORS
+    if "--doors" in sys.argv:
+        hexes = sys.argv[sys.argv.index("--doors") + 1]
+        for k in range(0, len(hexes), 2):
+            dopen[k // 2] = int(hexes[k:k + 2], 16)
     if "--walk" in sys.argv:
         ticks = int(sys.argv[sys.argv.index("--walk") + 1])
         a = (pa + 128) & 0xFF if "--back" in sys.argv else pa
         for _ in range(ticks):
-            px, py = walk(maps[name].solid, px, py, a)
-    hs, ts = cast(maps[name].cells, px, py, pa)
+            px, py = walk(maps[name].solid, px, py, a, dopen)
+    hs, ts = cast(maps[name].cells, px, py, pa, dopen)
     proj, order = project(maps[name].sprites, px, py, pa)
     print(f"px={px:04X} py={py:04X} pa={pa:02X}")
     print("".join(f"{h:02X}" for h in hs))

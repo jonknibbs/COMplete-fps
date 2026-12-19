@@ -1,0 +1,17 @@
+; The hall map from (4.5, 3.5), facing east (angle $00) at the door (7, 3), 2.5 cells off:
+; the door half open (DOOR_START $80).
+GAME_MAP = map_hall
+START_X = $0480
+START_Y = $0380
+START_ANGLE = $00
+DOOR_START = $80                ; how far open every door starts ($FF: open)
+
+        .include "../../src/hw.s"
+        .include "../../src/tables.s"
+        .include "../../src/ram.s"
+        .include "../../src/engine.s"
+        .include "../../src/view.s"
+        .include "../../src/cast.s"
+        .include "../../src/sprites.s"
+        .include "../../src/doors.s"
+        .include "../../out/strips.s"     ; the wall and sprite strips (tools/tables.py)

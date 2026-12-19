@@ -2,7 +2,8 @@
 ; (`render`: cast the rays, then draw the columns that changed).
 
 ; ----------------------------------------------------------------- one tick of logic
-; Left and Right turn TURN a tick; Up walks WALK forward, Down as far back.
+; Left and Right turn TURN a tick; Up walks WALK forward, Down as far back; A opens a door
+; (src/doors.s), and the doors move.
 update: call read_input
         mov r0, pad
         bbc r0, #PAD_LEFT, .right
@@ -17,11 +18,11 @@ update: call read_input
         mov r1, pa
         call walk
 .down:  mov r0, pad
-        bbc r0, #PAD_DOWN, .done
+        bbc r0, #PAD_DOWN, .doors
         mov r1, pa
         add r1, #128            ; backwards
         call walk
-.done:  ret
+.doors: jmp doors
 
 ; Move the player one step towards angle r1: x by move_cos[r1], y by move_cos[r1 - 64].
 ; Each axis moves on its own, unless the point RADIUS ahead of the player on that axis is
@@ -64,13 +65,19 @@ walk:   clr r2
 .done:  ret
 
 ; The map cell at column r2, row r3 (0-15) into r2, with Z set if it is empty (as walking
-; sees it: a sprite's cell is solid). Uses rr8.
+; sees it: a sprite's cell is solid, a door's only until it is all the way open). Uses rr8.
 cell:   mov r9, r3
         swap r9
         or r9, r2
         clr r8
         mov r2, GAME_MAP + MAP_SOLID(rr8)
+        bbs r2, #7, .door
         cmp r2, #0
+        ret
+.door:  and r2, #$7F
+        mov r9, r2
+        mov r2, dopen(rr8)
+        cmp r2, #$FF
         ret
 
 ; ----------------------------------------------------------------- one frame

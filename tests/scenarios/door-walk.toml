@@ -1,0 +1,16 @@
+# Walking sees a door as a wall until it is all the way open: Up stops RADIUS short of the
+# shut door, at x $06B8 (tools/model.py hall 0640 0380 00 --walk 20); after A, 60 ticks of
+# Up walk through it to $0988 (hall 06B8 0380 00 --walk 60 --doors FF).
+description = "Door walk: a shut door stops the player, an open one lets them through"
+source = "tests/carts/hall.s"
+open_bios = true
+frames = 160
+press = ["10:up:20", "40:a:3", "80:up:60"]
+
+[[check]]
+frame = 35
+ram = ["@px=06B8", "@py=0380", "@dopen=00"]
+
+[[check]]
+frame = 160
+ram = ["@px=0988", "@py=0380", "@dopen=FF"]

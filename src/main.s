@@ -12,6 +12,7 @@ GAME_MAP = map_start            ; the map played (maps/start.txt)
 START_X = $0280                 ; where the player starts: x, y (8.8) and angle
 START_Y = $0E80
 START_ANGLE = $C0               ; north
+DOOR_START = $00                ; how far open every door starts ($FF: open)
 
         .include "hw.s"
         .include "tables.s"
@@ -20,4 +21,5 @@ START_ANGLE = $C0               ; north
         .include "view.s"
         .include "cast.s"
         .include "sprites.s"
+        .include "doors.s"
         .include "../out/strips.s"     ; the wall and sprite strips (tools/tables.py)

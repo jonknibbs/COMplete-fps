@@ -52,6 +52,17 @@ latm:        .ds 2              ; |lateral| (8.8), and its sign (bit 7)
 lneg:        .ds 1
 shh:         .ds 1              ; the half-height
 sdepth:      .ds 2 * MAX_SPRITES ; depth by sprite (8.8; 0 when not seen), for the sort
+
+; --- the doors (src/doors.s), by door
+ndoors:      .ds 1              ; the map's doors
+dopen:       .ds MAX_DOORS      ; how far open: 0 shut, $FF open (passable), in 1/256 cells
+dmove:       .ds MAX_DOORS      ; 0 still, 1 opening, 2 open (waiting), 3 closing
+dwait:       .ds MAX_DOORS      ; ticks left open
+sv4:         .ds 2              ; the cast's walk, kept while a ray hits a door it may
+                                ;   pass: sideX (y hits) or sideY (x hits), deltaX, deltaY
+sv10:        .ds 2
+sv12:        .ds 2
+
 dframe:      .ds 1              ; frames drawn, mod 256: `fresh` marks
 fresh:       .ds RAYS           ; dframe where draw redrew the ray's column this frame
 

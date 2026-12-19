@@ -37,21 +37,22 @@
 
 ; The walk: rr4 = sideX, rr6 = sideY (the distance to the next x and y crossings), rr10 =
 ; deltaX, rr12 = deltaY, rr8 = the cell (y * 16 + x; r8 = 0), r0 = 0. Step whichever
-; crossing is nearer, moving the cell by sx or sy, until the cell is a wall. The map's
-; border is wall, so every ray stops inside the map.
-        .macro dda sx, sy
+; crossing is nearer, moving the cell by sx or sy, until the cell is a wall or a door. The
+; map's border is wall, so every ray stops inside the map. A ray that passes a door
+; carries on from \loop (`resume`).
+        .macro dda sx, sy, loop
         clr r0
-.l\@:   cmpw rr4, rr6
+\loop:  cmpw rr4, rr6
         br nc, .y\@             ; sideX >= sideY: cross a y line
         addw rr4, rr10
         add r9, #\sx
         cmp r0, GAME_MAP(rr8)
-        br z, .l\@
+        br z, \loop
         jmp hit_x
 .y\@:   addw rr6, rr12
         add r9, #\sy
         cmp r0, GAME_MAP(rr8)
-        br z, .l\@
+        br z, \loop
         jmp hit_y
         .endm
 
@@ -152,7 +153,7 @@ quad0:  movw rr10, sec_table(rr2)
         mov r1, fyn
         side_pos rr6, r6, r7, r12, r13, rr12
         ready 3
-        dda 1, 16
+        dda 1, 16, walk0
 
 ; 90-180: -x, +y. deltaX = csc r, deltaY = sec r.
 quad1:  movw rr10, sec_table(rr6)
@@ -163,7 +164,7 @@ quad1:  movw rr10, sec_table(rr6)
         mov r1, fyn
         side_pos rr6, r6, r7, r12, r13, rr12
         ready 2
-        dda $FF, 16
+        dda $FF, 16, walk1
 
 ; 180-270: -x, -y. deltaX = sec r, deltaY = csc r.
 quad2:  movw rr10, sec_table(rr2)
@@ -174,7 +175,7 @@ quad2:  movw rr10, sec_table(rr2)
         mov r1, fy
         frac rr6, r6, r7, r12, r13
         ready 0
-        dda $FF, $F0
+        dda $FF, $F0, walk2
 
 ; 270-360: +x, -y. deltaX = csc r, deltaY = sec r.
 quad3:  movw rr10, sec_table(rr6)
@@ -185,36 +186,51 @@ quad3:  movw rr10, sec_table(rr6)
         mov r1, fy
         frac rr6, r6, r7, r12, r13
         ready 1
-        dda 1, $F0
+        dda 1, $F0, walk3
 
 ; The ray hit an x side (a north-south face, light) at sideX - deltaX, or a y side (an
 ; east-west face, dark) at sideY - deltaY: the distance along the ray into rr4, the wall's
 ; type into r7. Where along the face it hit is the player's fraction on the other axis
 ; plus or minus d * |sin| (or |cos|): its top 3 bits are the texel column, turned round
 ; (255 - f) on the faces seen looking -x or +y, so every face reads left to right. The
-; texel column and type go into r9 (`texcols`), the shade into r8.
+; texel column and type go into r9 (`texcols`), the shade into r8. A door (`door_x`,
+; `door_y`) first keeps the walk's registers, which `along` and the type overwrite.
 hit_x:  subw rr4, rr10
-        mov r7, GAME_MAP(rr8)
+        mov r0, GAME_MAP(rr8)   ; (r7 is rr6's low byte: a ray passing a door needs rr6)
+        bbc r0, #7, .wall
+        movw sv4, rr6
+        movw sv10, rr10
+        movw sv12, rr12
+.wall:  mov r7, r0
         along r2                ; y moves d * |sin ra|
         mov r0, fy
         bbc r1, #1, .north
         add r0, r13
-        br .face
+        br .door
 .north: sub r0, r13
-.face:  bbs r1, #0, .shade      ; looking +x: as it is
+.door:  bbc r7, #7, face_x
+        jmp door_x
+face_x: bbs r1, #0, .shade      ; looking +x: as it is
         com r0
 .shade: clr r8
         br texel
 hit_y:  subw rr6, rr12
-        movw rr4, rr6
-        mov r7, GAME_MAP(rr8)
+        mov r0, GAME_MAP(rr8)   ; (r7 is rr6's low byte: the type waits in r0)
+        bbc r0, #7, .wall
+        movw sv4, rr4
+        movw sv10, rr10
+        movw sv12, rr12
+.wall:  movw rr4, rr6
+        mov r7, r0
         along r3                ; x moves d * |cos ra|
         mov r0, fx
         bbc r1, #0, .west
         add r0, r13
-        br .face
+        br .door
 .west:  sub r0, r13
-.face:  bbc r1, #1, .shade      ; looking -y: as it is
+.door:  bbc r7, #7, face_y
+        jmp door_y
+face_y: bbc r1, #1, .shade      ; looking -y: as it is
         com r0
 .shade: mov r8, #$80
 texel:  swap r0                 ; u = f >> 5
@@ -289,3 +305,43 @@ store:  or r0, r8
         cmp r15, #RAYS
         jmp nz, cast_ray
         jmp project             ; and place the sprites
+
+; A door slides open towards the face's far end (f 255): f is the open part below
+; dopen, where the ray goes on (the whole face once dopen is $FF), and the rest shows the
+; door's texture from its edge, f - dopen. In: r0 = f, r7 = DOOR_CELL + the door. Out: a
+; hit, r0 = f - dopen and r7 = DOOR_TYPE, or on to .pass. Uses rr10.
+        .macro door_test
+        clr r10
+        mov r11, r7
+        and r11, #$7F
+        mov r7, dopen(rr10)
+        cmp r7, #$FF
+        br z, .pass
+        cmp r0, r7
+        br c, .pass
+        sub r0, r7
+        mov r7, #DOOR_TYPE
+        .endm
+
+door_x: door_test
+        jmp face_x
+.pass:  movw rr10, sv10         ; on through: back to the walk as it was
+        movw rr12, sv12
+        movw rr6, sv4
+        addw rr4, rr10
+        br resume
+door_y: door_test
+        jmp face_y
+.pass:  movw rr10, sv10
+        movw rr12, sv12
+        movw rr6, rr4
+        addw rr6, rr12
+        movw rr4, sv4
+resume: clr r0                  ; the walk for the ray's way (r1: bit 0 +x, bit 1 +y),
+        bbs r1, #0, .east       ;   by bit tests: every register is the walk's
+        bbs r1, #1, .q1
+        jmp walk2
+.q1:    jmp walk1
+.east:  bbs r1, #1, .q0
+        jmp walk3
+.q0:    jmp walk0

@@ -1,0 +1,12 @@
+# A door doesn't shut on the player: opened, then walked into (25 ticks of Up, to x $076C,
+# in the door's cell: tools/model.py hall 0640 0380 00 --walk 25 --doors FF), it is still
+# open long after its 180 ticks, waiting (dwait 1: it tries again every tick).
+description = "Doorway: a door waits while the player stands in it"
+source = "tests/carts/hall.s"
+open_bios = true
+frames = 330
+press = ["10:a:3", "60:up:25"]
+
+[[check]]
+frame = 330
+ram = ["@px=076C", "@dopen=FF", "@dmove=02", "@dwait=01"]

@@ -35,6 +35,13 @@ start:  di
         movw py, rr0
         mov r0, #START_ANGLE
         mov pa, r0
+        mov r0, GAME_MAP + MAP_DOORS    ; the doors: all DOOR_START open, still
+        mov ndoors, r0
+        movw rr0, #dopen
+        mov r2, #DOOR_START
+.door:  mov (rr0)+, r2
+        cmpw rr0, #dopen + MAX_DOORS
+        br nz, .door
         movw rr0, #$FFFF        ; no cast yet
         movw cast_x, rr0
         movw rr0, #drawn0       ; neither page's columns are known yet: draw them whole

@@ -3,6 +3,7 @@ GAME_MAP = map_box
 START_X = $0C00
 START_Y = $0C00
 START_ANGLE = $A0
+DOOR_START = $00                ; how far open every door starts ($FF: open)
 
         .include "../../src/hw.s"
         .include "../../src/tables.s"
@@ -11,4 +12,5 @@ START_ANGLE = $A0
         .include "../../src/view.s"
         .include "../../src/cast.s"
         .include "../../src/sprites.s"
+        .include "../../src/doors.s"
         .include "../../out/strips.s"     ; the wall and sprite strips (tools/tables.py)

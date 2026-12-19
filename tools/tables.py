@@ -11,10 +11,14 @@ this module, so the model and the cart read the same tables.
   empty, a-i a sprite of type 1-9 standing at the cell's centre); each becomes the label
   map_<name>: the cells the rays see (256 bytes: sprites' cells are empty), then the cells
   walking sees (256: sprites' cells are solid), then the sprites (a count, then x and y
-  cells and type for each). Every wall type used needs a texture, every sprite type art.
+  cells and type for each; 32 bytes), then the doors (a count, then each one's cell, y *
+  16 + x). Every wall type used needs a texture, every sprite type art.
+- 'D' is a door: a cell whose faces show art/door.txt, slid open from the cart's `doors`.
+  The rays and walking see it as $80 + its number (0-7, in reading order).
 - Sprites are art/sprite<type>.txt: 16 rows of 8 characters as the walls, '.' (pen 0)
   see-through. A sprite is one cell wide and tall, like a wall.
-- Textures are art/wall<type>.txt: 16 rows of 8 characters, '.' '-' '+' '#' for pens
+- Textures are art/wall<type>.txt, and the door's art/door.txt (its type: DOOR_TYPE, after
+  the walls'): 16 rows of 8 characters, '.' '-' '+' '#' for pens
   0-3, as the wall's light side (x sides) shows it; the dark side (y sides) is each pen one
   darker. Pen 0 is the ceiling's and pen 1 the floor's, so walls mostly use pens 1-3.
 - The menu icon is art/icon.txt: 64x64 characters, the same pens.
@@ -76,6 +80,13 @@ SPR_H = 16                  #   and rows
 MAX_SPRITES = 8             # in a map
 MIN_DEPTH = 0x40            # nearer than this (8.8 cells), a sprite isn't drawn
 SCALE_CAP = 0x7FFF          # rays a cell at a distance (8.8), capped like half-heights
+
+# ---- doors
+MAX_DOORS = 8               # in a map
+DOOR_STEP = 8               # how far a door slides a tick, 1/256 cells (32 ticks to open)
+DOOR_WAIT = 180             # ticks a door stays open (3 seconds)
+DOOR_CELL = 0x80            # a door's cell value: DOOR_CELL + its number
+MAP_DOORS = 544             # where a map's door list starts
 
 
 def rnd(x: float) -> int:
@@ -194,7 +205,7 @@ def read_art(path: Path, w: int, h: int) -> list[list[int]]:
     return [[PENS[c] for c in r] for r in rows]
 
 
-def textures() -> list[list[list[int]]]:
+def walls() -> list[list[list[int]]]:
     """art/wall1.txt, wall2.txt ...: by wall type, from 1, until one is missing."""
     out = []
     while (ART / f"wall{len(out) + 1}.txt").exists():
@@ -204,12 +215,22 @@ def textures() -> list[list[list[int]]]:
     return out
 
 
+def textures() -> list[list[list[int]]]:
+    """Every texture with strips, by type from 1: the walls, then the door (DOOR_TYPE)."""
+    return walls() + [read_art(ART / "door.txt", TEX_W, TEX_H)]
+
+
+def door_type() -> int:
+    return len(walls()) + 1
+
+
 class Map:
     """A map: the cells the rays see, the cells walking sees, and the sprites (x and y
     cells, type), row-major (index y * 16 + x)."""
 
-    def __init__(self, cells: list[int], solid: list[int], sprites: list[tuple[int, int, int]]):
-        self.cells, self.solid, self.sprites = cells, solid, sprites
+    def __init__(self, cells: list[int], solid: list[int], sprites: list[tuple[int, int, int]],
+                 doors: list[int]):
+        self.cells, self.solid, self.sprites, self.doors = cells, solid, sprites, doors
 
 
 def sprite_art() -> list[list[list[int]]]:
@@ -222,7 +243,7 @@ def sprite_art() -> list[list[list[int]]]:
 
 def load_maps() -> dict[str, Map]:
     """Every maps/*.txt: 16 rows of 16 cells."""
-    types = len(textures())
+    types = len(walls())
     sprite_types = len(sprite_art())
     maps = {}
     for path in sorted(MAPS.glob("*.txt")):
@@ -230,7 +251,7 @@ def load_maps() -> dict[str, Map]:
                 if ln.strip() and not ln.startswith(";")]
         if len(rows) != 16 or any(len(r) != 16 for r in rows):
             sys.exit(f"{path.name}: want 16 rows of 16 cells")
-        cells, solid, sprites = [], [], []
+        cells, solid, sprites, doors = [], [], [], []
         for y, row in enumerate(rows):
             for x, ch in enumerate(row):
                 if "a" <= ch <= "i":
@@ -239,6 +260,11 @@ def load_maps() -> dict[str, Map]:
                         sys.exit(f"{path.name}:{y + 1}: sprite type {t} has no art/sprite{t}.txt")
                     sprites.append((x, y, t))
                     v = 0
+                elif ch == "D":
+                    if x in (0, 15) or y in (0, 15):
+                        sys.exit(f"{path.name}:{y + 1}: no doors in the border")
+                    v = DOOR_CELL + len(doors)
+                    doors.append(y * 16 + x)
                 elif ch == ".":
                     v = 0
                 elif ch == "#":
@@ -249,13 +275,15 @@ def load_maps() -> dict[str, Map]:
                     sys.exit(f"{path.name}:{y + 1}: bad cell {ch!r}")
                 if v == 0 and (x in (0, 15) or y in (0, 15)):
                     sys.exit(f"{path.name}:{y + 1}: the border must be wall (the rays stop there)")
-                if v > types:
+                if types < v < DOOR_CELL:
                     sys.exit(f"{path.name}:{y + 1}: wall type {v} has no art/wall{v}.txt")
                 cells.append(v)
                 solid.append(v or (1 if "a" <= ch <= "i" else 0))
         if len(sprites) > MAX_SPRITES:
             sys.exit(f"{path.name}: {len(sprites)} sprites, at most {MAX_SPRITES}")
-        maps[path.stem] = Map(cells, solid, sprites)
+        if len(doors) > MAX_DOORS:
+            sys.exit(f"{path.name}: {len(doors)} doors, at most {MAX_DOORS}")
+        maps[path.stem] = Map(cells, solid, sprites, doors)
     if not maps:
         sys.exit("no maps in maps/")
     return maps
@@ -381,7 +409,8 @@ def generate() -> str:
         f"TURN = {TURN}                       ; turning speed, 1/256 turns a tick",
         f"RADIUS = ${RADIUS:02X}                   ; the player's distance from walls, 1/256 cells",
         f"TEX_W = {TEX_W}                      ; texel columns across a wall",
-        f"TEXTURES = {types}                   ; wall types (art/wall1.txt ...)",
+        f"TEXTURES = {types}                   ; textures: the wall types (art/wall1.txt ...),",
+        f"DOOR_TYPE = {door_type()}                  ;   then the door's (art/door.txt)",
         f"TEX_IMAGE = ${TEX_BANK // 2:02X}                ; DMBR of the first strips: type 1's light side;",
         f"SET_BANKS = {SET_BANKS}                  ;   each side takes SET_BANKS image banks, 16 heights each",
         f"ICON_BANK = ${ICON_BANK:02X}               ; the menu icon (art/icon.txt): its cart bank",
@@ -392,6 +421,11 @@ def generate() -> str:
         f"MIN_DEPTH = ${MIN_DEPTH:02X}                ; a sprite nearer than this isn't drawn",
         f"MAP_SOLID = 256                 ; a map's cells walking sees, after the rays' cells",
         f"MAP_SPRITES = 512               ; and its sprites: a count, then x, y cells and type",
+        f"MAP_DOORS = {MAP_DOORS}               ; and its doors: a count, then each one's cell",
+        f"MAX_DOORS = {MAX_DOORS}                  ; doors in a map, at most",
+        f"DOOR_CELL = ${DOOR_CELL:02X}               ; a door's cell value: DOOR_CELL + its number",
+        f"DOOR_STEP = {DOOR_STEP}                  ; how far a door slides a tick, 1/256 cells",
+        f"DOOR_WAIT = {DOOR_WAIT}                ; ticks a door stays open",
         "",
         f"        .chip {chip()}               ; banks $20-${last_bank():02X}",
         "",
@@ -452,7 +486,11 @@ def generate() -> str:
                 *rows(m.solid, 16, ".db", byte),
                 ";; the sprites: a count, then x, y (cells) and type for each",
                 f"        .db {len(m.sprites)}",
-                *[f"        .db {x}, {y}, {t}" for x, y, t in m.sprites], ""]
+                *[f"        .db {x}, {y}, {t}" for x, y, t in m.sprites],
+                f"        .ds {MAP_DOORS - 512 - 1 - 3 * len(m.sprites)}, 0",
+                ";; the doors: a count, then each one's cell (y * 16 + x)",
+                f"        .db {len(m.doors)}",
+                *[f"        .db ${c:02X}" for c in m.doors], ""]
     out += [
         "tables_end:",
         "        .if tables_end > $8000",
@@ -476,7 +514,7 @@ def generate() -> str:
 def strips_stamp() -> str:
     """What the strips are made from: this script and the textures."""
     h = hashlib.sha256(Path(__file__).read_bytes())
-    for path in sorted(ART.glob("wall*.txt")) + sorted(ART.glob("sprite*.txt")):
+    for path in sorted(ART.glob("wall*.txt")) + sorted(ART.glob("sprite*.txt")) + [ART / "door.txt"]:
         h.update(path.name.encode() + path.read_bytes())
     return h.hexdigest()
 

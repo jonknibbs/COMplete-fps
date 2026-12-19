@@ -1,0 +1,105 @@
+; Doors: a map's `D` cells, which slide open sideways when the player presses A facing one
+; from the next cell, stay open DOOR_WAIT ticks and slide shut, unless the player stands in
+; the doorway. The rays see a door's closed part (src/cast.s), walking sees it as a wall
+; until it is all the way open (`cell` in src/view.s). One tick of it a tick (`update`).
+;
+; A door's state, by its number: dopen (0 shut .. $FF open, 1/256 cells) and dmove (0
+; still, 1 opening, 2 open and waiting dwait more ticks, 3 closing). Any change to dopen
+; makes the next frame cast again.
+
+; The step to the cell ahead, by the way the player faces: east, south, west, north.
+ahead:  .db 1, 16, $FF, $F0
+
+; A opens the door ahead; then every door moves one tick on.
+doors:  mov r0, pad_new
+        bbc r0, #PAD_A, .tick
+        mov r5, pa              ; the way faced, to the nearest quarter: (pa + 32) / 64
+        add r5, #32
+        swap r5
+        srl r5
+        srl r5
+        and r5, #3
+        clr r4
+        mov r1, ahead(rr4)
+        mov r0, py              ; the player's cell
+        swap r0
+        mov r2, px
+        or r0, r2
+        add r0, r1              ; the cell ahead
+        clr r8
+        mov r9, r0
+        mov r0, GAME_MAP + MAP_SOLID(rr8)
+        bbc r0, #7, .tick       ; not a door
+        and r0, #$7F
+        mov r9, r0
+        mov r0, #1              ; opening (and if open, it waits its whole time again)
+        mov dmove(rr8), r0
+.tick:  clr r8                  ; rr8 = the door
+        clr r9
+.each:  mov r0, ndoors
+        cmp r9, r0
+        br nz, .one
+        ret
+.one:   mov r0, dmove(rr8)
+        cmp r0, #1
+        br z, .opening
+        cmp r0, #2
+        br z, .waiting
+        cmp r0, #3
+        br z, .closing
+.next:  inc r9
+        br .each
+.opening:
+        mov r0, dopen(rr8)
+        add r0, #DOOR_STEP
+        br c, .open
+        cmp r0, #$FF
+        br z, .open
+        mov dopen(rr8), r0
+        call recast
+        br .next
+.open:  mov r0, #$FF            ; all the way: passable, for DOOR_WAIT ticks
+        mov dopen(rr8), r0
+        mov r0, #2
+        mov dmove(rr8), r0
+        mov r0, #DOOR_WAIT
+        mov dwait(rr8), r0
+        call recast
+        br .next
+.waiting:
+        mov r0, dwait(rr8)
+        dec r0
+        mov dwait(rr8), r0
+        br nz, .next
+        mov r0, py              ; time: shut, unless the player is in the doorway
+        swap r0
+        mov r1, px
+        or r0, r1
+        mov r1, GAME_MAP + MAP_DOORS + 1(rr8)
+        cmp r0, r1
+        br nz, .shut
+        mov r0, #1              ; then try again next tick
+        mov dwait(rr8), r0
+        br .next
+.shut:  mov r0, #3
+        mov dmove(rr8), r0
+        br .next
+.closing:
+        mov r0, dopen(rr8)
+        sub r0, #DOOR_STEP
+        br c, .closed
+        br z, .closed
+        mov dopen(rr8), r0
+        call recast
+        jmp .next
+.closed:
+        clr r0
+        mov dopen(rr8), r0
+        mov dmove(rr8), r0
+        call recast
+        jmp .next
+
+; Make the next frame cast again, though the player hasn't moved. Uses rr0.
+recast: movw rr0, #$FFFF
+        movw cast_x, rr0
+        ret
