@@ -12,7 +12,10 @@ and the milestones.
   header, boot, Timer1, the main loop, input), `view.s` (`update`: turning and walking;
   `render`; `draw`: the DMA column pass and the sprites), `cast.s` (the ray caster),
   `sprites.s` (placing the sprites for the pose), `doors.s` (A and the doors' ticks),
-  `hud.s` (the bar under the view), `sound.s` (the sound effects) and `../out/strips.s`. Entry files set the map, the start pose and `DOOR_START`.
+  `hud.s` (the bar under the view), `sound.s` (the sound effects), `music.s` (the music) and `../out/strips.s`. Entry files set the map, the start pose,
+  `DOOR_START` and `MUSIC_ON` (0 in test carts).
+- `music/theme.txt`: the tune (note names, lengths in eighths, `R` rests), made into
+  `music` by `tools/tables.py`.
 - `maps/*.txt`: 16x16 maps (`#`, 1-9 walls; `D` doors; `a`-`i` sprites), made into
   `map_<name>` by `tools/tables.py`.
 - `art/`: `icon.txt`, the menu icon (64x64 characters, `.` `-` `+` `#` for pens 0-3);

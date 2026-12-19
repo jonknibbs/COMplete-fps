@@ -1,8 +1,10 @@
 ; Sound effects: footsteps, a thud on walking into a wall, a door's slide and its clunk at
-; either end. One plays at a time: of those asked for (play_sfx), the highest SFX_* wins,
+; either end, on channels 0 (tones) and 2 (noise); the music (src/music.s) has channel 1.
+; Each switches only its own channels on and off in SGC, and the chip (bit 7) goes off when
+; none is on. One effect plays at a time: of those asked for (play_sfx), the highest wins,
 ; and replaces the one playing if it is as high. `sound_tick` runs once a tick, at the end
 ; of `update`: the Sound button mutes and unmutes, an effect asked for starts, and the one
-; playing steps through its notes, a step a tick.
+; playing steps through its notes, a step a tick; then the music's tick.
 ;
 ; A note is 4 bytes: its length in ticks (bit 7: noise on channel 2, else a tone on channel
 ; 0, a sine), its time constant, high byte first (a tone of 5 MHz / (32 x (n - 1)) Hz; for
@@ -26,7 +28,7 @@ play_sfx:
 .keep:  pop r1
         ret
 
-; At boot: the chip off, and channel 0's wave a sine.
+; At boot: the chip off, channel 0's wave a sine, channel 1's the music's.
 sound_init:
         clr SGC
         clr r2
@@ -36,7 +38,13 @@ sound_init:
 .w:     mov r0, (rr4)+
         mov (rr2)+, r0
         dbnz r6, .w
-        ret
+        mov r3, #SG1W0
+        movw rr4, #music_wave
+        mov r6, #16
+.w1:    mov r0, (rr4)+
+        mov (rr2)+, r0
+        dbnz r6, .w1
+        jmp music_init
 
 ; Footsteps and bumps, from this tick's walk: Up or Down held and the player moved, a step
 ; every STRIDE ticks (from the first); held and not moved, a bump, once until they move or
@@ -77,12 +85,16 @@ footsteps:
 
 ; One tick of sound. Uses r0-r5.
 sound_tick:
+        call .fx
+        jmp music_tick
+.fx:
         mov r0, pad_new         ; Sound: mute or unmute, and stop what plays
         bbc r0, #PAD_SOUND, .req
         mov r0, sfx_mute
         xor r0, #1
         mov sfx_mute, r0
         call .off
+        clr SGC                 ; and the music
 .req:   mov r0, sfx_req
         cmp r0, #0
         br z, .step
@@ -123,22 +135,34 @@ sound_tick:
         mov r1, sfx_notes + 3(rr2)  ; r1: its level
         add r3, #4
         mov sfx_note, r3
-        clr SGC                 ; the last note off, while the time constant changes
+        bclr SGC, #0            ; the last note off, while the time constant changes
+        bclr SGC, #2
         bbs r0, #7, .noise
         mov SG0TH, r4
         mov SG0TL, r5
         mov SG0L, r1
-        mov SGC, #$81           ; the chip and channel 0
+        bset SGC, #0            ; channel 0, and the chip
+        bset SGC, #7
         ret
 .noise: mov SG2TH, r4
         mov SG2TL, r5
         mov SG2L, r1
-        mov SGC, #$84           ; the chip and channel 2
+        bset SGC, #2            ; channel 2, and the chip
+        bset SGC, #7
 .end:   ret
-.off:   clr SGC
+.off:   bclr SGC, #0
+        bclr SGC, #2
         clr r0
         mov sfx, r0
-        ret
+        jmp chip_idle
+
+; The chip off when no channel is on. Uses r0.
+chip_idle:
+        mov r0, SGC
+        and r0, #7
+        br nz, .on
+        clr SGC
+.on:    ret
 
 ; Channel 0's wave: one period of a sine, 32 signed 4-bit steps (-8 to 7), the earlier step
 ; in each byte's low nibble (a square's odd harmonics make every note shrill).

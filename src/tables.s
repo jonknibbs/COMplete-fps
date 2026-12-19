@@ -530,6 +530,47 @@ map_start:
         .db 1
         .db $3B
 
+;; ---- the music (music/theme.txt, src/music.s): a note is its length in ticks, then
+;; its time constant (high byte first; 0: a rest). A length of 0: back to the start.
+music:
+        .db 16, $01, $64
+        .db 8, $01, $2C
+        .db 8, $00, $EE
+        .db 16, $01, $0B
+        .db 8, $01, $2C
+        .db 8, $01, $3D
+        .db 24, $01, $64
+        .db 8, $01, $DB
+        .db 32, $01, $64
+        .db 16, $01, $90
+        .db 8, $01, $3D
+        .db 8, $01, $0B
+        .db 16, $01, $2C
+        .db 8, $01, $3D
+        .db 8, $01, $90
+        .db 48, $01, $64
+        .db 16, $00, $00
+        .db 16, $00, $EE
+        .db 8, $00, $E1
+        .db 8, $00, $EE
+        .db 16, $01, $0B
+        .db 8, $01, $2C
+        .db 8, $01, $0B
+        .db 24, $00, $EE
+        .db 8, $01, $2C
+        .db 32, $01, $64
+        .db 16, $01, $C0
+        .db 8, $01, $64
+        .db 8, $01, $2C
+        .db 16, $01, $3D
+        .db 8, $01, $79
+        .db 8, $01, $3D
+        .db 48, $01, $64
+        .db 16, $00, $00
+        .db 0
+music_wave:                     ; channel 1's: a triangle
+        .db $98, $BA, $DC, $FE, $10, $32, $54, $76, $67, $45, $23, $01, $EF, $CD, $AB, $89
+
 tables_end:
         .if tables_end > $8000
         .error "the tables outgrow bank $21"

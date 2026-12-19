@@ -3,7 +3,7 @@
 An experiment: a first-person ray caster for the Tiger Game.com, written in SM8521 assembly
 and built with [Game.com Studio](https://github.com/jonknibbs/gc-complete-studio)'s assembler, `gcs asm`.
 
-Status: milestones 0-3 done, textured walls, sprites, doors, a HUD and sound effects. The cart casts 100 rays a frame
+Status: milestones 0-3 done, textured walls, sprites, doors, a HUD, sound effects and music. The cart casts 100 rays a frame
 through a 16x16 map (a DDA in 8.8 fixed point, no fisheye) and draws the walls with the DMA
 blitter from precomputed textured strips (brick and riveted panels), copying only the
 columns that changed, then the sprites (a barrel, a lamp) over them, far to near, hidden

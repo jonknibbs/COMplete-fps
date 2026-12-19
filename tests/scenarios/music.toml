@@ -1,0 +1,36 @@
+# The music (music/theme.txt) on channel 1 of the game cart (MUSIC_ON = 1): its first note,
+# A4 (time constant 356, $0164: SG1TH/TL, registers $48-$49), from the first ticks, with
+# the chip and channel 1 on (SGC, register $40, = $82), and channel 1's wave the triangle
+# (SG1W0-15, $70-$7F, copied from the tables once they are mapped); by frame 40 the
+# fourth note, D5 ($010B). Each note is quiet for its last MUSIC_GAP (2) ticks: A4, 16 ticks,
+# with 2 left at frame 21 and 1 at 22, has the chip off (no other channel is on).
+# The tune is 64 eighths of 8 ticks, 512 ticks: by frame 515 it has come round once and
+# is on its first note again (the 34 notes are 102 bytes: offset $66 is the end).
+description = "Music: the theme plays on channel 1 and loops"
+open_bios = true
+frames = 515
+
+[[check]]
+frame = 10
+ram = ["40=82", "48=01", "49=64", "@mus_pos=0003",
+       "70=98", "71=BA", "72=DC", "73=FE", "77=76", "78=67", "7F=89"]
+
+[[check]]
+frame = 21
+ram = ["40=00", "@mus_t=02"]
+
+[[check]]
+frame = 22
+ram = ["40=00", "@mus_t=01", "@mus_pos=0003"]
+
+[[check]]
+frame = 40
+ram = ["40=82", "48=01", "49=0B", "@mus_pos=000C"]
+
+[[check]]
+frame = 510
+ram = ["@mus_loops=00", "@mus_pos=0066"]
+
+[[check]]
+frame = 515
+ram = ["@mus_loops=01", "@mus_pos=0003"]

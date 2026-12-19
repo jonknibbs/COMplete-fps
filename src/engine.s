@@ -28,8 +28,8 @@ start:  di
         cmpw rr0, #ram_end
         br nz, .clr
         call clear_screen
-        call sound_init         ; the BIOS leaves sound as it was
         mov MMU3, #bank(tables_start)   ; the tables, maps and walk steps at 6000-7FFF
+        call sound_init         ; the BIOS leaves sound as it was (after MMU3: music_wave)
         movw rr0, #START_X      ; the player
         movw px, rr0
         movw rr0, #START_Y

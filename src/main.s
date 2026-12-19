@@ -13,6 +13,7 @@ START_X = $0280                 ; where the player starts: x, y (8.8) and angle
 START_Y = $0E80
 START_ANGLE = $C0               ; north
 DOOR_START = $00                ; how far open every door starts ($FF: open)
+MUSIC_ON = 1                    ; 1: the music plays (test carts: 0, so effects are heard alone)
 
         .include "hw.s"
         .include "tables.s"
@@ -24,4 +25,5 @@ DOOR_START = $00                ; how far open every door starts ($FF: open)
         .include "doors.s"
         .include "hud.s"
         .include "sound.s"
+        .include "music.s"
         .include "../out/strips.s"     ; the wall and sprite strips (tools/tables.py)

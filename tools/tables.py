@@ -21,6 +21,8 @@ this module, so the model and the cart read the same tables.
   the walls'): 16 rows of 8 characters, '.' '-' '+' '#' for pens
   0-3, as the wall's light side (x sides) shows it; the dark side (y sides) is each pen one
   darker. Pen 0 is the ceiling's and pen 1 the floor's, so walls mostly use pens 1-3.
+- The music is music/theme.txt: `tempo N` (ticks an eighth), then notes (A4, G#4, R for a
+  rest) each with its length in eighths; it becomes `music` and channel 1's `music_wave`.
 - The menu icon is art/icon.txt: 64x64 characters, the same pens.
 - The HUD's image (hud_image: its bar, minimaps, headings and prompt) is drawn from the
   maps and art/font.txt (5x5 glyphs), into an image bank after the sprites'.
@@ -102,6 +104,11 @@ HUD_DIR_ROW = 32            # heading d (0 east, 1 south-east ... 7 north-east) 
 HUD_PROMPT_ROW = 48         # the prompt at lines 0 .., nothing (the bar) at lines PROMPT_W ..
 HUD_DOT_ROW = 64            # line 0: the player's dot, pen 0
 FONT = ART / "font.txt"
+
+# ---- music
+MUSIC = ROOT / "music" / "theme.txt"
+CLOCK = 5_000_000           # the sound chip's: a tone of CLOCK / (32 (n - 1)) Hz
+NOTE_NAMES = {"C": -9, "D": -7, "E": -5, "F": -4, "G": -2, "A": 0, "B": 2}
 
 # ---- doors
 MAX_DOORS = 8               # in a map
@@ -201,6 +208,40 @@ def scale_of(perp: int) -> int:
     """What the cart's `lookup2` gives for perp: the model's copy."""
     r = range_of(perp)
     return scale_tables()[r[0]][r[1]] if r else 0
+
+
+def note_constant(name: str) -> int:
+    """The time constant for a note like A4, C#5 (equal temperament, A4 440 Hz)."""
+    semis = NOTE_NAMES[name[0]] + (1 if "#" in name else 0) + 12 * (int(name[-1]) - 4)
+    f = 440 * 2 ** (semis / 12)
+    n = rnd(CLOCK / (32 * f)) + 1
+    if not 2 <= n < 4096:
+        sys.exit(f"theme.txt: {name} is out of the chip's range")
+    return n
+
+
+def music() -> list[tuple[int, int]]:
+    """music/theme.txt as (ticks, time constant; 0 for a rest)."""
+    tempo, out = 8, []
+    for ln in MUSIC.read_text().splitlines():
+        ln = ln.split(";")[0].split()
+        if ln[:1] == ["tempo"]:
+            tempo = int(ln[1])
+            continue
+        for name, eighths in zip(ln[::2], ln[1::2]):
+            ticks = int(eighths) * tempo
+            if not 0 < ticks < 256:
+                sys.exit(f"theme.txt: {name} {eighths}: a note is 1-255 ticks")
+            out.append((ticks, 0 if name == "R" else note_constant(name)))
+    if not out:
+        sys.exit("theme.txt: no notes")
+    return out
+
+
+def triangle() -> list[int]:
+    """A triangle wave as the chip's 16 wave bytes: 32 signed 4-bit steps, low nibble first."""
+    steps = [min(7, max(-8, rnd(8 * (1 - abs(4 * (i + 0.5) / 32 - 2)) - 0.5))) for i in range(32)]
+    return [(steps[2 * i] & 15) | (steps[2 * i + 1] & 15) << 4 for i in range(16)]
 
 
 def hh_of(perp: int) -> int:
@@ -589,6 +630,14 @@ def generate() -> str:
                 f"        .db {len(m.doors)}",
                 *[f"        .db ${c:02X}" for c in m.doors], ""]
     out += [
+        ";; ---- the music (music/theme.txt, src/music.s): a note is its length in ticks, then",
+        ";; its time constant (high byte first; 0: a rest). A length of 0: back to the start.",
+        "music:",
+        *[f"        .db {t}, ${n >> 8:02X}, ${n & 0xFF:02X}" for t, n in music()],
+        "        .db 0",
+        "music_wave:                     ; channel 1's: a triangle",
+        *rows(triangle(), 16, ".db", byte),
+        "",
         "tables_end:",
         "        .if tables_end > $8000",
         '        .error "the tables outgrow bank $21"',

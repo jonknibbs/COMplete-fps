@@ -296,12 +296,35 @@ Sound button mutes and unmutes.
 several ticks can run between two frames. A recording (`gc-cli run --audio`) shows each
 sound where expected and silence between.
 
+## Music (done)
+
+An original 8-bar tune in A minor (`music/theme.txt`: note names and lengths in eighths,
+`R` a rest; `tempo 8`, ticks an eighth), round and round on channel 1 with a triangle
+wave, under the effects (level 10 of 31). `tools/tables.py` makes it `music` (3 bytes a
+note: ticks, then the time constant for equal temperament from A4 = 440 Hz, rounded; 0 for
+a rest) and `music_wave` in the tables' bank. `music_tick` (`src/music.s`) runs after the
+effects' tick: a step a tick, each note quiet for its last 2 ticks so repeated notes
+part. Muted, it waits where it is and picks up there.
+
+- **Sharing the chip:** effects own channels 0 and 2, the music channel 1. Each switches
+  only its own `SGC` bits off and on (a channel goes off while its time constant changes),
+  and `chip_idle` switches the chip off (bit 7) only once no channel is on.
+- **Test carts** set `MUSIC_ON = 0` (the game, `src/main.s`, 1), so the effects' scenarios
+  still see `SGC` as effects alone.
+- **Boot:** `sound_init` copies `music_wave` from bank $21, so it runs after MMU3 maps
+  the tables (before that, channel 1's wave read $FF: a flat line, silence).
+
+**Tests:** `music` (the first notes' time constants on channel 1, its wave, the gap at the
+end of a note, and the loop at 512 ticks), `music-mute` (muted, the chip off and the tune
+held; unmuted, it plays on), `music-fx` (a thud over the music; when it ends, only channel 0
+goes off). A recording shows the notes' pitches (A4 440 Hz, C5 523, E5 659, D5 587).
+
 ## Later
 
 More wall types (each 128 KiB a side: a 2M cart holds about 5 with the door and two
 sprites); more sprite types, and sprites that move (monsters, pickups); doors set into
 the cell (Wolfenstein's) and door frames; something for the HUD to count (health, keys,
-items); a release cart name; music; faster casting (above).
+items); a release cart name; more tunes (one a map); faster casting (above).
 
 Done: the menu icon, `art/icon.txt` (64x64 characters, one per pixel), packed by
 `tools/tables.py` into an image bank of its own (`$24`) and named by `.icon` in

@@ -83,6 +83,10 @@ sfx_mute:    .ds 1              ; bit 0: muted (the Sound button)
 sfx_played:  .ds 1              ; effects started (mod 256): what tests count
 stride:      .ds 1              ; ticks walked, for footsteps
 blocked:     .ds 1              ; 1: walking, and stopped (bumped)
+mus_pos:     .ds 2              ; the music (src/music.s): its next note (offset in `music`),
+mus_t:       .ds 1              ;   ticks left of the one playing,
+mus_loops:   .ds 1              ;   and times round (mod 256)
+mus_on:      .ds 1              ;   1: it plays (MUSIC_ON)
 ox:          .ds 2              ; the position before this tick's walk
 oy:          .ds 2
 
