@@ -7,7 +7,9 @@
 # 90), the prompt now "A:OPEN"; A unlocks the door for good (locks 0) and opens it. The key
 # is kept: it opens every locked door. The lower room's monsters, unseen, stay asleep where
 # they are; turning to face them wakes them, they come and kill the player, and the level
-# starts again with the door locked, no key, and the key back where it lay.
+# starts again with the door locked, no key, and the key back where it lay. At 28 the
+# door, set into its cell, from tools/model.py pack 0380 06C0 C0: its plane east-west,
+# between the frames on the walls either side (texcols $30-$37).
 # (Hashes blessed after looking, 2026-12-19: at frame 28 the door's dark planks filling the
 # view, the bar under it with the map, N, the health bar and LOCKED; at 115 the whole door,
 # dark in its frame, between dark brick walls, and the bar with 12 rounds and the key.)
@@ -19,8 +21,10 @@ press = ["30:a:3", "50:down:60", "130:up:90", "230:a:3", "400:right:40"]
 
 [[check]]
 frame = 28
-ram = ["@hud_door=02", "@hud0=060263", "@hud1=060263", "@locks=02", "@keys=00", "@stype=0505050F"]
-hash = "94E2A3DD"
+ram = ["@hud_door=02", "@hud0=060263", "@hud1=060263", "@locks=02", "@keys=00", "@stype=0505050F",
+       "@heights=63605F5D5B59575553514F4C4A484745C5C6C5C5C6C5C5C5C5C5C6C5C5C5C5C5C6C5C5C5C5C5C5C5C5C6C6C6C6C5C5C5C5C5C5C5C5C5C5C6C6C6C6C5C5C5C5C5C5C5C5C6C5C5C5C5C5C6C5C5C5C5C5C6C5C5C6C54547484A4C4F51535557595B5D5F6063",
+       "@texcols=30313131313131323232323233333333282828282828282829292929292929292A2A2A2A2A2A2A2A2A2B2B2B2B2B2B2B2B2B2C2C2C2C2C2C2C2C2C2D2D2D2D2D2D2D2D2E2E2E2E2E2E2E2E2E2F2F2F2F2F2F2F2F34343434353535353536363636363637"]
+hash = "7807141C"
 
 [[check]]
 frame = 40
@@ -29,7 +33,7 @@ ram = ["@sfx=0B", "@sfx_played=01", "@dmove=0000", "@dopen=0000", "@locks=02", "
 [[check]]
 frame = 115
 ram = ["@py=0990", "@keys=01", "@stype=05050500", "@hud0=06009328", "@hud0+5=01", "@hud1+5=01"]
-hash = "A667BBB3"
+hash = "E433198D"
 
 [[check]]
 frame = 225

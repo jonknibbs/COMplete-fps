@@ -67,12 +67,27 @@ def cast_ray(cells: list[int], px: int, py: int, pa: int, i: int,
             sx += dx
             idx += step_x
             v = cells[idx & 0xFF]
+            if v >= T.DOOR_CELL:            # `door_x`: set into the cell, a north-south plane
+                d = sx - dx
+                mid = d + (dx >> 1)
+                if mid < sy:
+                    f = (fy + (along(mid, sin) if step_y > 0 else -along(mid, sin))) & 0xFF
+                    v, f = door(v, f, dopen)
+                    if v:
+                        d, shade = mid, 0
+                        if step_x < 0:
+                            f = 255 - f
+                        break
+                if sx < sy:
+                    continue                # out by the far face
+                d, shade, v = sy, 0x80, T.door_type() + 1     # the wall beside: the frame
+                f = (fx + (along(d, cos) if step_x > 0 else -along(d, cos))) & 0xFF
+                if step_y > 0:
+                    f = 255 - f
+                break
             if v:
                 d, shade = sx - dx, 0
                 f = (fy + (along(d, sin) if step_y > 0 else -along(d, sin))) & 0xFF
-                v, f = door(v, f, dopen)
-                if not v:
-                    continue
                 if step_x < 0:
                     f = 255 - f
                 break
@@ -80,12 +95,27 @@ def cast_ray(cells: list[int], px: int, py: int, pa: int, i: int,
             sy += dy
             idx += step_y
             v = cells[idx & 0xFF]
+            if v >= T.DOOR_CELL:            # `door_y`: an east-west plane
+                d = sy - dy
+                mid = d + (dy >> 1)
+                if mid < sx:
+                    f = (fx + (along(mid, cos) if step_x > 0 else -along(mid, cos))) & 0xFF
+                    v, f = door(v, f, dopen)
+                    if v:
+                        d, shade = mid, 0x80
+                        if step_y > 0:
+                            f = 255 - f
+                        break
+                if not sx < sy:
+                    continue                # out by the far face
+                d, shade, v = sx, 0, T.door_type() + 1
+                f = (fy + (along(d, sin) if step_y > 0 else -along(d, sin))) & 0xFF
+                if step_x < 0:
+                    f = 255 - f
+                break
             if v:
                 d, shade = sy - dy, 0x80
                 f = (fx + (along(d, cos) if step_x > 0 else -along(d, cos))) & 0xFF
-                v, f = door(v, f, dopen)
-                if not v:
-                    continue
                 if step_y > 0:
                     f = 255 - f
                 break
@@ -157,8 +187,9 @@ def project(sprites: list[tuple[int, int, int]], px: int, py: int, pa: int
 
 
 def door(v: int, f: int, dopen: list[int] | None) -> tuple[int, int]:
-    """`door_test`: a ray at f across a cell of value v. A door's open part, f under its
-    dopen (all of it at $FF), lets the ray on (0); the rest shows the door from its edge."""
+    """`door_test`: a ray at f across the plane of a door, cell value v. Its open part, f
+    under its dopen (all of it at $FF), lets the ray on (0); the rest shows the door from
+    its edge."""
     if v < T.DOOR_CELL:
         return v, f
     o = (dopen or [0] * T.MAX_DOORS)[v - T.DOOR_CELL]

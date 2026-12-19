@@ -11,8 +11,9 @@ WALK = 12                      ; walking speed, 1/256 cells a tick
 TURN = 2                       ; turning speed, 1/256 turns a tick
 RADIUS = $40                   ; the player's distance from walls, 1/256 cells
 TEX_W = 8                      ; texel columns across a wall
-TEXTURES = 6                   ; textures: the wall types (art/wall1.txt ...),
+TEXTURES = 7                   ; textures: the wall types (art/wall1.txt ...),
 DOOR_TYPE = 6                  ;   then the door's (art/door.txt)
+FRAME_TYPE = 7                 ;   and its frame's (art/frame.txt)
 TEX_IMAGE = $17                ; DMBR of the first strips: type 1's;
 SET_BANKS = 4                  ;   each type takes SET_BANKS image banks, 16 pairs each
 PAIRS = 64                     ; half-heights h and 2 * PAIRS - h share a strip line
@@ -26,7 +27,7 @@ GUN_H = 48
 GUN_LINE = 64                  ;   its frames from this line of BG_IMAGE,
 GUN_W = 32                     ;   GUN_W lines each
 GUN_FLASH = 6                  ; ticks the firing frame shows after a shot
-SPR_IMAGE = $2F                ; DMBR of the first sprite strips (type 1),
+SPR_IMAGE = $33                ; DMBR of the first sprite strips (type 1),
                                 ;   SET_BANKS image banks a type
 SPR_W = 8                      ; sprite art columns
 MAX_SPRITES = 8                ; sprites in a map, at most
@@ -85,7 +86,7 @@ DOOR_CELL = $80               ; a door's cell value: DOOR_CELL + its number
 DOOR_STEP = 8                  ; how far a door slides a tick, 1/256 cells
 DOOR_WAIT = 180                ; ticks a door stays open
 
-        .chip 2M               ; banks $20-$D5
+        .chip 2M               ; banks $20-$DD
 
         .bank $21               ; mapped at MMU3 by `start`
         .org $6000
@@ -448,7 +449,7 @@ mon_kinds:
 ;; ---- by sprite type from 1: the DMBR of its first strips (each type's strips take
 ;; SET_BANKS image banks)
 spr_base:
-        .db $2F, $33, $37, $3B, $3F, $43, $47, $4B, $4F, $53, $57, $5B, $5F, $63, $67
+        .db $33, $37, $3B, $3F, $43, $47, $4B, $4F, $53, $57, $5B, $5F, $63, $67, $6B
 
 ;; ---- the music (music/theme.txt, src/music.s): a note is its length in ticks, then
 ;; its time constant (high byte first; 0: a rest). A length of 0: back to the start.
@@ -803,7 +804,7 @@ map_vault:
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
         .db $01, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $00, $01
         .db $01, $00, $00, $00, $00, $00, $80, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $00, $01
         .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
@@ -820,7 +821,7 @@ map_vault:
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
         .db $01, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $00, $01
         .db $01, $00, $00, $00, $00, $00, $80, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $00, $01
         .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
@@ -835,7 +836,7 @@ map_vault:
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
 ;; the sprites: a count, then x, y (cells) and type for each
         .db 1
-        .db 14, 2, 5
+        .db 14, 4, 5
         .ds 26, 0
         .db $01                  ; its locked doors (bit n: door n)
         .db 96                   ; its minimap's line in the HUD image

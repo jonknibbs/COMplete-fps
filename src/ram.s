@@ -65,6 +65,7 @@ sv4:         .ds 2              ; the cast's walk, kept while a ray hits a door 
                                 ;   pass: sideX (y hits) or sideY (x hits), deltaX, deltaY
 sv10:        .ds 2
 sv12:        .ds 2
+svd:         .ds 2              ;   and the distance where it entered the door's cell
 
 dframe:      .ds 1              ; frames drawn, mod 256: `fresh` marks
 fresh:       .ds RAYS           ; dframe where draw redrew the ray's column this frame

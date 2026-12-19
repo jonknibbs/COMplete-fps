@@ -224,7 +224,8 @@ standing in the doorway (then it tries again every tick).
   to $FF open, in 256ths of a cell: `DOOR_STEP` = 8 a tick, 32 ticks to open), `dmove`
   (0 still, 1 opening, 2 waiting, 3 closing) and `dwait`. Any change to `dopen` clears
   `cast_x`, so the next frame casts again though the player hasn't moved.
-- **Rays:** a door is drawn on its cell's faces (not inset like Wolfenstein's: no extra
+- **Rays:** a door is drawn on its cell's faces (not inset like Wolfenstein's, until "Doors set
+  into the cell" below: no extra
   step in the walk). It slides towards the face's far end (f 255): where the ray crosses
   the face, f under `dopen` is the open part, and the ray goes on through (all of the face
   at $FF); the rest shows the door's texture from its edge, f - `dopen`. Going on means
@@ -575,10 +576,37 @@ beside the icon and above the ceiling and floor).
   blessed again. Each part was tried broken (9 ways) and fails.
 - **RAM:** `gun`, `gun_pg`: `ram_end` is `$F7ED`, 19 bytes to spare.
 
+## Doors set into the cell, and door frames (done)
+
+Doors stand in the middle of their cell, as Wolfenstein's, and the walls either side of the
+recess show a door frame (`art/frame.txt`, `FRAME_TYPE` 7: a steel jamb with bolts).
+
+- **Maps:** every door needs walls on two opposite sides (`tools/tables.py` refuses a map
+  otherwise). Then a ray can enter a door's cell only by one of its two open faces, and the
+  other two are always wall: no door needs its orientation stored, and the frame needs no
+  lookup. The vault map's locked door gained its southern wall (its monster moved to row 4).
+- **Rays** (`door_x`, `door_y` in `src/cast.s`, and `tools/model.py`): entering the cell at
+  distance d, the ray meets the door's plane at d + delta / 2 unless the side's crossing
+  comes first. At the plane, the slide is as before (f under `dopen` open, the rest the
+  door from its edge). A ray that goes on and crosses the side first hits the wall beside:
+  the frame, at that crossing, shaded as that face; otherwise the walk resumes. Ordinary
+  walls lost a bit test per hit (doors go straight to their code).
+- **Standing in a door's cell,** the walls beside are drawn with their own textures (the
+  rays start inside it). It shows only while walking through an open door.
+- **Speed:** turning on the first level, 308 frames in 640 ticks (299 before: the bit test
+  saved); standing at a sliding door, 50 frames in 64 ticks, as before.
+- **Tests:** `door`, `door-half` and `key` (a door facing the other way) against the model,
+  and their pictures, with `hud-door`'s, blessed again after looking (the door back in its
+  recess, the frames either side). The cart matched the model at 17 angles round the
+  half-open door, walking up to it straight and at two angles, round the other door, and
+  through an opening door. Each part of `door_x` and `door_y` was tried broken (10 ways)
+  and fails. `monster-locked` follows the vault's new map.
+- **RAM:** `svd`: `ram_end` is `$F7EF`, 17 bytes to spare. The frame's strips take 4 image
+  banks: the cart ends at bank `$DD`, 17 image banks free.
+
 ## Later
 
-Doors set into the cell (Wolfenstein's) and
-door frames; a release cart name; more tunes (one a map); faster casting (above); a menu
+A release cart name; more tunes (one a map); faster casting (above); a menu
 and level select; multiplayer co-op; an external level creator.
 
 Done: the menu icon, `art/icon.txt` (64x64 characters, one per pixel), packed by

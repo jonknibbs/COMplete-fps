@@ -340,9 +340,10 @@ def walls() -> list[list[list[int]]]:
 
 
 def textures() -> list[list[list[int]]]:
-    """Every texture with strips, by type from 1: the walls, then the door (DOOR_TYPE). None
+    """Every texture with strips, by type from 1: the walls, then the door (DOOR_TYPE), then the
+    door's frame (FRAME_TYPE: the walls beside a door, seen from its cell). None
     uses pen 0: the dark side's pen map (PEN_DARK) keeps pen 0 as it is."""
-    out = walls() + [read_art(ART / "door.txt", TEX_W, TEX_H)]
+    out = walls() + [read_art(ART / "door.txt", TEX_W, TEX_H), read_art(ART / "frame.txt", TEX_W, TEX_H)]
     if any(0 in row for tex in out for row in tex):
         sys.exit("a wall or door texture uses pen 0 ('.'): the dark side can't darken it")
     return out
@@ -457,6 +458,10 @@ def load_maps() -> dict[str, Map]:
             sys.exit(f"{path.name}: {len(sprites)} sprites, at most {MAX_SPRITES}")
         if len(doors) > MAX_DOORS:
             sys.exit(f"{path.name}: {len(doors)} doors, at most {MAX_DOORS}")
+        wall = lambda i: 0 < cells[i] < DOOR_CELL
+        for i in doors:             # set into its cell: a ray enters only by the open faces
+            if not (wall(i - 16) and wall(i + 16) or wall(i - 1) and wall(i + 1)):
+                sys.exit(f"{path.name}:{i // 16 + 1}: a door needs walls on two opposite sides")
         maps[path.stem] = Map(cells, solid, sprites, doors, locks)
     if not maps:
         sys.exit("no maps in maps/")
@@ -726,6 +731,7 @@ def generate() -> str:
         f"TEX_W = {TEX_W}                      ; texel columns across a wall",
         f"TEXTURES = {types}                   ; textures: the wall types (art/wall1.txt ...),",
         f"DOOR_TYPE = {door_type()}                  ;   then the door's (art/door.txt)",
+        f"FRAME_TYPE = {door_type() + 1}                 ;   and its frame's (art/frame.txt)",
         f"TEX_IMAGE = ${tex_bank() // 2:02X}                ; DMBR of the first strips: type 1's;",
         f"SET_BANKS = {SET_BANKS}                  ;   each type takes SET_BANKS image banks, 16 pairs each",
         f"PAIRS = {PAIRS}                     ; half-heights h and 2 * PAIRS - h share a strip line",

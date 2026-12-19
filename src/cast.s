@@ -198,43 +198,35 @@ quad3:  movw rr10, sec_table(rr6)
 ; type into r7. Where along the face it hit is the player's fraction on the other axis
 ; plus or minus d * |sin| (or |cos|): its top 3 bits are the texel column, turned round
 ; (255 - f) on the faces seen looking -x or +y, so every face reads left to right. The
-; texel column and type go into r9 (`texcols`), the shade into r8. A door (`door_x`,
-; `door_y`) first keeps the walk's registers, which `along` and the type overwrite.
+; texel column and type go into r9 (`texcols`), the shade into r8. A door's cell goes to
+; `door_x` or `door_y`, with the walk's registers as they are.
 hit_x:  subw rr4, rr10
-        mov r0, GAME_MAP(rr8)   ; (r7 is rr6's low byte: a ray passing a door needs rr6)
+        mov r0, GAME_MAP(rr8)
         bbc r0, #7, .wall
-        movw sv4, rr6
-        movw sv10, rr10
-        movw sv12, rr12
+        jmp door_x
 .wall:  mov r7, r0
         along r2                ; y moves d * |sin ra|
         mov r0, fy
         bbc r1, #1, .north
         add r0, r13
-        br .door
+        br face_x
 .north: sub r0, r13
-.door:  bbc r7, #7, face_x
-        jmp door_x
 face_x: bbs r1, #0, .shade      ; looking +x: as it is
         com r0
 .shade: clr r8
         br texel
 hit_y:  subw rr6, rr12
-        mov r0, GAME_MAP(rr8)   ; (r7 is rr6's low byte: the type waits in r0)
+        mov r0, GAME_MAP(rr8)
         bbc r0, #7, .wall
-        movw sv4, rr4
-        movw sv10, rr10
-        movw sv12, rr12
+        jmp door_y
 .wall:  movw rr4, rr6
         mov r7, r0
         along r3                ; x moves d * |cos ra|
         mov r0, fx
         bbc r1, #0, .west
         add r0, r13
-        br .door
+        br face_y
 .west:  sub r0, r13
-.door:  bbc r7, #7, face_y
-        jmp door_y
 face_y: bbc r1, #1, .shade      ; looking -y: as it is
         com r0
 .shade: mov r8, #$80
@@ -311,10 +303,15 @@ store:  or r0, r8
         jmp nz, cast_ray
         jmp project             ; and place the sprites
 
-; A door slides open towards the face's far end (f 255): f is the open part below
-; dopen, where the ray goes on (the whole face once dopen is $FF), and the rest shows the
-; door's texture from its edge, f - dopen. In: r0 = f, r7 = DOOR_CELL + the door. Out: a
-; hit, r0 = f - dopen and r7 = DOOR_TYPE, or on to .pass. Uses rr10.
+; A door is set into the middle of its cell, as Wolfenstein's: every door has walls on two
+; opposite sides (tools/tables.py checks), so a ray enters its cell by an open face and meets
+; the door's plane half a step on, at d + delta / 2, unless it crosses one of the side faces
+; first. The door slides open towards the far end (f 255): f is the open part below dopen,
+; where the ray goes on (the whole door once dopen is $FF), and the rest shows the door's
+; texture from its edge, f - dopen. A ray going on that leaves the cell by a side face hits
+; the wall there (always one: the open faces are the other two): it shows the door's frame
+; (FRAME_TYPE). In: r0 = f, r7 = DOOR_CELL + the
+; door. Out: a hit, r0 = f - dopen and r7 = DOOR_TYPE, or on to .pass. Uses rr10.
         .macro door_test
         clr r10
         mov r11, r7
@@ -328,20 +325,82 @@ store:  or r0, r8
         mov r7, #DOOR_TYPE
         .endm
 
-door_x: door_test
+; Entered by an x face (rr4 = d, rr6 = sideY, rr10 = deltaX, rr12 = deltaY): the door's
+; plane runs north-south.
+door_x: movw sv4, rr6           ; keep the walk
+        movw sv10, rr10
+        movw sv12, rr12
+        movw svd, rr4
+        movw rr6, rr10          ; the plane: d + deltaX / 2
+        srl r6
+        rrc r7
+        addw rr6, rr4
+        movw rr10, sv4
+        cmpw rr6, rr10
+        br nc, .pass            ; the side's crossing first: no door
+        movw rr4, rr6
+        along r2                ; y moves d * |sin ra|
+        mov r0, fy
+        bbc r1, #1, .north
+        add r0, r13
+        br .test
+.north: sub r0, r13
+.test:  mov r7, GAME_MAP(rr8)
+        door_test
         jmp face_x
-.pass:  movw rr10, sv10         ; on through: back to the walk as it was
+.pass:  movw rr4, svd           ; on: the walk as it was, past this cell's x crossing
+        movw rr10, sv10
+        addw rr4, rr10
         movw rr12, sv12
         movw rr6, sv4
-        addw rr4, rr10
-        br resume
-door_y: door_test
+        cmpw rr4, rr6
+        jmp c, resume           ; it crosses x next: out by the far face
+        movw rr4, rr6           ; y next: the wall beside (entered by an x face, the door
+        mov r7, #FRAME_TYPE     ;   has walls north and south), the frame, at sideY
+        along r3                ; x moves d * |cos ra|
+        mov r0, fx
+        bbc r1, #0, .west
+        add r0, r13
         jmp face_y
-.pass:  movw rr10, sv10
+.west:  sub r0, r13
+        jmp face_y
+
+; Entered by a y face (rr6 = d, rr4 = sideX): the door's plane runs east-west.
+door_y: movw sv4, rr4
+        movw sv10, rr10
+        movw sv12, rr12
+        movw svd, rr6
+        movw rr4, rr12          ; the plane: d + deltaY / 2
+        srl r4
+        rrc r5
+        addw rr4, rr6
+        movw rr10, sv4
+        cmpw rr4, rr10
+        br nc, .pass
+        along r3
+        mov r0, fx
+        bbc r1, #0, .west
+        add r0, r13
+        br .test
+.west:  sub r0, r13
+.test:  mov r7, GAME_MAP(rr8)
+        door_test
+        jmp face_y
+.pass:  movw rr6, svd
         movw rr12, sv12
-        movw rr6, rr4
         addw rr6, rr12
+        movw rr10, sv10
         movw rr4, sv4
+        cmpw rr4, rr6
+        jmp nc, resume          ; it crosses y next: out by the far face
+        mov r7, #FRAME_TYPE     ; x next: the wall beside (west or east), the frame, at sideX
+        along r2
+        mov r0, fy
+        bbc r1, #1, .north
+        add r0, r13
+        jmp face_x
+.north: sub r0, r13
+        jmp face_x
 resume: clr r0                  ; the walk for the ray's way (r1: bit 0 +x, bit 1 +y),
         bbs r1, #0, .east       ;   by bit tests: every register is the walk's
         bbs r1, #1, .q1

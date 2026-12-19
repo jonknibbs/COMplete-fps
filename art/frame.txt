@@ -1,0 +1,18 @@
+; The door's frame (FRAME_TYPE): the faces of the walls either side of a door, seen from
+; the door's cell. A steel jamb: a groove each side, bolts. 16 rows of 8, the light side.
+-++++++#
+-+#++++#
+-++++++#
+-++++++#
+-++++++#
+-++++++#
+-++++++#
+-++++++#
+-+#++++#
+-++++++#
+-++++++#
+-++++++#
+-++++++#
+-++++++#
+-+#++++#
+-++++++#

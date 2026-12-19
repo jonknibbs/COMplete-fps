@@ -1,9 +1,8 @@
 # A monster can't open a locked door (tests/carts/vault.s: the vault map). The player, at
-# (3.5, 4.5) facing east, sees the monster at (14.5, 2.5) through the open rows 3-4: it
-# wakes. The player turns north (32 ticks of Left: pa $C0) and walks into row 2 (42 ticks:
-# y $0288, tools/model.py vault 0380 0480 C0 --walk 42). The monster comes along row 2 and
-# stops at the locked door (6, 2) at x $0742, y $028C (by tools/model.py's monster_step from
-# its place at frame 130, x $0C70 y $02FE, the player standing): it knocks, but the door
+# (3.5, 4.5) facing east, sees the monster at (14.5, 4.5) along the open row 4: it wakes. The player turns north (32 ticks of Left: pa $C0) and walks into row 2 (42 ticks:
+# y $0288, tools/model.py vault 0380 0480 C0 --walk 42). The monster comes up into row 2 and
+# along it, and stops at the locked door (6, 2) at x $0742, y $028E (by tools/model.py's
+# monster_step from its place at frame 130, x $0CA0 y $035A, the player standing): it knocks, but the door
 # stays shut and locked (dmove 0, dopen 0, locks 1), and no slide is heard.
 description = "Monsters: a locked door stays shut"
 source = "tests/carts/vault.s"
@@ -13,8 +12,8 @@ press = ["40:left:32", "80:up:42"]
 
 [[check]]
 frame = 130
-ram = ["@px=0380", "@py=0288", "@pa=C0", "@spx=0C70", "@spy=02FE", "@mhp=83"]
+ram = ["@px=0380", "@py=0288", "@pa=C0", "@spx=0CA0", "@spy=035A", "@mhp=83"]
 
 [[check]]
 frame = 600
-ram = ["@spx=0742", "@spy=028C", "@dmove=00", "@dopen=00", "@locks=01", "@sfx_played=03"]
+ram = ["@spx=0742", "@spy=028E", "@dmove=00", "@dopen=00", "@locks=01", "@sfx_played=03"]

@@ -18,13 +18,13 @@ and the milestones.
   `DOOR_START`, `MUSIC_ON` (0 in test carts) and `START_AMMO`.
 - `music/theme.txt`: the tune (note names, lengths in eighths, `R` rests), made into
   `music` by `tools/tables.py`.
-- `maps/*.txt`: 16x16 maps (`#`, 1-9 walls (1-5 have art); `D` doors, `L` locked; `a`-`i` sprites; `M` monsters, `N` brutes; `+`
+- `maps/*.txt`: 16x16 maps (`#`, 1-9 walls (1-5 have art); `D` doors, `L` locked, each with walls on two opposite sides; `a`-`i` sprites; `M` monsters, `N` brutes; `+`
   health packs, `*` rounds, `K` keys), made into `map_<name>` by `tools/tables.py`: a bank
   each (from $26), all at $8000 (`GAME_MAP`); the entry file's `GAME_BANK = bank(map_x)`
   is mapped at MMU4. A new map moves the strips up a bank.
 - `art/`: `icon.txt`, the menu icon (64x64 characters, `.` `-` `+` `#` for pens 0-3);
   `wall1.txt`-`wall5.txt`, the wall textures by type (8x16, light side);
-  `door.txt`, the door; `sprite1.txt`... the sprites by type (8x16, `.` see-through);
+  `door.txt`, the door; `frame.txt`, the walls beside a door; `sprite1.txt`... the sprites by type (8x16, `.` see-through);
   `monster1.txt`-`monster4.txt` and `brute1.txt`-`brute4.txt`, the monsters' frames by kind (walking twice, striking, dead);
   `health.txt`, `ammo.txt`, `key.txt`, the pickups; `gun1.txt`, `gun2.txt`, the gun held
   and firing (32x48, `-` shows white);
