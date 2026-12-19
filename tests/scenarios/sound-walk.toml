@@ -1,0 +1,21 @@
+# Footsteps and a bump. Up from the hall cart's pose: a footstep (noise, SGC $84: the chip
+# and channel 2) on the first tick of walking; 11 ticks on, the shut door stops the player
+# (px $06B8) and a thud plays (a tone on channel 0, SGC $81), once: held against the door,
+# no more, and by frame 30 the chip is off again. SGC is register $40.
+description = "Sound walk: a footstep on setting off, one thud on walking into a door"
+source = "tests/carts/hall.s"
+open_bios = true
+frames = 30
+press = ["10:up:20"]
+
+[[check]]
+frame = 12
+ram = ["@sfx=01", "@stride=01", "40=84"]
+
+[[check]]
+frame = 22
+ram = ["@sfx=02", "@blocked=01", "@px=06B8", "40=81"]
+
+[[check]]
+frame = 30
+ram = ["@sfx=00", "@sfx_played=02", "40=00"]

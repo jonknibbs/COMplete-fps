@@ -3,7 +3,8 @@
 # ticks; then it slides shut again in 32, and is still. The view is cast again as it
 # moves, though the player stands still: open, the hall beyond shows through; shut, the
 # door's texture fills the middle of the view (type 3: texcols $10-$17). heights and
-# texcols from tools/model.py hall 0640 0380 00 --doors FF (and 00).
+# texcols from tools/model.py hall 0640 0380 00 --doors FF (and 00). Its sounds: a slide
+# and a clunk each way, 4 effects.
 description = "Door: A opens the door ahead, which shuts again after 3 seconds"
 source = "tests/carts/hall.s"
 open_bios = true
@@ -26,6 +27,6 @@ ram = ["@dmove=03"]
 
 [[check]]
 frame = 300
-ram = ["@dopen=00", "@dmove=00",
+ram = ["@dopen=00", "@dmove=00", "@sfx_played=04",
        "@heights=73737373737373737373737373737373737373737473737373737373737373737373737373737373737373737373737373737373737373737373737373737373737373737373737373737373737373747373737373737373737373737373737373737373",
        "@texcols=10101010101011111111111111111111111111111112121212121212121212121212121313131313131313131313131313131414141414141414141414141414141515151515151515151515151515161616161616161616161616161617171717171717"]

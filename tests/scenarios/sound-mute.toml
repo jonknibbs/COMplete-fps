@@ -1,0 +1,15 @@
+# The Sound button mutes and unmutes: pressed at frame 10, A's slide (frame 40) plays
+# nothing, though the door opens; pressed again at 60, the clunk when it is open plays.
+description = "Sound mute: the Sound button turns the effects off and on"
+source = "tests/carts/hall.s"
+open_bios = true
+frames = 76
+press = ["10:sound:3", "40:a:3", "60:sound:3"]
+
+[[check]]
+frame = 42
+ram = ["@sfx=00", "@sfx_mute=01", "@dmove=01", "40=00"]
+
+[[check]]
+frame = 76
+ram = ["@sfx=04", "@sfx_mute=00", "@sfx_played=01", "40=81"]

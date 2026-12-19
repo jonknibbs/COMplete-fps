@@ -3,8 +3,12 @@
 
 ; ----------------------------------------------------------------- one tick of logic
 ; Left and Right turn TURN a tick; Up walks WALK forward, Down as far back; A opens a door
-; (src/doors.s), and the doors move.
+; (src/doors.s), and the doors move; then the sound (src/sound.s).
 update: call read_input
+        movw rr0, px            ; where the player was: footsteps or a bump
+        movw ox, rr0
+        movw rr0, py
+        movw oy, rr0
         mov r0, pad
         bbc r0, #PAD_LEFT, .right
         mov r1, pa
@@ -22,7 +26,9 @@ update: call read_input
         mov r1, pa
         add r1, #128            ; backwards
         call walk
-.doors: jmp doors
+.doors: call doors
+        call footsteps
+        jmp sound_tick
 
 ; Move the player one step towards angle r1: x by move_cos[r1], y by move_cos[r1 - 64].
 ; Each axis moves on its own, unless the point RADIUS ahead of the player on that axis is

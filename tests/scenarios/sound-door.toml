@@ -1,0 +1,21 @@
+# A door's sounds: A starts it opening with its slide (noise, SGC $84, the 32 ticks it
+# takes); open, it clunks (a knock, then a low tone: SGC $81), and the chip goes off. With
+# Sound pressed first, the slide is muted (SGC $00, though the door opens); pressed again,
+# the clunk plays.
+description = "Sound door: a door slides and clunks; the Sound button mutes"
+source = "tests/carts/hall.s"
+open_bios = true
+frames = 85
+press = ["40:a:3"]
+
+[[check]]
+frame = 42
+ram = ["@sfx=03", "@dmove=01", "40=84"]
+
+[[check]]
+frame = 76
+ram = ["@sfx=04", "@dmove=02", "40=81"]
+
+[[check]]
+frame = 85
+ram = ["@sfx=00", "@sfx_played=02", "40=00"]

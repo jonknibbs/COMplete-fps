@@ -37,13 +37,24 @@ door_ahead:
         cmp r0, #$FF            ; (clears Z)
 .none:  ret
 
-; A opens the door ahead; then every door moves one tick on.
+; A opens the door ahead (with its slide sound; open, it waits its whole time again); then
+; every door moves one tick on, with a clunk when it stops.
 doors:  mov r0, pad_new
         bbc r0, #PAD_A, .tick
         call door_ahead
         br z, .tick
-        mov r0, #1              ; opening (and if open, it waits its whole time again)
+        mov r0, dmove(rr8)
+        cmp r0, #1
+        br z, .tick             ; opening already
+        cmp r0, #2
+        br nz, .start
+        mov r0, #DOOR_WAIT      ; open: wait again
+        mov dwait(rr8), r0
+        br .tick
+.start: mov r0, #1              ; shut or shutting: open
         mov dmove(rr8), r0
+        mov r0, #SFX_SLIDE
+        call play_sfx
 .tick:  clr r8                  ; rr8 = the door
         clr r9
 .each:  mov r0, ndoors
@@ -75,6 +86,8 @@ doors:  mov r0, pad_new
         mov r0, #DOOR_WAIT
         mov dwait(rr8), r0
         call recast
+        mov r0, #SFX_CLUNK
+        call play_sfx
         br .next
 .waiting:
         mov r0, dwait(rr8)
@@ -93,7 +106,9 @@ doors:  mov r0, pad_new
         br .next
 .shut:  mov r0, #3
         mov dmove(rr8), r0
-        br .next
+        mov r0, #SFX_SLIDE
+        call play_sfx
+        jmp .next
 .closing:
         mov r0, dopen(rr8)
         sub r0, #DOOR_STEP
@@ -107,6 +122,8 @@ doors:  mov r0, pad_new
         mov dopen(rr8), r0
         mov dmove(rr8), r0
         call recast
+        mov r0, #SFX_CLUNK
+        call play_sfx
         jmp .next
 
 ; Make the next frame cast again, though the player hasn't moved. Uses rr0.

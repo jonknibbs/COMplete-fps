@@ -28,6 +28,7 @@ PAD_UP = 0
 PAD_DOWN = 1
 PAD_LEFT = 2
 PAD_RIGHT = 3
+PAD_SOUND = 6
 PAD_A = 7
 
 ; --- the BIOS

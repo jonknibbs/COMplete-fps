@@ -274,12 +274,34 @@ prompt shown, hidden while the door opens and stands open, shown once it shuts; 
 picture), `door-walk` (the dot follows through the door); the other pictures blessed
 again with the bar, and `wander` against `redraw` still equal.
 
+## Sound (done)
+
+Sound effects (`src/sound.s`), one at a time on the chip's sine channel (0) or its noise
+channel (2): a footstep every 16 ticks of walking (from the first), a thud on walking into
+something (once, until the player moves or lets go), a door's slide as it starts to open
+or shut (32 ticks, as long as it moves), and a clunk when it stops. Of those asked for in a
+tick (`play_sfx`), the highest `SFX_*` plays, replacing the one playing if as high. The
+Sound button mutes and unmutes.
+
+- **Timing:** `sound_tick` runs at the end of `update`, once a tick, so an effect's notes
+  keep their lengths whatever the frame rate. A note is 4 bytes: length (bit 7: noise),
+  time constant, level. The note list follows Ants vs Marbles' sound effects.
+- **Walking:** `update` keeps the position before the walk (`ox`, `oy`); `footsteps`
+  compares.
+
+**Tests:** `sound-walk` (a footstep, then one thud against a shut door, then silence),
+`sound-steps` (3 footsteps in 41 ticks), `sound-door` (slide, then clunk), `sound-mute`
+(muted, then unmuted), `door` (4 effects over a door's open and shut). They read `SGC`
+(register $40: which channels are on) and `sfx_played`, a count of effects started, since
+several ticks can run between two frames. A recording (`gc-cli run --audio`) shows each
+sound where expected and silence between.
+
 ## Later
 
 More wall types (each 128 KiB a side: a 2M cart holds about 5 with the door and two
 sprites); more sprite types, and sprites that move (monsters, pickups); doors set into
 the cell (Wolfenstein's) and door frames; something for the HUD to count (health, keys,
-items); a release cart name; sound; faster casting (above).
+items); a release cart name; music; faster casting (above).
 
 Done: the menu icon, `art/icon.txt` (64x64 characters, one per pixel), packed by
 `tools/tables.py` into an image bank of its own (`$24`) and named by `.icon` in

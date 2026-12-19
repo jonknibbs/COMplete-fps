@@ -15,4 +15,5 @@ DOOR_START = $80                ; how far open every door starts ($FF: open)
         .include "../../src/sprites.s"
         .include "../../src/doors.s"
         .include "../../src/hud.s"
+        .include "../../src/sound.s"
         .include "../../out/strips.s"     ; the wall and sprite strips (tools/tables.py)

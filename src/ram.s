@@ -74,6 +74,18 @@ fresh:       .ds RAYS           ; dframe where draw redrew the ray's column this
 ; `texcols` bytes ($FF there: not known, draw the whole column), then the sprites' `sproj`
 drawn0:      .ds 2 * RAYS + 4 * MAX_SPRITES
 drawn1:      .ds 2 * RAYS + 4 * MAX_SPRITES
+; --- sound (src/sound.s)
+sfx:         .ds 1              ; the effect playing (SFX_*), 0: none
+sfx_req:     .ds 1              ; the highest asked for this tick, 0: none
+sfx_note:    .ds 1              ; its next note (an offset in sfx_notes)
+sfx_t:       .ds 1              ; ticks left of the note playing
+sfx_mute:    .ds 1              ; bit 0: muted (the Sound button)
+sfx_played:  .ds 1              ; effects started (mod 256): what tests count
+stride:      .ds 1              ; ticks walked, for footsteps
+blocked:     .ds 1              ; 1: walking, and stopped (bumped)
+ox:          .ds 2              ; the position before this tick's walk
+oy:          .ds 2
+
 hud0:        .ds 3              ; and the HUD's hud_dir, hud_door, hud_cell ($FF: not drawn)
 hud1:        .ds 3
 ram_end:

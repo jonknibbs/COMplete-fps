@@ -1,0 +1,11 @@
+# A footstep every STRIDE (16) ticks of walking, from the first: 41 ticks of Up (x $0400 to
+# $05EC) are 3 (ticks 1, 17 and 33). Letting go starts the count again.
+description = "Sound steps: a footstep every 16 ticks of walking"
+source = "tests/carts/ray-east.s"
+open_bios = true
+frames = 60
+press = ["10:up:40"]
+
+[[check]]
+frame = 60
+ram = ["@px=05EC", "@sfx_played=03", "@stride=00", "40=00"]
