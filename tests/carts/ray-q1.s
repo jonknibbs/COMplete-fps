@@ -1,0 +1,12 @@
+; The box room from (7.4, 10.75), facing south-west (angle $50): quadrant 1, rays crossing into quadrant 0.
+GAME_MAP = map_box
+START_X = $0766
+START_Y = $0AC0
+START_ANGLE = $50
+
+        .include "../../src/hw.s"
+        .include "../../src/tables.s"
+        .include "../../src/ram.s"
+        .include "../../src/engine.s"
+        .include "../../src/view.s"
+        .include "../../src/cast.s"

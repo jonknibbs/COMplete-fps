@@ -1,0 +1,13 @@
+# Scenario wander's end pose, drawn whole from boot: the picture wander must match.
+description = "Redraw: the pose wander ends at, drawn whole"
+source = "tests/carts/redraw.s"
+open_bios = true
+frames = 21
+
+[[check]]
+frame = 20
+hash = "8FCC3D2C"
+
+[[check]]
+frame = 21
+hash = "8FCC3D2C"

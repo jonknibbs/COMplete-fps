@@ -1,0 +1,19 @@
+# The column pass draws only what changed on each page. Walking and turning from ray-q1's
+# pose to (9.2, 9.84) facing north ($C4), then standing, must leave the same picture on
+# both pages (frames 140 and 141) as drawing that pose whole: scenario redraw, same hash
+# (blessed after looking, 2026-12-19: the pillar's west and south faces against the north
+# wall). The cast agrees with tools/model.py box 0933 09D7 C4.
+description = "Wander: drawing only the changed rows builds the same picture as drawing it whole"
+source = "tests/carts/ray-q1.s"
+open_bios = true
+frames = 141
+press = ["10:left:70", "30:up:60"]
+
+[[check]]
+frame = 140
+hash = "8FCC3D2C"
+ram = ["@px=0933", "@py=09D7", "@pa=C4", "@heights=8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A0F10121314159696969696969696969696969696969696969696969695959595959595959595959595959595959595"]
+
+[[check]]
+frame = 141
+hash = "8FCC3D2C"

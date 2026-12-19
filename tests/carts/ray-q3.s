@@ -1,0 +1,12 @@
+; The box room from (2.3, 13.9), facing north-east (angle $E0): quadrant 3, the pillar side-on in the distance.
+GAME_MAP = map_box
+START_X = $024D
+START_Y = $0DE6
+START_ANGLE = $E0
+
+        .include "../../src/hw.s"
+        .include "../../src/tables.s"
+        .include "../../src/ram.s"
+        .include "../../src/engine.s"
+        .include "../../src/view.s"
+        .include "../../src/cast.s"

@@ -1,0 +1,140 @@
+"""A model of the cart's ray caster in the same integer maths: the exact `heights` bytes
+for a map and a pose, for scenarios to assert.
+
+    python tools/model.py box 0880 0880 00          # map, x, y (8.8 hex), angle (hex)
+    python tools/model.py box 0880 0880 00 --view   # and draw the view in characters
+    python tools/model.py box 0880 0880 00 --walk 40       # walk 40 ticks forward first
+    python tools/model.py box 0880 0880 00 --walk 40 --back   # or back
+
+Prints the pose and the 100 `heights` bytes as one hex string (a scenario's
+`ram = ["@heights=..."]`).
+A byte is the half-height in pixels (bits 0-6) and the shade (bit 7: the ray hit a
+y-side, a wall face running east-west). The steps follow `cast` in src/cast.s line by line.
+"""
+
+import sys
+
+import tables as T
+
+SEC = T.sec_table()
+OFS = T.ray_ofs()
+K = T.ray_k()
+
+
+def frac(delta: int, f: int) -> int:
+    """`frac`: (delta * f) >> 8 as the cart works it out, f 0-255: hi * f + (lo * f >> 8)."""
+    return ((delta >> 8) * f + (((delta & 0xFF) * f) >> 8)) & 0xFFFF
+
+
+def side_pos(delta: int, f: int) -> int:
+    """`side_pos`: the first crossing of a ray stepping up; f = 256 - frac, 0 meaning 256."""
+    return delta if f == 0 else frac(delta, f)
+
+
+def cast_ray(cells: list[int], px: int, py: int, pa: int, i: int) -> int:
+    ra = (pa * 8 + OFS[i]) & 0xFFFF
+    q, r = (ra >> 9) & 3, ra & 511
+    fx, fy = px & 0xFF, py & 0xFF
+    fxn, fyn = -fx & 0xFF, -fy & 0xFF
+    if q == 0:
+        dx, dy = SEC[r], SEC[512 - r]
+        sx, sy, step_x, step_y = side_pos(dx, fxn), side_pos(dy, fyn), 1, 16
+    elif q == 1:
+        dx, dy = SEC[512 - r], SEC[r]
+        sx, sy, step_x, step_y = frac(dx, fx), side_pos(dy, fyn), -1, 16
+    elif q == 2:
+        dx, dy = SEC[r], SEC[512 - r]
+        sx, sy, step_x, step_y = frac(dx, fx), frac(dy, fy), -1, -16
+    else:
+        dx, dy = SEC[512 - r], SEC[r]
+        sx, sy, step_x, step_y = side_pos(dx, fxn), frac(dy, fy), 1, -16
+    idx = ((py >> 8) << 4) | (px >> 8)
+    while True:
+        if sx < sy:
+            sx += dx
+            idx += step_x
+            if cells[idx & 0xFF]:
+                d, shade = sx - dx, 0
+                break
+        else:
+            sy += dy
+            idx += step_y
+            if cells[idx & 0xFF]:
+                d, shade = sy - dy, 0x80
+                break
+        assert 0 <= idx < 256 and sx < 0x10000 and sy < 0x10000, "the ray left the map"
+    if K[i]:
+        d = (d - frac(d, K[i])) & 0xFFFF
+    return T.hh_of(d) | shade
+
+
+def walk(cells: list[int], px: int, py: int, a: int) -> tuple[int, int]:
+    """One tick of `walk` in src/view.s: a step towards angle a, each axis on its own,
+    unless the point RADIUS ahead on that axis is in a wall."""
+    mc = T.move_cos()
+    dx, dy = mc[a & 0xFF], mc[(a - 64) & 0xFF]
+
+    def cell(cx: int, cy: int) -> int:
+        return cells[(((cy & 0x0F) << 4) | (cy >> 4) | cx) & 0xFF]
+
+    if dx:
+        nx = (px + dx) & 0xFFFF
+        probe = (nx + (T.RADIUS if dx > 0 else -T.RADIUS)) & 0xFFFF
+        if not cell(probe >> 8, py >> 8):
+            px = nx
+    if dy:
+        ny = (py + dy) & 0xFFFF
+        probe = (ny + (T.RADIUS if dy > 0 else -T.RADIUS)) & 0xFFFF
+        if not cell(px >> 8, probe >> 8):
+            py = ny
+    return px, py
+
+
+def cast(cells: list[int], px: int, py: int, pa: int) -> list[int]:
+    return [cast_ray(cells, px, py, pa, i) for i in range(T.RAYS)]
+
+
+def view(heights: list[int], rows: int = 20) -> str:
+    """The view in characters, one per ray, every 160 / rows screen rows."""
+    out = []
+    for row in range(rows):
+        y = row * 160 // rows + 160 // rows // 2
+        line = ""
+        for h in heights:
+            hh = h & 0x7F
+            if y < T.HORIZON - hh:
+                line += " "
+            elif y < T.HORIZON + hh:
+                line += "#" if h & 0x80 else "+"
+            else:
+                line += "."
+        out.append(line)
+    return "\n".join(out)
+
+
+def main() -> int:
+    args = [a for a in sys.argv[1:] if not a.startswith("-")]
+    if "--walk" in sys.argv:
+        args.remove(sys.argv[sys.argv.index("--walk") + 1])
+    if len(args) != 4:
+        print(__doc__)
+        return 2
+    name, px, py, pa = args[0], int(args[1], 16), int(args[2], 16), int(args[3], 16)
+    maps = T.load_maps()
+    if name not in maps:
+        sys.exit(f"no map {name}: have {', '.join(maps)}")
+    if "--walk" in sys.argv:
+        ticks = int(sys.argv[sys.argv.index("--walk") + 1])
+        a = (pa + 128) & 0xFF if "--back" in sys.argv else pa
+        for _ in range(ticks):
+            px, py = walk(maps[name], px, py, a)
+    hs = cast(maps[name], px, py, pa)
+    print(f"px={px:04X} py={py:04X} pa={pa:02X}")
+    print("".join(f"{h:02X}" for h in hs))
+    if "--view" in sys.argv:
+        print(view(hs))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

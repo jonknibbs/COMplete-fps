@@ -26,63 +26,107 @@ Studio's `gcs asm`. It starts as an experiment: how fast can this machine draw a
 Boot from the BIOS's run message, take over Timer1, a main loop that runs the logic per
 tick and draws once per frame on the back page, page flips at vblank, the D-pad. The view
 is a placeholder: each column gets a made-up wall height (a triangle wave the D-pad
-scrolls) drawn by `draw_column` (`src/view.s`), the routine the ray caster will end in.
+scrolls) drawn by `draw_column`, a CPU column renderer (replaced in milestone 1).
 Scenarios `boot` and `scroll` cover it.
 
-**The baseline, measured** (`gc-cli profile`, emulator, 2026-12-19): one full-screen draw
+**The baseline, measured** (the milestone-0 CPU renderer, since replaced) (`gc-cli profile`, emulator, 2026-12-19): one full-screen draw
 (200 columns x 40 bytes = 8000 VRAM writes) takes about **3 frames, 19.9 draws a second**.
 `fill`'s single store, `mov (rr2)+, r0`, is 36% of all cycles at about 13 cycles each;
 the loop and call overhead is most of the rest. Writing every byte of the screen with
 the CPU can't go faster than about 1.1 frames even with no overhead at all, so milestone 1
 is about writing fewer bytes, or not with the CPU.
 
-## Milestone 1: fast columns
+## Milestone 1: fast columns (done)
 
-Get the column pass under about half a frame, leaving the other half for the rays.
-Try each with `gc-cli profile`, keep what wins, record the numbers here:
+**What won: DMA wall strips, drawing only what changed.** The CPU can't write a full screen
+in under a frame (`mov (rr2)+, r0` is 13 cycles, `mov n(rr2), r0` 11: 8000 bytes is 88k at
+best), so the CPU writes no pixels. The strips' image bank (cart banks `$24-$25`, made by
+`tools/tables.py`) holds, for every half-height 0-80, two identical lines: a 160-row column
+of ceiling (pen 0), wall (pen 2) and floor (pen 1). One DMA copies a ray's strip to its two
+screen columns; DMPL draws the wall in pen 3 for a y-side. The DMA works in pixels, so
+there are no partial bytes to mask.
 
-1. **Write only what changed.** Keep, for each page, the half-height and shade last drawn
-   in each column. Ceiling and floor never change, so a new frame writes only the band
-   between the old and new wall edges (and the wall itself when the shade changes).
-   Walking forward changes a few bytes a column; turning changes more.
-2. **Unroll the fill:** jump into a run of 40 `mov (rr2)+, r0` at the right place instead
-   of looping, to drop the `dbnz` and the calls.
-3. **DMA wall strips:** an image bank holding a precomputed column for every half-height
-   (81 of them, per shade); one DMA per screen column, 1 or 2 pixels wide. Check the cost
-   with `--dma-timing` as well as in the plain emulator.
-4. **Fewer, wider rays:** 100 rays drawn 2 pixels wide halves the ray work. It doesn't
-   halve the VRAM writes (a byte is 4 rows of one column), unless the DMA draws the pair.
-5. **A smaller view:** e.g. 160x96 with a status bar, which also leaves room for a HUD.
+Each VRAM page remembers the `heights` byte last drawn in each column (`drawn0`,
+`drawn1`; `$FF` until a page's column is first drawn). `draw` (`src/view.s`) skips the
+columns that hold what they should, and for the rest copies only the rows that changed:
+with the same shade, the two bands between the old and new wall edges; with the other
+shade, the span of the taller wall. Standing still, nothing is copied at all.
 
-## Milestone 2: tables and the player
+Plain DMA timing, not the CPU, is the column pass's cost; ray width 2 (item 4) halves the
+DMAs as well as the rays. Items 1, 2 and 5 were not needed.
 
-- `tools/tables.py` generates `src/tables.s` (never edited by hand): sine/cosine for 256
-  angles (8.8 fixed point), and a reciprocal or height table (distance to half-height).
-- The player: position in 8.8 fixed point (map cell . fraction), an angle of 0-255. The
-  D-pad turns (left/right) and walks (up/down); collision against the map comes later.
-- Tests: peek the position and angle after scripted presses, exact values.
+**Measured** (`gc-cli profile`, emulator, 2026-12-19, start pose, cycles a drawn frame):
 
-## Milestone 3: the ray caster
+| Moving | `draw` | with `--dma-timing` | draws a second (DMA timing) |
+|---|---|---|---|
+| Standing | 5.5k (the compare loop; `cast` skipped) | 5.5k | 59.7 (59.7) |
+| Turning right | 21.5k | 25.4k | 41.1 (40.3) |
+| Walking and turning | 15.6k | 18.3k | 48.8 (47.0) |
 
-- A 16x16 map of bytes (0 empty, 1+ wall types) in ROM, copied to RAM if it needs to change.
-- Per column: the ray's direction from the player's angle plus the column's angle offset
-  (a table), a DDA walk through the grid, the perpendicular distance (no fisheye), the
-  half-height from the table, and the shade from which side was hit (x side pen 2,
-  y side pen 3), into a `heights` buffer; then the column pass draws the buffer.
-- **Testing:** `tools/model.py`, a Python model of the same integer maths, gives the exact
-  `heights` for a test cart's map and pose (`tests/carts/`), and the scenarios assert those
-  bytes. A picture hash is only for a fixed scene, blessed after looking at it.
+So the column pass is under a quarter of a frame even while turning, against the half a
+frame this milestone aimed at.
+
+## Milestone 2: tables and the player (done)
+
+- `tools/tables.py` generates `src/tables.s` (`check.py` fails while it is stale): the
+  constants the cart and the tools share (`RAYS`, `WALK`, `TURN`, `RADIUS`...), and in bank
+  `$21` (mapped at MMU3): `sec_table` (|sec| of 513 angles in 2048ths of a turn, 8.8,
+  capped at 128 cells), the rays' angle offsets (`ray_ofs_hi`, `ray_ofs_lo`) and fisheye
+  factors (`ray_k`), `move_cos` (cos x WALK for 256 angles), three half-height tables by
+  distance, and the maps from `maps/*.txt` (16x16 text, border all wall). Then the strips.
+- The player: `px`, `py` in 8.8 (cell . fraction), `pa` in 256ths of a turn (0 east, 64
+  south: y runs down the map). Left and Right turn 2 a tick (169 degrees a second); Up and
+  Down walk 12/256 of a cell a tick (2.8 cells a second). Each axis moves on its own and
+  stops if the point RADIUS (1/4 cell) ahead on that axis is in a wall, so the player
+  slides along walls and never enters one (this was a "later" item: walking through walls
+  would send the rays out of the map).
+- Scenarios `turn`, `walk` and `slide` assert the pose exactly; `tools/model.py --walk`
+  steps the same way.
+
+## Milestone 3: the ray caster (done)
+
+`cast` (`src/cast.s`) runs 100 rays, each 2 screen columns wide, over a 60-degree view:
+
+- A ray's angle is `pa * 8 + ray_ofs[i]`, in 2048ths of a turn (the offsets are atan of the
+  ray's place on a flat view plane, so 256 player angles are enough). Its quadrant picks
+  one of four copies of the DDA, with the steps (+-1, +-16 through `y * 16 + x`) built in.
+- deltaX and deltaY (the distance along the ray between x crossings, and between y
+  crossings) are sec and csc of the angle: `sec_table[r]` and `sec_table[512 - r]`. The
+  first crossings are those times the player's fraction (two `mult`s each).
+- The walk steps the nearer crossing until the cell is a wall (`cmp r0, map(rr8)` with r0
+  0: 11 cycles). The distance is the crossing's, minus one delta.
+- The fisheye fix scales the distance by cos of the ray's offset (`d - d * k / 256`).
+  Fixing the half-height instead saves one `mult` (4% of a frame) but rounds flat walls
+  into 1-pixel steps, so it was dropped.
+- The half-height is a table lookup by distance range (`hh_near`, `hh_far`, `hh_far2`:
+  1/64, 1/16 and 1/4 cell steps); under 1 cell the wall fills the column. Bit 7 of the
+  `heights` byte is set for a y-side.
+- `cast` returns at once when the pose hasn't changed since the last cast.
+
+**Testing:** `tools/model.py` is the same integer maths in Python. Test carts
+(`tests/carts/ray-*.s`) fix a map and pose, one per quadrant and two from grid lines (the
+fraction-0 cases), and their scenarios assert all 100 `heights` bytes against the model.
+`wander` walks and turns, then checks both pages against `redraw`, the same pose drawn
+whole: the same hash, so drawing only changes builds the right picture.
+
+**Measured** (as above): `cast` is about 69k cycles a frame turning and 65k walking:
+roughly 690 cycles a ray, of which the DDA is a third. With the column pass that is just
+over a frame, so a moving view runs at 40-50 draws a second, not 60. Where to look next,
+if that matters: the per-ray setup (two `frac`s for the first crossings, about 150
+cycles), fewer rays (a narrower view with a HUD), or casting half the rays a frame while
+turning.
 
 ## Later
 
-Collision and sliding along walls; doors; textured walls (4 shades suits simple
-patterns, perhaps via DMA strips); sprites (billboarded, clipped against the `heights`
-buffer); a HUD; the menu icon (`.icon`) and a release cart name; sound.
+Doors; textured walls (4 shades suits simple patterns: more strips per half-height, a
+column of texture each, by DMA); wall types from the map's values (1-9 are walls, all
+alike so far); sprites (billboarded, clipped against `heights`); a HUD; the menu icon
+(`.icon`) and a release cart name; sound; faster casting (above).
 
 ## Testing
 
 As in Ants vs Marbles: `tools/check.py` builds the carts and runs every scenario in
 `tests/scenarios/` headless with `gc-cli check`, printing only failures and a total.
-Scenarios assert RAM by label (`ram = ["@phase=78"]`) and run on the emulator's open BIOS
+Scenarios assert RAM by label (`ram = ["@pa=38"]`) and run on the emulator's open BIOS
 (`open_bios = true`), so they start in a few frames and need no BIOS dumps. Performance is
 measured with `gc-cli profile`, not by stubbing code out.

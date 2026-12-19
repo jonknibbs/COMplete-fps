@@ -1,0 +1,12 @@
+; The box room from the grid corner (12, 12), facing north-west (angle $A0): quadrant 2, both first crossings at distance 0.
+GAME_MAP = map_box
+START_X = $0C00
+START_Y = $0C00
+START_ANGLE = $A0
+
+        .include "../../src/hw.s"
+        .include "../../src/tables.s"
+        .include "../../src/ram.s"
+        .include "../../src/engine.s"
+        .include "../../src/view.s"
+        .include "../../src/cast.s"

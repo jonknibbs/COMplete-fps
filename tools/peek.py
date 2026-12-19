@@ -1,6 +1,6 @@
 """Run a cart headless and print RAM values by label: a one-off probe that costs one line.
 
-    python tools/peek.py phase draws:2 --open-bios --frames 120 --press 60:right:60
+    python tools/peek.py pa px:2 draws:2 --open-bios --frames 120 --press 60:right:60
     python tools/peek.py ticks --source tests/carts/x.s --open-bios --frames 60
 
 LABEL prints one byte; LABEL:N prints N bytes; LABEL+K starts K bytes in. Labels come from

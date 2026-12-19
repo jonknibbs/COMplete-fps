@@ -3,12 +3,18 @@
 ;
 ; Register use: every routine may change r0-r9 unless its comment says otherwise; r10-r15
 ; are kept.
+;
+; Test carts (tests/carts/) are entry files too: they set the same constants and include
+; the same files, from ../../src/ (.include paths are relative to the entry file).
 
-        .title "RAYCAST"        ; the name on the BIOS menu (9 characters at most)
-        .program_id 0           ; no save record (yet)
-        .chip 256K              ; the smallest cart: 32 banks of 8 KiB
+GAME_MAP = map_start            ; the map played (maps/start.txt)
+START_X = $0280                 ; where the player starts: x, y (8.8) and angle
+START_Y = $0E80
+START_ANGLE = $C0               ; north
 
         .include "hw.s"
+        .include "tables.s"
         .include "ram.s"
         .include "engine.s"
         .include "view.s"
+        .include "cast.s"

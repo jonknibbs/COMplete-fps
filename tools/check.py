@@ -1,15 +1,19 @@
 """Build every cart the scenarios need, check their headers, and run the scenarios headless.
 
     python tools/check.py              # every scenario; prints only failures and a total
-    python tools/check.py scroll       # the named scenarios (file stems)
+    python tools/check.py walk       # the named scenarios (file stems)
     python tools/check.py -v           # also print passing lines
 
 A scenario is a gc-cli scenario (see the emulator's tests/scenarios/README.md) with two
 additions, which this script turns into plain gc-cli keys in out/scenarios/:
 
     source = "tests/carts/x.s"         # the cart to build and run (default: src/main.s)
-    ram = ["@phase=78", "@draws+1=25"] # RAM checks may name labels from the cart's .sym
+    ram = ["@pa=78", "@draws+1=25"]    # RAM checks may name labels from the cart's .sym
     ram = ["0103=lo(tick_irq)"]        # and a value may be a label's address, hi() or lo()
+    ram = ["@px=0480"]                 # or several bytes, from the address on (big-endian
+                                       # words read as written)
+
+It first checks that src/tables.s is what tools/tables.py makes.
 
 A failing check writes out/fail/<scenario>_<frame>.png. Exit status 0 when all pass.
 """
@@ -18,21 +22,27 @@ import re
 import subprocess
 import sys
 
+import tables
 from common import GAME_SOURCE, OUT, ROOT, GC_CLI, address, build, source_path, symbols, tools_ok
 
 SCENARIOS = ROOT / "tests" / "scenarios"
 
 
-def ram_entry(entry: str, syms: dict[str, int], where: str) -> str:
-    m = re.match(r"^\s*([^=]+?)\s*=\s*([0-9A-Fa-f]{1,2})\s*$", entry)
+def ram_entries(entry: str, syms: dict[str, int], where: str) -> list[str]:
+    m = re.match(r"^\s*([^=]+?)\s*=\s*([0-9A-Fa-f]+)\s*$", entry)
     if m:
-        return f"{address(m.group(1), syms):04X}={int(m.group(2), 16):02X}"
+        addr, value = address(m.group(1), syms), m.group(2)
+        if len(value) <= 2:
+            return [f"{addr:04X}={int(value, 16):02X}"]
+        if len(value) % 2:
+            sys.exit(f"{where}: bad ram check {entry!r}: several bytes need an even number of digits")
+        return [f"{addr + i // 2:04X}={value[i:i + 2].upper()}" for i in range(0, len(value), 2)]
     m = re.match(r"^\s*([^=]+?)\s*=\s*(hi|lo)\((\w+)\)\s*$", entry)
     if not m:
         sys.exit(f"{where}: bad ram check {entry!r}, want LABEL=HEX or LABEL=hi(LABEL)/lo(LABEL)")
     value = address(m.group(3), syms)
     value = value >> 8 if m.group(2) == "hi" else value & 0xFF
-    return f"{address(m.group(1), syms):04X}={value:02X}"
+    return [f"{address(m.group(1), syms):04X}={value:02X}"]
 
 
 def prepare(path, built, errors) -> str | None:
@@ -52,7 +62,8 @@ def prepare(path, built, errors) -> str | None:
 
     def ram_list(rm):
         items = re.findall(r'"([^"]*)"', rm.group(1))
-        return "ram = [" + ", ".join(f'"{ram_entry(i, syms, path.stem)}"' for i in items) + "]"
+        entries = [e for i in items for e in ram_entries(i, syms, path.stem)]
+        return "ram = [" + ", ".join(f'"{e}"' for e in entries) + "]"
 
     return re.sub(r"^ram\s*=\s*\[(.*?)\]", ram_list, text, flags=re.M | re.S)
 
@@ -61,6 +72,9 @@ def main() -> int:
     args = [a for a in sys.argv[1:] if not a.startswith("-")]
     verbose = "-v" in sys.argv
     tools_ok()
+    if tables.TABLES.read_text() != tables.generate():
+        print("STALE src/tables.s: run python tools/tables.py")
+        return 1
     paths = sorted(SCENARIOS.glob("*.toml"))
     if args:
         paths = [p for p in paths if p.stem in args]

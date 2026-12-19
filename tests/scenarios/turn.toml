@@ -1,0 +1,17 @@
+# Left and Right turn TURN (2) 256ths a tick: 60 frames of Right are 60 ticks, from $C0 to
+# $38 (past 0); then 30 frames of Left are 30 ticks, back to $FC.
+# How many ticks see a held button depends on when the main loop runs them, so a change
+# in the frame time can move these counts by a tick: then check the new count (peek.py
+# ticks) and the model, and update the values.
+description = "Turn: Right and Left move the angle by 2 a tick, wrapping at 256"
+open_bios = true
+frames = 160
+press = ["60:right:60", "120:left:30"]
+
+[[check]]
+frame = 120
+ram = ["@pa=38", "@px=0280", "@py=0E80"]
+
+[[check]]
+frame = 160
+ram = ["@pa=FC"]

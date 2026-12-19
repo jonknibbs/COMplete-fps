@@ -1,0 +1,14 @@
+; The box room from (14.4, 8.5), facing south-east (angle $20), 0.35 cells from the east
+; wall: walking, x stops RADIUS short of the wall while y slides on, until the corner
+; stops both.
+GAME_MAP = map_box
+START_X = $0E66
+START_Y = $0880
+START_ANGLE = $20
+
+        .include "../../src/hw.s"
+        .include "../../src/tables.s"
+        .include "../../src/ram.s"
+        .include "../../src/engine.s"
+        .include "../../src/view.s"
+        .include "../../src/cast.s"

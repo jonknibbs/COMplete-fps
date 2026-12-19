@@ -9,11 +9,17 @@ VRAM_END = $E000
 PAGE1 = $2000                   ; VRAM page 1 - page 0
 COLUMN = 40                     ; VRAM bytes in a screen column
 
+; --- the DMA blitter (see view.s, `band`)
+DMC_OPAQUE = $83                ; DMC: image bank to VRAM, every pen copied
+PEN_LIGHT = $E4                 ; DMPL: pens as they are (the strips' walls are pen 2)
+PEN_DARK = $F4                  ; DMPL: pen 2 drawn as pen 3, for walls' y sides
+
 ; --- timing: Timer1 ticks 60 times a second
 TICK_SELECT = $81               ; TM1C: Timer1 on, prescaler selection 1
 TICK_LIMIT = 81                 ; TM1D: 60.3 Hz in the emulator's clock model
 MAX_CATCH_UP = 4                ; logic ticks run per frame at most
 IE0_RUN = $00                   ; LCDC (vblank) and DMA requests are polled, not taken
+IE0_DMA = $80                   ; IE0 while a DMA runs: only its request wakes the halt
 IE1_RUN = $50                   ; Timer1 (our tick) and the clock timer (the BIOS's clock)
 
 ; --- input bits in `pad` (U D L R Menu Pause Sound A)

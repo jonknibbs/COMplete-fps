@@ -1,5 +1,9 @@
-; Boot, the Timer1 tick, the main loop (logic per tick, one draw per frame, double
-; buffered), input. The patterns are Starfall's (the studio's examples/asm/starfall).
+; The cart header, boot, the Timer1 tick, the main loop (logic per tick, one draw per frame,
+; double buffered), input. The patterns are Starfall's (the studio's examples/asm/starfall).
+
+        .title "RAYCAST"        ; the name on the BIOS menu (9 characters at most)
+        .program_id 0           ; no save record (yet)
+        .chip 256K              ; the smallest cart: 32 banks of 8 KiB
 
 ; The BIOS maps the header's bank ($20) at MMU2, 4000-5FFF, and calls 4020 with a message in
 ; r2: 0 is run. Return from anything else (3, init, comes at power-on and at launch).
@@ -23,6 +27,20 @@ start:  di
         cmpw rr0, #ram_end
         br nz, .clr
         call clear_screen
+        mov MMU3, #bank(tables_start)   ; the tables, maps and walk steps at 6000-7FFF
+        movw rr0, #START_X      ; the player
+        movw px, rr0
+        movw rr0, #START_Y
+        movw py, rr0
+        mov r0, #START_ANGLE
+        mov pa, r0
+        movw rr0, #$FFFF        ; no cast yet
+        movw cast_x, rr0
+        movw rr0, #drawn0       ; neither page's columns are known yet: draw them whole
+        mov r2, #$FF
+.unk:   mov (rr0)+, r2
+        cmpw rr0, #drawn1 + RAYS
+        br nz, .unk
         bclr LCDC, #6           ; show page 0 and draw on page 1 first
         mov r0, #1
         mov back_page, r0

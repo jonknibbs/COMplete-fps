@@ -1,0 +1,10 @@
+# From the grid corner (12, 12) at angle $A0 (north-west by west): quadrant 2, both first crossings at distance 0. heights from tools/model.py box 0C00 0C00 A0: the cart's cast and the model agree byte for
+# byte (half-height in bits 0-6, bit 7 a y-side hit).
+description = "Rays: quadrant 2 from a grid corner"
+source = "tests/carts/ray-grid.s"
+open_bios = true
+frames = 20
+
+[[check]]
+frame = 20
+ram = ["@heights=0909090908080808080808080808080808080808070707070707070707070707070707070606060606060606060606060606868686868686868686868686868687878787878787878787878787878787888888888888888888888888888F8F8F90909090"]

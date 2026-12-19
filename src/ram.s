@@ -8,13 +8,33 @@ ram_start:
 draws:       .ds 2              ; frames drawn and shown (word): ticks / draws = frame time
 ticks:       .ds 1              ; counted by the Timer1 handler, 60 a second
 done_ticks:  .ds 1              ; ticks the main loop has run the logic for
-phase:       .ds 1              ; the test scene's scroll (milestone 0)
+px:          .ds 2              ; the player: x, y in 8.8 fixed point (cell . fraction),
+py:          .ds 2              ;   big-endian like every word
+pa:          .ds 1              ;   and the angle, 256ths of a turn: 0 east, 64 south
+heights:     .ds RAYS           ; the last cast, by ray: half-height (bits 0-6), bit 7 set
+                                ;   for a y-side (east-west face, the dark shade)
 
 ; --- the loop
 due:         .ds 1              ; ticks left to run this frame
 back_page:   .ds 1              ; the VRAM page being drawn (0 or 1); the other is shown
 pad:         .ds 1              ; buttons held (1 = pressed)
 pad_new:     .ds 1              ; pressed since the last tick
+
+; --- the cast (src/cast.s), set up each frame
+pa8:         .ds 2              ; pa * 8: the view's centre in 2048ths of a turn
+fx:          .ds 1              ; x's fraction, and 256 minus it (0 meaning 256)
+fxn:         .ds 1
+fy:          .ds 1              ; the same for y
+fyn:         .ds 1
+pidx:        .ds 1              ; the player's cell, y * 16 + x
+cast_x:      .ds 2              ; the pose of the last cast (cast_x $FFFF: none yet)
+cast_y:      .ds 2
+cast_a:      .ds 1
+
+; --- the drawing (src/view.s): what each VRAM page holds, in `heights` bytes, by ray
+; ($FF: not known, draw the whole column)
+drawn0:      .ds RAYS
+drawn1:      .ds RAYS
 ram_end:
         .if ram_end > $F800
         .error "out of the game's RAM (F400-F7FF)"
