@@ -22,6 +22,8 @@ this module, so the model and the cart read the same tables.
   0-3, as the wall's light side (x sides) shows it; the dark side (y sides) is each pen one
   darker. Pen 0 is the ceiling's and pen 1 the floor's, so walls mostly use pens 1-3.
 - The menu icon is art/icon.txt: 64x64 characters, the same pens.
+- The HUD's image (hud_image: its bar, minimaps, headings and prompt) is drawn from the
+  maps and art/font.txt (5x5 glyphs), into an image bank after the sprites'.
 
 The strips are 128 KiB a texture side, far too much for assembly text, so they are binary
 files under out/ (not committed), made again whenever this script or the art changes;
@@ -47,8 +49,11 @@ STRIPS_S = ROOT / "out" / "strips.s"
 RAYS = 100                  # rays a frame, one per RAY_W screen columns
 RAY_W = 2                   # screen columns a ray covers
 FOV = 60                    # degrees, across the 200 columns
-HORIZON = 80                # the row walls are centred on
-MAX_HALF = 80               # the tallest half-wall the screen shows: the whole column
+STRIP_HORIZON = 80          # the row the strips centre walls on (of 160)
+VIEW_H = 144                # screen rows the view takes: the HUD has the 16 below
+HORIZON = VIEW_H // 2       # the screen row walls are centred on
+ROW_SHIFT = STRIP_HORIZON - HORIZON   # strip row - screen row
+MAX_HALF = HORIZON          # the tallest half-wall the view shows: the whole column
 MAX_H = 127                 # the tallest half-height cast and drawn (a strip shows its middle)
 ANGLES = 2048               # ray angle units in a turn (the player's 256 units, times 8)
 D = (RAYS / 2) / math.tan(math.radians(FOV / 2))   # projection distance, in rays
@@ -81,12 +86,30 @@ MAX_SPRITES = 8             # in a map
 MIN_DEPTH = 0x40            # nearer than this (8.8 cells), a sprite isn't drawn
 SCALE_CAP = 0x7FFF          # rays a cell at a distance (8.8), capped like half-heights
 
+# ---- the HUD: a bar of HUD_H rows under the view, drawn from one image bank (hud_image)
+HUD_H = 16
+HUD_PEN = 3                 # the bar's pen; its text is pen 0
+MINI_X = 4                  # screen column of the minimap (1 pixel a cell, 16x16)
+DIR_X = 28                  # the heading (N, NE, E ...): DIR_W columns
+DIR_W = 24
+PROMPT_X = 124              # "A:OPEN", facing a shut door: PROMPT_W columns
+PROMPT_W = 72
+MINI_PENS = {"empty": 1, "wall": 3, "thing": 2}   # minimap pens: walls are the bar's
+# its image bank: rows (pixels in a line) by part; lines are screen columns
+HUD_BAR_ROW = 0             # lines 0-199: the bar
+HUD_MINI_ROW = 16           # map k's minimap at lines 16k..16k+15
+HUD_DIR_ROW = 32            # heading d (0 east, 1 south-east ... 7 north-east) at lines DIR_W * d ..
+HUD_PROMPT_ROW = 48         # the prompt at lines 0 .., nothing (the bar) at lines PROMPT_W ..
+HUD_DOT_ROW = 64            # line 0: the player's dot, pen 0
+FONT = ART / "font.txt"
+
 # ---- doors
 MAX_DOORS = 8               # in a map
 DOOR_STEP = 8               # how far a door slides a tick, 1/256 cells (32 ticks to open)
 DOOR_WAIT = 180             # ticks a door stays open (3 seconds)
 DOOR_CELL = 0x80            # a door's cell value: DOOR_CELL + its number
 MAP_DOORS = 544             # where a map's door list starts
+MAP_MINI = 543              # a map's byte saying which minimap (its line in the HUD image)
 
 
 def rnd(x: float) -> int:
@@ -301,12 +324,12 @@ def strip(h: int, column: list[int]) -> bytes:
     `column` (TEX_H pens, top first); ceiling pen 0 above, floor pen 1 below."""
     pens = []
     for y in range(LINE * 4):
-        if y >= 2 * HORIZON:
+        if y >= 2 * STRIP_HORIZON:
             pens.append(0)
-        elif y < HORIZON - h:
+        elif y < STRIP_HORIZON - h:
             pens.append(0)
-        elif y < HORIZON + h:
-            pens.append(column[math.floor((y - (HORIZON - h) + 0.5) * TEX_H / (2 * h))])
+        elif y < STRIP_HORIZON + h:
+            pens.append(column[math.floor((y - (STRIP_HORIZON - h) + 0.5) * TEX_H / (2 * h))])
         else:
             pens.append(1)
     return pack(pens)
@@ -330,8 +353,8 @@ def sprite_strip(h: int, column: list[int]) -> bytes:
     which a transparent copy leaves out."""
     pens = []
     for y in range(LINE * 4):
-        if HORIZON - h <= y < HORIZON + h and y < 2 * HORIZON:
-            pens.append(column[math.floor((y - (HORIZON - h) + 0.5) * SPR_H / (2 * h))])
+        if STRIP_HORIZON - h <= y < STRIP_HORIZON + h and y < 2 * STRIP_HORIZON:
+            pens.append(column[math.floor((y - (STRIP_HORIZON - h) + 0.5) * SPR_H / (2 * h))])
         else:
             pens.append(0)
     return pack(pens)
@@ -352,6 +375,62 @@ def spr_bank() -> int:
     return TEX_BANK + len(textures()) * 2 * SET_BANKS * 2
 
 
+def hud_bank() -> int:
+    """The HUD's image bank's cart bank: after the sprites'."""
+    return spr_bank() + len(sprite_art()) * SET_BANKS * 2
+
+
+def read_font() -> dict[str, list[str]]:
+    """art/font.txt: 5x5 glyphs by character."""
+    glyphs, ch = {}, None
+    for ln in FONT.read_text().splitlines():
+        if ln.startswith(";") or not ln.strip():
+            continue
+        if ln.startswith("="):
+            ch = ln[1]
+            glyphs[ch] = []
+        else:
+            glyphs[ch].append(ln)
+    for c, g in glyphs.items():
+        if len(g) != 5 or any(len(r) != 5 for r in g):
+            sys.exit(f"font.txt: {c!r} wants 5 rows of 5")
+    return glyphs
+
+
+def hud_image() -> bytes:
+    """The HUD's image bank (see HUD_* above): pens by [line][row]."""
+    img = [[HUD_PEN] * (LINE * 4) for _ in range(IMAGE // LINE)]
+    font = read_font()
+
+    def text(t: str, x: int, row: int, w: int) -> None:
+        """t at twice the font's size, centred in w columns from line x, rows row+3..+12."""
+        width = 12 * len(t) - 2
+        x += (w - width) // 2
+        for c in t:
+            for gy, grow in enumerate(font[c]):
+                for gx, g in enumerate(grow):
+                    if g == "#":
+                        for dy in range(2):
+                            for dx in range(2):
+                                img[x + 2 * gx + dx][row + 3 + 2 * gy + dy] = 0
+            x += 12
+
+    for k, m in enumerate(load_maps().values()):
+        for i, v in enumerate(m.cells):
+            x, y = i % 16, i // 16
+            kind = "wall" if 0 < v < DOOR_CELL else "thing" if v or m.solid[i] else "empty"
+            img[16 * k + x][HUD_MINI_ROW + y] = MINI_PENS[kind]
+    for d, name in enumerate(["E", "SE", "S", "SW", "W", "NW", "N", "NE"]):
+        text(name, DIR_W * d, HUD_DIR_ROW, DIR_W)
+    text("A:OPEN", 0, HUD_PROMPT_ROW, PROMPT_W)
+    img[0][HUD_DOT_ROW] = 0
+    out = bytearray()
+    for line in img:
+        out += pack(line)
+    assert len(out) == IMAGE
+    return bytes(out)
+
+
 def strip_banks() -> list[tuple[int, bytes]]:
     """(cart bank, 16 KiB) for every strips' image bank: by type, then side, then part."""
     out = []
@@ -365,11 +444,12 @@ def strip_banks() -> list[tuple[int, bytes]]:
         for part in range(SET_BANKS):
             out.append((bank, sprite_bank(art, part)))
             bank += 2
+    out.append((hud_bank(), hud_image()))
     return out
 
 
 def last_bank() -> int:
-    return spr_bank() + len(sprite_art()) * SET_BANKS * 2 - 1
+    return hud_bank() + 1
 
 
 def chip() -> str:
@@ -403,7 +483,9 @@ def generate() -> str:
         ";; ---- constants",
         f"RAYS = {RAYS}                      ; rays a frame",
         f"RAY_W = {RAY_W}                      ; screen columns a ray covers",
-        f"HORIZON = {HORIZON}                   ; the row walls are centred on",
+        f"HORIZON = {HORIZON}                   ; the screen row walls are centred on",
+        f"VIEW_H = {VIEW_H}                   ; screen rows the view takes; the HUD the rest",
+        f"ROW_SHIFT = {ROW_SHIFT}                   ; a strip's row for a screen row: + ROW_SHIFT",
         f"MAX_HALF = {MAX_HALF}                  ; the tallest half-wall the screen shows",
         f"WALK = {WALK}                      ; walking speed, 1/256 cells a tick",
         f"TURN = {TURN}                       ; turning speed, 1/256 turns a tick",
@@ -422,6 +504,20 @@ def generate() -> str:
         f"MAP_SOLID = 256                 ; a map's cells walking sees, after the rays' cells",
         f"MAP_SPRITES = 512               ; and its sprites: a count, then x, y cells and type",
         f"MAP_DOORS = {MAP_DOORS}               ; and its doors: a count, then each one's cell",
+        f"MAP_MINI = {MAP_MINI}                ; and which minimap is its (a line of the HUD image)",
+        f"HUD_IMAGE = ${hud_bank() // 2:02X}                ; DMBR of the HUD image (see tools/tables.py)",
+        f"HUD_Y = {VIEW_H}                    ; the HUD's first screen row, and its rows",
+        f"HUD_H = {HUD_H}",
+        f"MINI_X = {MINI_X}                     ; its parts' screen columns: the minimap,",
+        f"DIR_X = {DIR_X}                     ;   the heading,",
+        f"DIR_W = {DIR_W}",
+        f"PROMPT_X = {PROMPT_X}                 ;   and the door prompt",
+        f"PROMPT_W = {PROMPT_W}",
+        f"HUD_BAR_ROW = {HUD_BAR_ROW}                ; the image's parts, by row (see tools/tables.py)",
+        f"HUD_MINI_ROW = {HUD_MINI_ROW}",
+        f"HUD_DIR_ROW = {HUD_DIR_ROW}",
+        f"HUD_PROMPT_ROW = {HUD_PROMPT_ROW}",
+        f"HUD_DOT_ROW = {HUD_DOT_ROW}",
         f"MAX_DOORS = {MAX_DOORS}                  ; doors in a map, at most",
         f"DOOR_CELL = ${DOOR_CELL:02X}               ; a door's cell value: DOOR_CELL + its number",
         f"DOOR_STEP = {DOOR_STEP}                  ; how far a door slides a tick, 1/256 cells",
@@ -479,7 +575,7 @@ def generate() -> str:
         *rows(scale_tables()[3], 8, ".dw", word),
         "",
     ]
-    for name, m in load_maps().items():
+    for k, (name, m) in enumerate(load_maps().items()):
         out += [f";; maps/{name}.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type",
                 f"map_{name}:", *rows(m.cells, 16, ".db", byte),
                 ";; the cells walking sees: walls and sprites solid",
@@ -487,7 +583,8 @@ def generate() -> str:
                 ";; the sprites: a count, then x, y (cells) and type for each",
                 f"        .db {len(m.sprites)}",
                 *[f"        .db {x}, {y}, {t}" for x, y, t in m.sprites],
-                f"        .ds {MAP_DOORS - 512 - 1 - 3 * len(m.sprites)}, 0",
+                f"        .ds {MAP_MINI - 512 - 1 - 3 * len(m.sprites)}, 0",
+                f"        .db {16 * k}                   ; its minimap's line in the HUD image",
                 ";; the doors: a count, then each one's cell (y * 16 + x)",
                 f"        .db {len(m.doors)}",
                 *[f"        .db ${c:02X}" for c in m.doors], ""]
@@ -512,9 +609,11 @@ def generate() -> str:
 
 
 def strips_stamp() -> str:
-    """What the strips are made from: this script and the textures."""
+    """What the strips are made from: this script, the textures, the font and the maps
+    (the HUD's minimaps)."""
     h = hashlib.sha256(Path(__file__).read_bytes())
-    for path in sorted(ART.glob("wall*.txt")) + sorted(ART.glob("sprite*.txt")) + [ART / "door.txt"]:
+    for path in (sorted(ART.glob("wall*.txt")) + sorted(ART.glob("sprite*.txt"))
+                 + [ART / "door.txt", FONT] + sorted(MAPS.glob("*.txt"))):
         h.update(path.name.encode() + path.read_bytes())
     return h.hexdigest()
 

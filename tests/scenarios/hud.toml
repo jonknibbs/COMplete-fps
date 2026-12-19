@@ -1,0 +1,15 @@
+# The HUD's heading is the way faced to the nearest eighth of a turn, (pa + 16) / 32: N (6)
+# at the start ($C0), S (2) once 60 ticks of Right have turned it to $38. Its map's dot is
+# the player's cell, (2, 14) here ($E2). No door ahead: no prompt.
+description = "HUD: the heading follows the angle, the map dot the player's cell"
+open_bios = true
+frames = 125
+press = ["60:right:60"]
+
+[[check]]
+frame = 30
+ram = ["@hud_dir=06", "@hud_door=00", "@hud_cell=E2"]
+
+[[check]]
+frame = 125
+ram = ["@pa=38", "@hud_dir=02"]

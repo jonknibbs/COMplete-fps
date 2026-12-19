@@ -84,8 +84,10 @@ cell:   mov r9, r3
 render: pushw rr10
         pushw rr12
         pushw rr14
+        call hud_state
         call cast
         call draw
+        call hud
         popw rr14
         popw rr12
         popw rr10
@@ -202,14 +204,14 @@ draw:   movw rr12, #drawn0
 .max:   cmp r6, #MAX_HALF + 1
         br c, .rows
         mov r6, #MAX_HALF
-.rows:  mov r2, #HORIZON        ; rows 80 - larger .. 80 + larger
+.rows:  mov r2, #HORIZON        ; rows HORIZON - larger .. HORIZON + larger
         sub r2, r6
         mov r3, r6
         sll r3
         call band
         br .next
 .whole: clr r2                  ; not known: the whole column
-        mov r3, #SCREEN_H
+        mov r3, #VIEW_H
         call band
 .next:  incw rr12
         inc r11
@@ -295,7 +297,7 @@ sprites:
         mov r7, r11
         sll r7
         mov DMY2, r7            ; to screen columns 2i, 2i+1
-        mov r3, r8              ; rows 80 - h .. 80 + h, on the screen
+        mov r3, r8              ; rows HORIZON - h .. HORIZON + h, in the view
         cmp r3, #MAX_HALF + 1
         br c, .rows
         mov r3, #MAX_HALF
@@ -311,11 +313,13 @@ sprites:
 .next:  inc r15
         jmp .each
 
-; Copy r3 rows (1-160) from row r2 of the strip DMBR and DMY1 name to the same rows of the
-; back page's columns at DMY2, every pen (`band`) or as DMC r7 says (`bandc`). Uses r3, r7.
+; Copy r3 rows (1-VIEW_H) to screen row r2 of the back page's columns at DMY2, from the
+; strip DMBR and DMY1 name, ROW_SHIFT rows lower in it (the strips centre walls on row 80,
+; the view on HORIZON): every pen (`band`) or as DMC r7 says (`bandc`). Uses r2, r3, r7.
 band:   mov r7, #DMC_OPAQUE
-bandc:  mov DMX1, r2            ; the strip's rows (screen y) ...
-        mov DMX2, r2            ; ... to the same rows
+bandc:  mov DMX2, r2            ; to screen rows r2 ..
+        add r2, #ROW_SHIFT
+        mov DMX1, r2            ; ... from the strip's rows r2 + ROW_SHIFT ..
         dec r3
         mov DMDX, r3            ; height - 1
         mov DMDY, #RAY_W - 1    ; width - 1, in lines (screen columns)

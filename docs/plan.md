@@ -244,12 +244,42 @@ again; the view open and shut against the model), `door-walk` (a shut door stops
 player RADIUS short, an open one lets them through), `doorway` (it doesn't shut on the
 player), `door-half` (a half-open door's view against the model, and its picture).
 
+## The HUD (done)
+
+A bar of 16 rows under the view (`src/hud.s`): the level's map, a pixel a cell (walls the
+bar's black, floor grey, doors and sprites mid grey), with the player a white dot; the
+heading to the nearest eighth of a turn (N, NE, E ...); and "A:OPEN" while a shut or
+closing door is in the cell ahead (the cell A acts on, `door_ahead`, shared with
+`src/doors.s`).
+
+- **The view** is now 144 rows, centred on row 72 (`HORIZON`, `MAX_HALF` 72, `VIEW_H`).
+  The strips still centre walls on row 80 of 160 and are unchanged: `band` copies from
+  `ROW_SHIFT` (8) rows lower in the strip than it writes, so no strip, height or texel
+  column changed, only the pictures.
+- **The image:** `tools/tables.py` draws every part into one image bank after the
+  sprites' (`HUD_IMAGE`): the bar, each map's minimap (a map's `MAP_MINI` byte names its
+  line), the 8 headings, the prompt, the dot. Text is in its own 5x5 font,
+  `art/font.txt`, at twice the size. It goes with the strips, so their stamp now covers the
+  font and the maps too.
+- **Drawing:** `hud_state` (each frame, before the cast) works out `hud_dir`, `hud_door`
+  and `hud_cell`; `hud` (after the sprites) copies a part to the back page only when it
+  differs from that page's record (`hud0`, `hud1`; $FF at boot draws the whole bar). A new
+  cell redraws the minimap, which covers the old dot, then the dot.
+
+**Measured:** turning 29.7 frames a second and standing 59.7, as before: the HUD costs a
+few copies when something changes.
+
+**Tests:** `hud` (the heading, N to S as the player turns; the dot's cell), `hud-door` (the
+prompt shown, hidden while the door opens and stands open, shown once it shuts; and its
+picture), `door-walk` (the dot follows through the door); the other pictures blessed
+again with the bar, and `wander` against `redraw` still equal.
+
 ## Later
 
 More wall types (each 128 KiB a side: a 2M cart holds about 5 with the door and two
 sprites); more sprite types, and sprites that move (monsters, pickups); doors set into
-the cell (Wolfenstein's) and door frames; a HUD; a release cart name; sound; faster
-casting (above).
+the cell (Wolfenstein's) and door frames; something for the HUD to count (health, keys,
+items); a release cart name; sound; faster casting (above).
 
 Done: the menu icon, `art/icon.txt` (64x64 characters, one per pixel), packed by
 `tools/tables.py` into an image bank of its own (`$24`) and named by `.icon` in

@@ -2,7 +2,7 @@
 # dopen: the left half, looking east) to the far hall, and see the rest as the door's
 # texture from its edge (f - dopen: texcols $10-$13, the door's left half, slid right). The
 # open gap shows the doorway's sides, the walls beside it. heights and texcols from
-# tools/model.py hall 0480 0380 00 --doors 80 (hash blessed after looking, 2026-12-19: the
+# tools/model.py hall 0480 0380 00 --doors 80 (hash blessed after looking, 2026-12-19, HUD: the
 # door's framed planks on the right of the doorway, the far hall's bricks through the gap).
 description = "Door half: a half-open door shows its closed half and the hall through the rest"
 source = "tests/carts/door-half.s"
@@ -14,4 +14,4 @@ frame = 20
 ram = ["@dopen=80", "@dmove=00",
        "@heights=232323232323232323232323232323232323232323232323232323232323232323A19F9D9B990808080808080808080808082323232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323",
        "@texcols=00000101010101020202020303030304040404050505050506060606070707070701020305070001020304050607000102031010101011111111111212121213131313000000000001010101020202020303030304040404040505050506060606060707"]
-hash = "D5EAF6E1"
+hash = "C76E9DDB"

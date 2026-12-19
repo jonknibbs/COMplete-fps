@@ -1,0 +1,120 @@
+; The HUD: a bar of HUD_H rows under the view, with the map (a pixel a cell, the player a
+; white dot), the way the player faces (N, NE, E ...) and "A:OPEN" when a shut door is in
+; the cell ahead. Every part is a piece of one image bank (HUD_IMAGE, made by
+; tools/tables.py), copied to the back page when what it shows differs from what that page
+; holds (`hud0`, `hud1`: the heading, the prompt, the player's cell; $FF: not drawn yet).
+
+; What the HUD shows now, into hud_dir (0 east, 1 south-east ... 6 north, 7 north-east),
+; hud_door (1: show the prompt) and hud_cell (the player's cell, y * 16 + x).
+hud_state:
+        mov r0, pa              ; the nearest eighth: (pa + 16) / 32
+        add r0, #16
+        swap r0
+        srl r0
+        and r0, #7
+        mov hud_dir, r0
+        mov r0, py
+        swap r0
+        mov r1, px
+        or r0, r1
+        mov hud_cell, r0
+        clr r6                  ; the prompt: a door ahead, shut or closing
+        call door_ahead
+        br z, .set
+        mov r0, dmove(rr8)
+        cmp r0, #1
+        br z, .set              ; opening
+        cmp r0, #2
+        br z, .set              ; open
+        mov r6, #1
+.set:   mov hud_door, r6
+        ret
+
+; Bring the back page's HUD up to date. Changes r10-r13.
+hud:    movw rr12, #hud0
+        mov r0, back_page
+        cmp r0, #0
+        br z, .page
+        movw rr12, #hud1
+.page:  mov r0, @rr12
+        cmp r0, #$FF
+        br nz, .dir
+        clr r2                  ; never drawn: the bar, all of it
+        mov r3, #HUD_BAR_ROW
+        mov r4, #SCREEN_W - 1
+        mov r5, #HUD_H - 1
+        clr r6
+        mov r7, #HUD_Y
+        call blit
+.dir:   mov r0, hud_dir
+        mov r1, @rr12
+        cmp r0, r1
+        br z, .door
+        mov @rr12, r0
+        clr r2                  ; heading d: lines DIR_W * d ..
+        mov r3, r0
+        mult rr2, #DIR_W
+        mov r2, r3
+        mov r3, #HUD_DIR_ROW
+        mov r4, #DIR_W - 1
+        mov r5, #HUD_H - 1
+        mov r6, #DIR_X
+        mov r7, #HUD_Y
+        call blit
+.door:  mov r0, hud_door
+        mov r1, 1(rr12)
+        cmp r0, r1
+        br z, .cell
+        mov 1(rr12), r0
+        mov r2, #PROMPT_W       ; the prompt at lines 0 .., or the bar's pen at PROMPT_W ..
+        cmp r0, #0
+        br z, .off
+        clr r2
+.off:   mov r3, #HUD_PROMPT_ROW
+        mov r4, #PROMPT_W - 1
+        mov r5, #HUD_H - 1
+        mov r6, #PROMPT_X
+        mov r7, #HUD_Y
+        call blit
+.cell:  mov r0, hud_cell
+        mov r1, 2(rr12)
+        cmp r0, r1
+        br z, .done
+        mov 2(rr12), r0
+        mov r2, GAME_MAP + MAP_MINI ; the map, which also covers the old dot
+        mov r3, #HUD_MINI_ROW
+        mov r4, #15
+        mov r5, #15
+        mov r6, #MINI_X
+        mov r7, #HUD_Y
+        call blit
+        mov r0, 2(rr12)         ; the dot: column MINI_X + x, row HUD_Y + y
+        mov r6, r0
+        and r6, #$0F
+        add r6, #MINI_X
+        mov r7, r0
+        swap r7
+        and r7, #$0F
+        add r7, #HUD_Y
+        clr r2
+        mov r3, #HUD_DOT_ROW
+        clr r4
+        clr r5
+        call blit
+.done:  ret
+
+; Copy (r4 + 1) columns by (r5 + 1) rows of the HUD image, from line r2, row r3, to the
+; back page at column r6, row r7. Uses r3, r7.
+blit:   mov DMBR, #HUD_IMAGE
+        mov DMY1, r2
+        mov DMX1, r3
+        mov DMDY, r4
+        mov DMDX, r5
+        mov DMY2, r6
+        mov DMX2, r7
+        mov DMPL, #PEN_LIGHT
+        mov r3, back_page       ; DMVP bit 1: write VRAM page 1
+        sll r3
+        mov DMVP, r3
+        mov r7, #DMC_OPAQUE
+        jmp dma_go

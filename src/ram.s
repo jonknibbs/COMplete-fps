@@ -19,6 +19,9 @@ nspr:        .ds 1              ; the map's sprites (src/sprites.s), projected f
 sproj:       .ds 4 * MAX_SPRITES ;   by sprite, its half-height (0: not seen), first ray,
                                 ;   the ray after its last, and its first ray's place in it
 sorder:      .ds MAX_SPRITES    ;   the sprites far to near: the order they are drawn in
+hud_dir:     .ds 1              ; the HUD (src/hud.s): the heading (0 east .. 6 north, 7 NE),
+hud_door:    .ds 1              ;   1 when it prompts "A:OPEN",
+hud_cell:    .ds 1              ;   and the player's cell on its map (y * 16 + x)
 
 ; --- the loop
 due:         .ds 1              ; ticks left to run this frame
@@ -71,6 +74,8 @@ fresh:       .ds RAYS           ; dframe where draw redrew the ray's column this
 ; `texcols` bytes ($FF there: not known, draw the whole column), then the sprites' `sproj`
 drawn0:      .ds 2 * RAYS + 4 * MAX_SPRITES
 drawn1:      .ds 2 * RAYS + 4 * MAX_SPRITES
+hud0:        .ds 3              ; and the HUD's hud_dir, hud_door, hud_cell ($FF: not drawn)
+hud1:        .ds 3
 ram_end:
         .if ram_end > $F800
         .error "out of the game's RAM (F400-F7FF)"

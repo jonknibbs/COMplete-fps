@@ -185,10 +185,10 @@ def cast(cells: list[int], px: int, py: int, pa: int,
 
 
 def view(heights: list[int], rows: int = 20) -> str:
-    """The view in characters, one per ray, every 160 / rows screen rows."""
+    """The view in characters, one per ray, every VIEW_H / rows screen rows."""
     out = []
     for row in range(rows):
-        y = row * 160 // rows + 160 // rows // 2
+        y = row * T.VIEW_H // rows + T.VIEW_H // rows // 2
         line = ""
         for h in heights:
             hh = min(h & 0x7F, T.MAX_HALF)

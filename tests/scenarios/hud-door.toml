@@ -1,0 +1,22 @@
+# The HUD prompts "A:OPEN" while a shut (or closing) door is in the cell ahead: here at
+# once; not while it opens and stands open (A at frame 40); and again once it has shut.
+# (Hash blessed after looking, 2026-12-19: the door's planks and handle filling the view,
+# the bar under it with the hall's map, E, and A:OPEN.)
+description = "HUD door: the prompt shows while a shut door is ahead"
+source = "tests/carts/hall.s"
+open_bios = true
+frames = 330
+press = ["40:a:3"]
+
+[[check]]
+frame = 30
+ram = ["@hud_dir=00", "@hud_door=01", "@hud_cell=36"]
+hash = "ED1FBAD7"
+
+[[check]]
+frame = 60
+ram = ["@hud_door=00", "@dmove=01"]
+
+[[check]]
+frame = 330
+ram = ["@hud_door=01", "@dopen=00"]

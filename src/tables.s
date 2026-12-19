@@ -4,8 +4,10 @@
 ;; ---- constants
 RAYS = 100                      ; rays a frame
 RAY_W = 2                      ; screen columns a ray covers
-HORIZON = 80                   ; the row walls are centred on
-MAX_HALF = 80                  ; the tallest half-wall the screen shows
+HORIZON = 72                   ; the screen row walls are centred on
+VIEW_H = 144                   ; screen rows the view takes; the HUD the rest
+ROW_SHIFT = 8                   ; a strip's row for a screen row: + ROW_SHIFT
+MAX_HALF = 72                  ; the tallest half-wall the screen shows
 WALK = 12                      ; walking speed, 1/256 cells a tick
 TURN = 2                       ; turning speed, 1/256 turns a tick
 RADIUS = $40                   ; the player's distance from walls, 1/256 cells
@@ -23,12 +25,26 @@ MIN_DEPTH = $40                ; a sprite nearer than this isn't drawn
 MAP_SOLID = 256                 ; a map's cells walking sees, after the rays' cells
 MAP_SPRITES = 512               ; and its sprites: a count, then x, y cells and type
 MAP_DOORS = 544               ; and its doors: a count, then each one's cell
+MAP_MINI = 543                ; and which minimap is its (a line of the HUD image)
+HUD_IMAGE = $53                ; DMBR of the HUD image (see tools/tables.py)
+HUD_Y = 144                    ; the HUD's first screen row, and its rows
+HUD_H = 16
+MINI_X = 4                     ; its parts' screen columns: the minimap,
+DIR_X = 28                     ;   the heading,
+DIR_W = 24
+PROMPT_X = 124                 ;   and the door prompt
+PROMPT_W = 72
+HUD_BAR_ROW = 0                ; the image's parts, by row (see tools/tables.py)
+HUD_MINI_ROW = 16
+HUD_DIR_ROW = 32
+HUD_PROMPT_ROW = 48
+HUD_DOT_ROW = 64
 MAX_DOORS = 8                  ; doors in a map, at most
 DOOR_CELL = $80               ; a door's cell value: DOOR_CELL + its number
 DOOR_STEP = 8                  ; how far a door slides a tick, 1/256 cells
 DOOR_WAIT = 180                ; ticks a door stays open
 
-        .chip 2M               ; banks $20-$A5
+        .chip 2M               ; banks $20-$A7
 
         .bank $21               ; mapped at MMU3 by `start`
         .org $6000
@@ -421,7 +437,8 @@ map_box:
         .db 2
         .db 8, 6, 1
         .db 10, 7, 2
-        .ds 25, 0
+        .ds 24, 0
+        .db 0                   ; its minimap's line in the HUD image
 ;; the doors: a count, then each one's cell (y * 16 + x)
         .db 0
 
@@ -462,7 +479,8 @@ map_hall:
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
 ;; the sprites: a count, then x, y (cells) and type for each
         .db 0
-        .ds 31, 0
+        .ds 30, 0
+        .db 16                   ; its minimap's line in the HUD image
 ;; the doors: a count, then each one's cell (y * 16 + x)
         .db 1
         .db $37
@@ -506,7 +524,8 @@ map_start:
         .db 2
         .db 1, 12, 1
         .db 2, 12, 2
-        .ds 25, 0
+        .ds 24, 0
+        .db 32                   ; its minimap's line in the HUD image
 ;; the doors: a count, then each one's cell (y * 16 + x)
         .db 1
         .db $3B

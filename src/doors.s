@@ -10,10 +10,10 @@
 ; The step to the cell ahead, by the way the player faces: east, south, west, north.
 ahead:  .db 1, 16, $FF, $F0
 
-; A opens the door ahead; then every door moves one tick on.
-doors:  mov r0, pad_new
-        bbc r0, #PAD_A, .tick
-        mov r5, pa              ; the way faced, to the nearest quarter: (pa + 32) / 64
+; The door in the cell ahead (the way faced, to the nearest quarter turn): Z clear and its
+; number in r9 (r8 0), or Z set when that cell is no door. Uses r0-r5, rr8.
+door_ahead:
+        mov r5, pa              ; (pa + 32) / 64
         add r5, #32
         swap r5
         srl r5
@@ -29,9 +29,19 @@ doors:  mov r0, pad_new
         clr r8
         mov r9, r0
         mov r0, GAME_MAP + MAP_SOLID(rr8)
-        bbc r0, #7, .tick       ; not a door
+        and r0, #$80
+        br z, .none
+        mov r0, GAME_MAP + MAP_SOLID(rr8)
         and r0, #$7F
         mov r9, r0
+        cmp r0, #$FF            ; (clears Z)
+.none:  ret
+
+; A opens the door ahead; then every door moves one tick on.
+doors:  mov r0, pad_new
+        bbc r0, #PAD_A, .tick
+        call door_ahead
+        br z, .tick
         mov r0, #1              ; opening (and if open, it waits its whole time again)
         mov dmove(rr8), r0
 .tick:  clr r8                  ; rr8 = the door

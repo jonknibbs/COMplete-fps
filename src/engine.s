@@ -53,6 +53,10 @@ start:  di
 .unk1:  mov (rr0)+, r2
         cmpw rr0, #drawn1 + 2 * RAYS
         br nz, .unk1
+        movw rr0, #hud0         ; nor the HUD
+.unk2:  mov (rr0)+, r2
+        cmpw rr0, #hud1 + 3
+        br nz, .unk2
         bclr LCDC, #6           ; show page 0 and draw on page 1 first
         mov r0, #1
         mov back_page, r0
