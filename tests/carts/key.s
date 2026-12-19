@@ -1,6 +1,6 @@
 ; The pack map from (3.5, 6.75), facing north (angle $C0) at the dividing wall's locked door
 ; (door 1, at (3, 5)), its dark side ahead; the key behind, at (3.5, 9.5).
-GAME_MAP = map_pack
+GAME_BANK = bank(map_pack)
 START_X = $0380
 START_Y = $06C0
 START_ANGLE = $C0

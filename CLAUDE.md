@@ -6,7 +6,7 @@ and the milestones.
 
 ## Layout
 
-- `src/main.s`: the cart's entry file (`out/raycaster.tgc`): the map and start pose, then
+- `src/main.s`: the cart's entry file (`out/raycaster.tgc`): the map's bank and start pose, then
   includes `hw.s` (machine constants), `tables.s` (generated: constants, tables, maps,
   `.chip`), `ram.s` (the RAM map, status block first), `engine.s` (the
   header, boot, Timer1, the main loop, input), `view.s` (`update`: turning and walking;
@@ -19,9 +19,9 @@ and the milestones.
 - `music/theme.txt`: the tune (note names, lengths in eighths, `R` rests), made into
   `music` by `tools/tables.py`.
 - `maps/*.txt`: 16x16 maps (`#`, 1-9 walls (1-5 have art); `D` doors, `L` locked; `a`-`i` sprites; `M` monsters; `+`
-  health packs, `*` rounds), made into `map_<name>` by `tools/tables.py`. The tables' bank
-  ($21) holds them all, about 550 bytes each, and is full: a new test reuses a map (with
-  its own cart and pose), or one moves out.
+  health packs, `*` rounds, `K` keys), made into `map_<name>` by `tools/tables.py`: a bank
+  each (from $26), all at $8000 (`GAME_MAP`); the entry file's `GAME_BANK = bank(map_x)`
+  is mapped at MMU4. A new map moves the strips up a bank.
 - `art/`: `icon.txt`, the menu icon (64x64 characters, `.` `-` `+` `#` for pens 0-3);
   `wall1.txt`-`wall5.txt`, the wall textures by type (8x16, light side);
   `door.txt`, the door; `sprite1.txt`... the sprites by type (8x16, `.` see-through);

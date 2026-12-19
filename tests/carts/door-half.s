@@ -1,6 +1,6 @@
 ; The hall map from (4.5, 3.5), facing east (angle $00) at the door (7, 3), 2.5 cells off:
 ; the door half open (DOOR_START $80).
-GAME_MAP = map_hall
+GAME_BANK = bank(map_hall)
 START_X = $0480
 START_Y = $0380
 START_ANGLE = $00

@@ -8,7 +8,7 @@
 ; Test carts (tests/carts/) are entry files too: they set the same constants and include
 ; the same files, from ../../src/ (.include paths are relative to the entry file).
 
-GAME_MAP = map_start            ; the map played (maps/start.txt)
+GAME_BANK = bank(map_start)     ; the map played (maps/start.txt): its bank, mapped at MMU4
 START_X = $0280                 ; where the player starts: x, y (8.8) and angle
 START_Y = $0E80
 START_ANGLE = $C0               ; north

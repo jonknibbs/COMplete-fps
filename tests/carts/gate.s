@@ -1,6 +1,6 @@
 ; The pack map's upper room (the hall's door, a monster behind it at 12.5, 3.5) from (6.25,
 ; 3.5), facing east at the door (7, 3) in the next cell, shut.
-GAME_MAP = map_pack
+GAME_BANK = bank(map_pack)
 START_X = $0640
 START_Y = $0380
 START_ANGLE = $00

@@ -1,6 +1,6 @@
 ; The lair map from (2.5, 8.5), facing south (angle $40): a health pack 4 cells ahead at
 ; (2.5, 12.5), a box of rounds behind it at (2.5, 13.5); the monsters east and north, unseen.
-GAME_MAP = map_lair
+GAME_BANK = bank(map_lair)
 START_X = $0280
 START_Y = $0880
 START_ANGLE = $40

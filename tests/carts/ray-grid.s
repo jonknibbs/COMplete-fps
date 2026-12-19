@@ -1,5 +1,5 @@
 ; The box room from the grid corner (12, 12), facing north-west (angle $A0): quadrant 2, both first crossings at distance 0.
-GAME_MAP = map_box
+GAME_BANK = bank(map_box)
 START_X = $0C00
 START_Y = $0C00
 START_ANGLE = $A0

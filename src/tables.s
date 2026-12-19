@@ -13,17 +13,18 @@ RADIUS = $40                   ; the player's distance from walls, 1/256 cells
 TEX_W = 8                      ; texel columns across a wall
 TEXTURES = 6                   ; textures: the wall types (art/wall1.txt ...),
 DOOR_TYPE = 6                  ;   then the door's (art/door.txt)
-TEX_IMAGE = $13                ; DMBR of the first strips: type 1's;
+TEX_IMAGE = $16                ; DMBR of the first strips: type 1's;
 SET_BANKS = 4                  ;   each type takes SET_BANKS image banks, 16 pairs each
 PAIRS = 64                     ; half-heights h and 2 * PAIRS - h share a strip line
 BG_IMAGE = $12                ; the ceiling and floor: image bank BG_IMAGE,
 BG_ROW = 64                    ;   lines 0-199, rows BG_ROW + screen row
 ICON_BANK = $24               ; the menu icon (art/icon.txt): its cart bank
-SPR_IMAGE = $2B                ; DMBR of the first sprite strips (type 1),
+SPR_IMAGE = $2E                ; DMBR of the first sprite strips (type 1),
                                 ;   SET_BANKS image banks a type
 SPR_W = 8                      ; sprite art columns
 MAX_SPRITES = 8                ; sprites in a map, at most
 MIN_DEPTH = $40                ; a sprite nearer than this isn't drawn
+GAME_MAP = $8000              ; the level's map, its bank at MMU4 (GAME_BANK)
 MAP_SOLID = 256                 ; a map's cells walking sees, after the rays' cells
 MAP_SPRITES = 512               ; and its sprites: a count, then x, y cells and type
 MAP_DOORS = 544               ; and its doors: a count, then each one's cell
@@ -72,7 +73,7 @@ DOOR_CELL = $80               ; a door's cell value: DOOR_CELL + its number
 DOOR_STEP = 8                  ; how far a door slides a tick, 1/256 cells
 DOOR_WAIT = 180                ; ticks a door stays open
 
-        .chip 2M               ; banks $20-$AD
+        .chip 2M               ; banks $20-$B3
 
         .bank $21               ; mapped at MMU3 by `start`
         .org $6000
@@ -426,7 +427,61 @@ sc_far2:
         .dw $0171, $016F, $016E, $016C, $016B, $0169, $0168, $0166
         .dw $0165, $0163, $0162, $0161, $015F, $015E, $015C, $015B
 
+;; ---- by sprite type from 1: the DMBR of its first strips (each type's strips take
+;; SET_BANKS image banks)
+spr_base:
+        .db $2E, $32, $36, $3A, $3E, $42, $46, $4A, $4E, $52, $56
+
+;; ---- the music (music/theme.txt, src/music.s): a note is its length in ticks, then
+;; its time constant (high byte first; 0: a rest). A length of 0: back to the start.
+music:
+        .db 16, $01, $64
+        .db 8, $01, $2C
+        .db 8, $00, $EE
+        .db 16, $01, $0B
+        .db 8, $01, $2C
+        .db 8, $01, $3D
+        .db 24, $01, $64
+        .db 8, $01, $DB
+        .db 32, $01, $64
+        .db 16, $01, $90
+        .db 8, $01, $3D
+        .db 8, $01, $0B
+        .db 16, $01, $2C
+        .db 8, $01, $3D
+        .db 8, $01, $90
+        .db 48, $01, $64
+        .db 16, $00, $00
+        .db 16, $00, $EE
+        .db 8, $00, $E1
+        .db 8, $00, $EE
+        .db 16, $01, $0B
+        .db 8, $01, $2C
+        .db 8, $01, $0B
+        .db 24, $00, $EE
+        .db 8, $01, $2C
+        .db 32, $01, $64
+        .db 16, $01, $C0
+        .db 8, $01, $64
+        .db 8, $01, $2C
+        .db 16, $01, $3D
+        .db 8, $01, $79
+        .db 8, $01, $3D
+        .db 48, $01, $64
+        .db 16, $00, $00
+        .db 0
+music_wave:                     ; channel 1's: a triangle
+        .db $98, $BA, $DC, $FE, $10, $32, $54, $76, $67, $45, $23, $01, $EF, $CD, $AB, $89
+
+tables_end:
+        .if tables_end > $8000
+        .error "the tables outgrow bank $21"
+        .endif
+
+;; ---- the maps, a bank each, all at MAP_WINDOW (GAME_MAP): MMU4 maps the level's
 ;; maps/box.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
+        .bank $26
+        .org $8000
 map_box:
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
         .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
@@ -472,6 +527,8 @@ map_box:
         .db 0
 
 ;; maps/hall.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
+        .bank $27
+        .org $8000
 map_hall:
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
         .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
@@ -516,6 +573,8 @@ map_hall:
         .db $37
 
 ;; maps/lair.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
+        .bank $28
+        .org $8000
 map_lair:
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
         .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
@@ -563,6 +622,8 @@ map_lair:
         .db 0
 
 ;; maps/pack.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
+        .bank $29
+        .org $8000
 map_pack:
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
         .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
@@ -612,6 +673,8 @@ map_pack:
         .db $53
 
 ;; maps/start.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
+        .bank $2A
+        .org $8000
 map_start:
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
         .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $03, $00, $00, $00, $01
@@ -662,57 +725,6 @@ map_start:
 ;; the doors: a count, then each one's cell (y * 16 + x)
         .db 1
         .db $3B
-
-;; ---- by sprite type from 1: the DMBR of its first strips (each type's strips take
-;; SET_BANKS image banks)
-spr_base:
-        .db $2B, $2F, $33, $37, $3B, $3F, $43, $47, $4B, $4F, $53
-
-;; ---- the music (music/theme.txt, src/music.s): a note is its length in ticks, then
-;; its time constant (high byte first; 0: a rest). A length of 0: back to the start.
-music:
-        .db 16, $01, $64
-        .db 8, $01, $2C
-        .db 8, $00, $EE
-        .db 16, $01, $0B
-        .db 8, $01, $2C
-        .db 8, $01, $3D
-        .db 24, $01, $64
-        .db 8, $01, $DB
-        .db 32, $01, $64
-        .db 16, $01, $90
-        .db 8, $01, $3D
-        .db 8, $01, $0B
-        .db 16, $01, $2C
-        .db 8, $01, $3D
-        .db 8, $01, $90
-        .db 48, $01, $64
-        .db 16, $00, $00
-        .db 16, $00, $EE
-        .db 8, $00, $E1
-        .db 8, $00, $EE
-        .db 16, $01, $0B
-        .db 8, $01, $2C
-        .db 8, $01, $0B
-        .db 24, $00, $EE
-        .db 8, $01, $2C
-        .db 32, $01, $64
-        .db 16, $01, $C0
-        .db 8, $01, $64
-        .db 8, $01, $2C
-        .db 16, $01, $3D
-        .db 8, $01, $79
-        .db 8, $01, $3D
-        .db 48, $01, $64
-        .db 16, $00, $00
-        .db 0
-music_wave:                     ; channel 1's: a triangle
-        .db $98, $BA, $DC, $FE, $10, $32, $54, $76, $67, $45, $23, $01, $EF, $CD, $AB, $89
-
-tables_end:
-        .if tables_end > $8000
-        .error "the tables outgrow bank $21"
-        .endif
 
 ;; The menu icon (with the view's ceiling and floor, ICON_BANK), the HUD's image and the
 ;; textured strips are binary: out/strips.s, included by each entry file.

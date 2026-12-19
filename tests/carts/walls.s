@@ -1,6 +1,6 @@
 ; The first level from (14.5, 13.5), facing west (angle $80): brick, stone, wood and the grate
 ; in one view, the key close by, no monster in sight.
-GAME_MAP = map_start
+GAME_BANK = bank(map_start)
 START_X = $0E80
 START_Y = $0D80
 START_ANGLE = $80

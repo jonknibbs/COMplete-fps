@@ -515,10 +515,21 @@ to bank `$AD`, with 41 image banks free.
   its picture blessed after looking); `boot` and `fps` blessed again (the start's wall is
   wood now). The plant and the column are first placed on the second level (below).
 
+## A bank for each map (done)
+
+The maps left the tables' bank: each is in a cart bank of its own (`MAP_BANK` $26 up),
+always at `$8000` (`GAME_MAP`, now a constant), and the level's bank is mapped at MMU4
+(8000-9FFF, free: the BIOS isn't called while the game runs). Every reference to
+`GAME_MAP + ...` stays as it was; an entry file names its map's bank (`GAME_BANK =
+bank(map_start)`), and choosing a level is choosing what MMU4 holds. The strips moved up
+after the maps (`tex_bank()`, on an image bank). The tables' bank has 2,958 bytes free
+(233 before), and a new map costs 8 KiB of cart, of which the 2M cart has plenty.
+
+**Tests:** every scenario runs on a map mapped this way; all pass unchanged.
+
 ## Later
 
-A second bank for maps; monsters that open
-doors, and more kinds of them; a gun to see; doors set into the cell (Wolfenstein's) and
+Monsters that open doors, and more kinds of them; a gun to see; doors set into the cell (Wolfenstein's) and
 door frames; a release cart name; more tunes (one a map); faster casting (above); a menu
 and level select; multiplayer co-op; an external level creator.
 

@@ -89,7 +89,8 @@ TABLE_BANK = 0x21           # mapped at MMU3 (6000-7FFF) for the CPU
 ICON_BANK = 0x24            # an image bank of its own: the menu icon at lines 0-63, rows 0-63
 LINE = 64                   # bytes in an image bank line (256 pixels)
 IMAGE = 0x4000              # bytes in an image bank
-TEX_BANK = 0x26             # the first strips' image bank (cart banks $26-$27)
+MAP_BANK = 0x26             # the first map's cart bank: a bank each, every map at MAP_WINDOW
+MAP_WINDOW = 0x8000         #   (MMU4 maps the level's): GAME_MAP
 PAIRS = (MAX_H + 1) // 2    # strip lines a texel column: half-heights h and 128 - h share one
 SET_BANKS = PAIRS // 16     # image banks a texture (or sprite type) takes: 16 pairs each
 BG_ROW = 64                 # the ceiling and floor: the icon's image bank, lines 0-199 (one a
@@ -389,6 +390,12 @@ def spr_bases() -> list[int]:
     return out
 
 
+def tex_bank() -> int:
+    """The first strips' cart bank: after the maps' banks, on an image bank (even)."""
+    bank = MAP_BANK + len(load_maps())
+    return bank + (bank & 1)
+
+
 def load_maps() -> dict[str, Map]:
     """Every maps/*.txt: 16 rows of 16 cells."""
     types = len(walls())
@@ -533,7 +540,7 @@ def sprite_bank(art: list[list[int]], part: int) -> bytes:
 
 def spr_bank() -> int:
     """The first sprite image bank's cart bank: after the wall strips."""
-    return TEX_BANK + len(textures()) * SET_BANKS * 2
+    return tex_bank() + len(textures()) * SET_BANKS * 2
 
 
 def hud_bank() -> int:
@@ -634,7 +641,7 @@ def strip_banks() -> list[tuple[int, bytes]]:
     """(cart bank, 16 KiB) for every strips' image bank: by texture, then part; then by
     sprite type, then part; then the HUD's and the icon's."""
     out = []
-    bank = TEX_BANK
+    bank = tex_bank()
     for tex in textures():
         for part in range(SET_BANKS):
             out.append((bank, strip_bank(tex, part)))
@@ -693,7 +700,7 @@ def generate() -> str:
         f"TEX_W = {TEX_W}                      ; texel columns across a wall",
         f"TEXTURES = {types}                   ; textures: the wall types (art/wall1.txt ...),",
         f"DOOR_TYPE = {door_type()}                  ;   then the door's (art/door.txt)",
-        f"TEX_IMAGE = ${TEX_BANK // 2:02X}                ; DMBR of the first strips: type 1's;",
+        f"TEX_IMAGE = ${tex_bank() // 2:02X}                ; DMBR of the first strips: type 1's;",
         f"SET_BANKS = {SET_BANKS}                  ;   each type takes SET_BANKS image banks, 16 pairs each",
         f"PAIRS = {PAIRS}                     ; half-heights h and 2 * PAIRS - h share a strip line",
         f"BG_IMAGE = ${ICON_BANK // 2:02X}                ; the ceiling and floor: image bank BG_IMAGE,",
@@ -704,6 +711,7 @@ def generate() -> str:
         f"SPR_W = {SPR_W}                      ; sprite art columns",
         f"MAX_SPRITES = {MAX_SPRITES}                ; sprites in a map, at most",
         f"MIN_DEPTH = ${MIN_DEPTH:02X}                ; a sprite nearer than this isn't drawn",
+        f"GAME_MAP = ${MAP_WINDOW:04X}              ; the level's map, its bank at MMU4 (GAME_BANK)",
         f"MAP_SOLID = 256                 ; a map's cells walking sees, after the rays' cells",
         f"MAP_SPRITES = 512               ; and its sprites: a count, then x, y cells and type",
         f"MAP_DOORS = {MAP_DOORS}               ; and its doors: a count, then each one's cell",
@@ -804,20 +812,6 @@ def generate() -> str:
         *rows(scale_tables()[3], 8, ".dw", word),
         "",
     ]
-    for k, (name, m) in enumerate(load_maps().items()):
-        out += [f";; maps/{name}.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type",
-                f"map_{name}:", *rows(m.cells, 16, ".db", byte),
-                ";; the cells walking sees: walls and sprites solid",
-                *rows(m.solid, 16, ".db", byte),
-                ";; the sprites: a count, then x, y (cells) and type for each",
-                f"        .db {len(m.sprites)}",
-                *[f"        .db {x}, {y}, {t}" for x, y, t in m.sprites],
-                f"        .ds {MAP_LOCKS - 512 - 1 - 3 * len(m.sprites)}, 0",
-                f"        .db ${m.locks:02X}                  ; its locked doors (bit n: door n)",
-                f"        .db {16 * k}                   ; its minimap's line in the HUD image",
-                ";; the doors: a count, then each one's cell (y * 16 + x)",
-                f"        .db {len(m.doors)}",
-                *[f"        .db ${c:02X}" for c in m.doors], ""]
     out += [
         ";; ---- by sprite type from 1: the DMBR of its first strips (each type's strips take",
         ";; SET_BANKS image banks)",
@@ -837,6 +831,25 @@ def generate() -> str:
         '        .error "the tables outgrow bank $21"',
         "        .endif",
         "",
+        ";; ---- the maps, a bank each, all at MAP_WINDOW (GAME_MAP): MMU4 maps the level's",
+    ]
+    for k, (name, m) in enumerate(load_maps().items()):
+        out += [f";; maps/{name}.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type",
+                f"        .bank ${MAP_BANK + k:02X}",
+                f"        .org ${MAP_WINDOW:04X}",
+                f"map_{name}:", *rows(m.cells, 16, ".db", byte),
+                ";; the cells walking sees: walls and sprites solid",
+                *rows(m.solid, 16, ".db", byte),
+                ";; the sprites: a count, then x, y (cells) and type for each",
+                f"        .db {len(m.sprites)}",
+                *[f"        .db {x}, {y}, {t}" for x, y, t in m.sprites],
+                f"        .ds {MAP_LOCKS - 512 - 1 - 3 * len(m.sprites)}, 0",
+                f"        .db ${m.locks:02X}                  ; its locked doors (bit n: door n)",
+                f"        .db {16 * k}                   ; its minimap's line in the HUD image",
+                ";; the doors: a count, then each one's cell (y * 16 + x)",
+                f"        .db {len(m.doors)}",
+                *[f"        .db ${c:02X}" for c in m.doors], ""]
+    out += [
         ";; The menu icon (with the view's ceiling and floor, ICON_BANK), the HUD's image and the",
         ";; textured strips are binary: out/strips.s, included by each entry file.",
         "",

@@ -1,6 +1,6 @@
 ; The lair map from (2.5, 8.5), facing south (angle $40), as the pickup cart, but with
 ; AMMO_MAX rounds: the box of rounds (2.5, 13.5) is of no use at first.
-GAME_MAP = map_lair
+GAME_BANK = bank(map_lair)
 START_X = $0280
 START_Y = $0880
 START_ANGLE = $40

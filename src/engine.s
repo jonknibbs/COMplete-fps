@@ -28,7 +28,8 @@ start:  di
         cmpw rr0, #ram_end
         br nz, .clr
         call clear_screen
-        mov MMU3, #bank(tables_start)   ; the tables, maps and walk steps at 6000-7FFF
+        mov MMU3, #bank(tables_start)   ; the tables and walk steps at 6000-7FFF
+        mov MMU4, #GAME_BANK    ; the level's map at 8000-9FFF (GAME_MAP)
         call sound_init         ; the BIOS leaves sound as it was (after MMU3: music_wave)
         call restart            ; the player, the sprites and the doors (src/monsters.s)
         movw rr0, #drawn0       ; neither page's columns are known yet: draw them whole

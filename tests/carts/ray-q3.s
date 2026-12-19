@@ -1,5 +1,5 @@
 ; The box room from (2.3, 13.9), facing north-east (angle $E0): quadrant 3, the pillar side-on in the distance.
-GAME_MAP = map_box
+GAME_BANK = bank(map_box)
 START_X = $024D
 START_Y = $0DE6
 START_ANGLE = $E0

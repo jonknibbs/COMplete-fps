@@ -1,5 +1,5 @@
 ; The box room from (7.4, 10.75), facing south-west (angle $50): quadrant 1, rays crossing into quadrant 0.
-GAME_MAP = map_box
+GAME_BANK = bank(map_box)
 START_X = $0766
 START_Y = $0AC0
 START_ANGLE = $50

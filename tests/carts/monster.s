@@ -1,6 +1,6 @@
 ; The lair map from (2.5, 8.5), facing east (angle $00): a monster 6 cells ahead at (8.5,
 ; 8.5), another behind the player at (2.5, 2.5), out of sight.
-GAME_MAP = map_lair
+GAME_BANK = bank(map_lair)
 START_X = $0280
 START_Y = $0880
 START_ANGLE = $00

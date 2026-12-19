@@ -1,6 +1,6 @@
 ; The box room from (8.5, 13.5), facing north (angle $C0): scenario backaway walks it 61
 ; ticks north and 40 back, so walls and sprites shrink. backaway-end.s starts where it stops.
-GAME_MAP = map_box
+GAME_BANK = bank(map_box)
 START_X = $0880
 START_Y = $0D80
 START_ANGLE = $C0

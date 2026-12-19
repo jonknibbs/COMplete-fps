@@ -1,6 +1,6 @@
 ; The box room from (8.5, 12.52), facing north (angle $C0): where scenario backaway stops
 ; (tools/model.py box 0880 0AA4 C0 --walk 40 --back), drawn whole: the picture to match.
-GAME_MAP = map_box
+GAME_BANK = bank(map_box)
 START_X = $0880
 START_Y = $0C84
 START_ANGLE = $C0

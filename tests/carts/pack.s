@@ -1,6 +1,6 @@
 ; The pack map from (2.5, 8.5), facing east (angle $00): two monsters ahead, in a line, at
 ; (8.5, 8.5) and (11.5, 8.5).
-GAME_MAP = map_pack
+GAME_BANK = bank(map_pack)
 START_X = $0280
 START_Y = $0880
 START_ANGLE = $00

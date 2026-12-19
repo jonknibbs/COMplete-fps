@@ -1,5 +1,5 @@
 ; The box room from (4, 4.5), facing east: quadrant 0, standing on an x grid line (its first x crossing is a whole cell away).
-GAME_MAP = map_box
+GAME_BANK = bank(map_box)
 START_X = $0400
 START_Y = $0480
 START_ANGLE = $00
