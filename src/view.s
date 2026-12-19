@@ -122,10 +122,12 @@ render: pushw rr10
         ret
 
 ; Draw the back page's columns whose `heights` or `texcols` byte differs from what that
-; page holds (`drawn0` or `drawn1`, the page's last frame, two frames ago). The DMA copies
-; the ray's strip (2 columns: a wall of its half-height and type, its texel column, its
-; side's shade) over the rows either wall covers: a textured wall changes all through when
-; it moves, but the ceiling and floor beyond both walls never change.
+; page holds (`drawn0` or `drawn1`, the page's last frame, two frames ago). The strips hold
+; only the rows the view shows of a wall: where the old wall was taller (or the column is
+; not known), the ceiling and floor go first, one copy across each run of such columns
+; (`fill_run`); then the DMA copies the ray's strip (2 columns: a wall of its half-height
+; and type, its texel column) over the wall's rows, through the pen map PEN_DARK on the
+; dark side. The ceiling and floor beyond both walls never change.
 ;
 ; Then the sprites, far to near, over the columns redrawn this frame: a sprite that moved
 ; on the view (its `sproj` record differs from the page's) first marks its old and new
@@ -184,6 +186,10 @@ draw:   movw rr12, #drawn0
         add r15, #4
         jmp .spr
 .walls: movw rr10, #0           ; rr10 = the ray
+        clr r9                  ; r9 = the first column after the ceiling and floor filled
+        mov r0, back_page       ; r15 = DMVP: bit 1, write VRAM page 1
+        sll r0
+        mov r15, r0
 .col:   mov r0, heights(rr10)   ; r0, r1: what to draw; r2, r3: what the page holds
         mov r1, texcols(rr10)
         mov r2, @rr12
@@ -192,125 +198,148 @@ draw:   movw rr12, #drawn0
         br nz, .new
         cmp r1, r3
         jmp z, .next
-.new:   mov r4, dframe          ; redrawn: sprites go over it
+.new:   mov r6, r0              ; r6 = the half-height on the view, n = min(h, MAX_HALF)
+        and r6, #$7F
+        cmp r6, #MAX_HALF + 1
+        br c, .n
+        mov r6, #MAX_HALF
+.n:     cmp r11, r9             ; first the ceiling and floor where the old wall was taller,
+        br c, .rec              ;   for the run of such columns from here (unless done): it
+        cmp r6, #MAX_HALF       ;   shrinks when n < MAX_HALF and n < the old (not known: any)
+        br z, .rec
+        cmp r3, #$FF
+        br z, .fill
+        and r2, #$7F
+        cmp r6, r2
+        br nc, .rec
+.fill:  call fill_run
+.rec:   mov r4, dframe          ; redrawn: sprites go over it
         mov fresh(rr10), r4
         mov @rr12, r0
         mov RAYS(rr12), r1
-        mov r5, r1              ; the strip's image bank: TEX_IMAGE + set * SET_BANKS + h / 16,
-        srl r5                  ;   set = (type - 1) * 2 + side
-        srl r5
-        and r5, #$1E
-        bbc r0, #7, .light
-        cmp r5, #2 * (DOOR_TYPE - 1)
-        jmp z, .door            ; the door's dark side: a way of its own
-        inc r5
-.light: clr r4
-        mult rr4, #SET_BANKS    ; r5 = set * SET_BANKS
-        mov r6, r0
-        and r6, #$7F            ; r6 = the half-height
-        mov r7, r6
-        swap r7
-        and r7, #$07
-        add r5, r7
-        add r5, #TEX_IMAGE
-        mov DMBR, r5
-        mov r7, r6              ; its lines: (h % 16) * 16 + 2u
-        swap r7
-        and r7, #$F0
-        mov r5, r1
-        and r5, #$07
-        sll r5
-        or r7, r5
-        mov DMY1, r7
         mov r7, r11
         sll r7
         mov DMY2, r7            ; to screen columns 2i, 2i+1
-        cmp r3, #$FF
-        br z, .whole
-        and r2, #$7F            ; the larger half-height, at most the screen's
-        cmp r2, r6
-        br c, .max
-        mov r6, r2
-.max:   cmp r6, #MAX_HALF + 1
-        br c, .rows
-        mov r6, #MAX_HALF
-.rows:  mov r2, #HORIZON        ; rows HORIZON - larger .. HORIZON + larger
+        mov r5, r1              ; then the wall: its type's strips, (type - 1) * SET_BANKS on,
+        srl r5                  ;   half-height h's (strip_bank, strip_line, strip_row)
+        and r5, #$7C
+        .if SET_BANKS != 4
+        .error "the texture's strips are found as (texcol >> 1) & $7C"
+        .endif
+        add r5, #TEX_IMAGE
+        clr r2
+        mov r3, r0
+        and r3, #$7F            ; rr2 = h
+        mov r7, strip_bank(rr2)
+        add r7, r5
+        mov DMBR, r7
+        mov r5, r1              ; lines + 2u
+        sll r5
+        and r5, #$0E
+        mov r7, strip_line(rr2)
+        or r7, r5
+        mov DMY1, r7
+        mov r4, strip_row(rr2)
+        mov r2, #HORIZON        ; rows HORIZON - n .. HORIZON + n (as `copy` does, here for speed)
         sub r2, r6
+        mov DMX2, r2
+        mov DMX1, r4
         mov r3, r6
         sll r3
-        call band
-        br .next
-.whole: clr r2                  ; not known: the whole column
-        mov r3, #VIEW_H
-        call band
+        dec r3
+        mov DMDX, r3
+        mov DMDY, #RAY_W - 1
+        mov DMVP, r15
+        mov DMPL, #PEN_LIGHT
+        bbc r0, #7, .light
+        mov DMPL, #PEN_DARK     ; the dark side: each pen one darker
+.light: di                      ; (as dma_go)
+        mov IE0, #IE0_DMA
+        clr IE1
+        mov DMC, #DMC_OPAQUE
+        halt
+        bclr IR0, #7
+        mov IE1, #IE1_RUN
+        mov IE0, #IE0_RUN
+        ei
 .next:  incw rr12
         inc r11
         cmp r11, #RAYS
         jmp nz, .col
         jmp sprites
 
-; The door's dark side has no strips of its own: its light side's (set r5), darkened as it
-; copies, as .light .. .next do the rest. The door is seldom in view, so this costs little.
-.door:  clr r4
-        mult rr4, #SET_BANKS
-        mov r6, r0
-        and r6, #$7F            ; r6 = the half-height
-        mov r7, r6
-        swap r7
-        and r7, #$07
-        add r5, r7
-        add r5, #TEX_IMAGE
-        mov DMBR, r5
-        mov r7, r6              ; its lines: (h % 16) * 16 + 2u
-        swap r7
-        and r7, #$F0
-        mov r5, r1
-        and r5, #$07
-        sll r5
-        or r7, r5
-        mov DMY1, r7
-        mov r7, r11
-        sll r7
-        mov DMY2, r7
+; From column r11 (the page's record at rr12), while columns changed and shrink, fill the
+; rows the tallest old wall among them took with the ceiling and floor: one copy across
+; them all, from BG_IMAGE (its lines are the screen's columns). r9 = the column after them.
+; Their walls follow, one by one. Uses r2-r5, r7, r8.
+fill_run:
+        push r0
+        push r1
+        push r6
+        pushw rr12
+        clr r8                  ; the tallest old half-height
+        movw rr4, rr10          ; column j
+.scan:  cmp r5, #RAYS
+        br z, .end
+        mov r0, heights(rr4)
+        mov r2, @rr12
+        mov r3, RAYS(rr12)
+        cmp r0, r2
+        br nz, .ch
+        mov r1, texcols(rr4)
+        cmp r1, r3
+        br z, .end              ; unchanged
+.ch:    mov r6, r0              ; shrinks? (as `draw` tests it)
+        and r6, #$7F
+        cmp r6, #MAX_HALF
+        br nc, .end
         cmp r3, #$FF
-        br nz, .dknown
-        mov r6, #MAX_HALF       ; not known: the whole column (HORIZON - MAX_HALF is row 0)
-        br .drows
-.dknown:
-        and r2, #$7F            ; the larger half-height, at most the screen's
-        cmp r2, r6
-        br c, .dmax
-        mov r6, r2
-.dmax:  cmp r6, #MAX_HALF + 1
-        br c, .drows
-        mov r6, #MAX_HALF
-.drows: and r0, #$7F            ; r0 = the door's half-height in the view
-        cmp r0, #MAX_HALF + 1
-        br c, .dk
-        mov r0, #MAX_HALF
-.dk:    mov r1, r6              ; r1 = the band's floor rows under the door
-        sub r1, r0
-        mov r2, #HORIZON        ; the ceiling's rows and the door's, each pen one darker but
-        sub r2, r6              ;   pen 0 (the ceiling's, which no texture uses)
-        mov r3, r6
-        add r3, r0
+        br nz, .k
+        mov r2, #MAX_HALF
+.k:     and r2, #$7F
+        cmp r6, r2
+        br nc, .end
+        cmp r8, r2
+        br nc, .max
+        mov r8, r2
+.max:   inc r5
+        incw rr12
+        br .scan
+.end:   popw rr12
+        mov r9, r5
+        cmp r8, #MAX_HALF + 1   ; o: at most the view's
+        br c, .o
+        mov r8, #MAX_HALF
+.o:
+        mov DMBR, #BG_IMAGE
+        mov r7, r11             ; columns 2i .. 2j - 1
+        sll r7
+        mov DMY1, r7
+        mov DMY2, r7
+        mov r3, r9
+        sub r3, r11
+        sll r3
+        dec r3
+        mov DMDY, r3
+        mov r2, #HORIZON        ; rows HORIZON - o .. HORIZON + o
+        sub r2, r8
+        mov DMX2, r2
+        add r2, #BG_ROW
+        mov DMX1, r2
+        mov r3, r8
+        sll r3
+        dec r3
+        mov DMDX, r3
+        mov DMPL, #PEN_LIGHT
+        mov r3, back_page
+        sll r3
+        mov DMVP, r3
         mov r7, #DMC_OPAQUE
-        mov r6, #PEN_DARK
-        call bandp
-        cmp r1, #0
-        jmp z, .next
-        mov r2, #HORIZON        ; then the floor's as they are
-        add r2, r0
-        mov r3, r1
-        call band
-        jmp .next
-
-        .if HORIZON != MAX_HALF
-        .error "the door's dark side takes the whole column as MAX_HALF about HORIZON"
-        .endif
-        .if VIEW_H != 2 * HORIZON
-        .error "the door's dark side takes the whole column as MAX_HALF about HORIZON"
-        .endif
+        call dma_go
+        pop r6
+        pop r1
+        pop r0
+        ret
 
 ; Mark the page's (rr12) columns r2 to r3 - 1 not known. Uses r0, r2, rr4.
 unknown:
@@ -353,12 +382,8 @@ sprites:
         mov r3, r0              ; its type
         clr r2
         mov r5, stype(rr2)
-        clr r4                  ; r13 = its strips' image bank: spr_base[type] + h / 16
+        clr r4                  ; r13 = its strips' first image bank
         mov r1, spr_base - 1(rr4)
-        mov r7, r8
-        swap r7
-        and r7, #$07
-        add r1, r7
         mov r13, r1
 .col:   mov r0, fresh(rr10)     ; redrawn this frame?
         mov r1, dframe
@@ -375,14 +400,16 @@ sprites:
         clr r6
         mov r7, r8
         div rr4, rr6
-        sll r5                  ; its lines: (h % 16) * 16 + 2u
-        mov r6, r8
-        swap r6
-        and r6, #$F0
-        or r6, r5
-        mov DMY1, r6
-        mov r5, r13
-        mov DMBR, r5
+        sll r5                  ; its strip: lines + 2u
+        clr r2
+        mov r3, r8
+        mov r7, strip_bank(rr2)
+        add r7, r13
+        mov DMBR, r7
+        mov r7, strip_line(rr2)
+        or r7, r5
+        mov DMY1, r7
+        mov r4, strip_row(rr2)
         mov r7, r11
         sll r7
         mov DMY2, r7            ; to screen columns 2i, 2i+1
@@ -394,7 +421,7 @@ sprites:
         sub r2, r3
         sll r3
         mov r7, #DMC_CLEAR      ; pen 0 is see-through
-        call bandc
+        call copy
 .skip:  inc r12
         inc r11
         cmp r11, r9
@@ -402,17 +429,11 @@ sprites:
 .next:  inc r15
         jmp .each
 
-; Copy r3 rows (1-VIEW_H) to screen row r2 of the back page's columns at DMY2, from the
-; strip DMBR and DMY1 name, ROW_SHIFT rows lower in it (the strips centre walls on row 80,
-; the view on HORIZON): every pen (`band`) or as DMC r7 says (`bandc`), pens as they are;
-; or with DMC r7 and the pen map r6 (`bandp`). Uses r2, r3, r7.
-band:   mov r7, #DMC_OPAQUE
-bandc:  mov DMPL, #PEN_LIGHT    ; the strips hold the shades: pens as they are
-        br band2
-bandp:  mov DMPL, r6
-band2:  mov DMX2, r2            ; to screen rows r2 ..
-        add r2, #ROW_SHIFT
-        mov DMX1, r2            ; ... from the strip's rows r2 + ROW_SHIFT ..
+; Copy r3 rows (1-VIEW_H) to screen row r2 of the back page's columns at DMY2, from row r4
+; of the strip DMBR and DMY1 name, with DMC r7, pens as they are. Uses r3, r7.
+copy:   mov DMPL, #PEN_LIGHT
+        mov DMX2, r2            ; to screen rows r2 ..
+        mov DMX1, r4            ; ... from the strip's rows r4 ..
         dec r3
         mov DMDX, r3            ; height - 1
         mov DMDY, #RAY_W - 1    ; width - 1, in lines (screen columns)

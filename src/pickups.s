@@ -3,7 +3,7 @@
 ; within PICK_REACH of the player on both axes, one is taken if it is any use (health under
 ; HP_MAX, rounds under AMMO_MAX, a key always), up to the most.
 ; Taken, its type becomes 0 and it is no longer placed on the view (`project`); `restart`
-; lays them out again. Their strips stop at PICK_H: nearer, one is drawn that tall.
+; lays them out again.
 
 ; One tick, after the walk. Uses r0-r9.
 pickups:

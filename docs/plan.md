@@ -366,35 +366,53 @@ a shut door; the door stays open on a monster in the doorway), `sprites` (the st
 monsters asleep). Every check was tried against a broken copy of its code (17 ways) and
 fails.
 
-## Smaller strips (next)
+## Smaller strips (done)
 
-The 2M cart is full: wall, door, sprite, monster and pickup strips reach bank `$F9`, with
-48 KiB to spare. A wall type takes 256 KiB and a sprite type 128 KiB, mostly waste:
+The 2M cart was full: wall, door, sprite, monster and pickup strips reached bank `$F9`. A
+wall type took 256 KiB and a sprite type 128 KiB, mostly waste: every strip was a whole
+160-row column, ceiling and floor included, though only the wall (2h rows, at most 144)
+differs from one strip to the next; the dark side was a second copy; a strip used 160 of
+its line's 256 pixels. Now a texture or sprite type takes 64 KiB (4 image banks), and the
+cart is 1M again (banks `$20-$85`), with 61 image banks free to `$FF` in a 2M cart: room
+for about 15 more wall types, or 15 more sprite types (a monster kind is 4).
 
-- Every strip is a whole 160-row column, ceiling and floor included, though only the wall
-  (2h rows, at most 144) differs from one strip to the next.
-- The dark side is a second copy, though DMPL can darken the light side as it is drawn
-  (`PEN_DARK`, as the door's is now: see Keys), at a second DMA a column for the floor.
-- A strip uses 160 of its line's 256 pixels.
+- **Strips** hold only the rows the view shows of the wall, min(2h, 144). Half-heights p
+  and 128 - p share a line (2p + min(2(128 - p), 144) <= 256 rows; 64 alone), lines
+  doubled as before: 64 lines a texel column, 4 image banks a type. `tools/tables.py`
+  crops them from the old whole columns (`seen`), so their pixels are the old ones.
+  `strip_bank`, `strip_line` and `strip_row` (in `out/strips.s`, which starts in the code's
+  bank, after the code) say by half-height where its strip is: a table look-up is cheaper
+  than working it out.
+- **The dark side** of every wall is its light strip through DMPL `PEN_DARK`, as the door's
+  was: with no ceiling or floor in the strip there is nothing for it to spoil, and no second
+  copy. (Strips with a few rows of ceiling and floor, to make a small shrink one copy, won't
+  work with it: `PEN_DARK` darkens the floor's pen 1, and only pen 0 is free.)
+- **The ceiling and floor:** a wall that grew (or changed only its texture) is one copy, as
+  before. Where the old wall was taller, or the column is not known, the ceiling and floor
+  go back first: `fill_run` looks ahead along the run of columns that shrink, and fills
+  them all at once to the tallest old wall's rows, from a 200-line ceiling-and-floor image
+  (the icon's image bank, which moved from `src/tables.s` into `out/strips.s`). Then the
+  walls, one by one. Turning, about 43 of 97 changed columns shrink a frame, but in about
+  1.2 runs: one fill copy each instead of one a column.
+- **Speed:** the walls' copy and `dma_go` are written out in `draw`'s loop (the page's
+  DMVP in r15), and the shrink test needs no clamping (it shrinks when h < 72 and h < the
+  old): `draw` costs what it did.
+- **Pickups** are no longer drawn at most `PICK_H` (95) tall: that was to fit their strips
+  in the cart. Near, one is now drawn as tall (and wide) as it is.
 
-**The plan:** strips hold only the visible wall, min(2h, 144) rows. Half-heights k and
-128 - k fill one line exactly (64 alone), so a strip is still found by arithmetic (one
-compare more), with no table. Lines stay doubled (a ray is two screen columns). Dark sides
-come from DMPL. A wall type becomes 64 KiB (4 image banks), and a sprite type, the same way
-without shading, 64 KiB: about 1 MB free, for 8 more wall types and 2 more monster kinds.
-If more is needed, only every other half-height above 72 (~36 KiB a side).
+**Measured** (`gc-cli profile`, 2026-12-19, against the last commit): turning on the start
+map, 113 page flips in 240 frames (28.1 a second), as before, and fewer late frames (14
+against 16); walking and turning 27.9 and standing 59.7, as before; turning with a monster
+close 94 against 95; with `--dma-timing` (the DMA's cost on hardware) turning 94 and 94.
 
-- **Drawing:** a wall that grew is one DMA of the new wall, as now. One that shrank first
-  needs its old span filled from a fixed ceiling/floor strip, then the wall: up to about
-  50 more DMAs a frame while turning. Measure with `gc-cli profile` (and `--dma-timing`)
-  against the 30 a second moving views hold now; if it costs a frame, give strips a few
-  rows of ceiling and floor so small shrinks stay one DMA.
-- **Order:** walls (and the door) first and measure, then sprites, monsters and pickups.
-- **Touches:** `tools/tables.py` (the layout, `SET_BANKS`, `PICK_SETS`), `draw`, `band`
-  and `sprites` in `src/view.s`. Not the ray caster or `tools/model.py`.
-- **Tests:** the pictures must not change by a pixel: `wander` against `redraw`, and every
-  blessed hash, unchanged. A scenario for a shrinking wall's fill (ceiling and floor where
-  it was); the dark door's pictures (`key`) already cover DMPL.
+**Tests:** every picture is the same pixel for pixel: every blessed hash passed unchanged,
+and screenshots of the old and new builds, once each scene settles, are equal on a tour
+of the start map, the key, pickup, occlude and door-half carts (where they differ, a
+monster woke a tick earlier or later: waking reads the last frame drawn). `backaway`
+(walls and sprites shrinking as the player backs away) matches `backaway-end`, the same
+pose drawn whole. `pickup` asserts the near pack's full size from the model. Three
+mid-walk checks moved by a tick with the frame times. Every part of the new drawing was
+tried broken (10 ways) and fails a check.
 
 ## Pickups (done)
 
@@ -448,7 +466,8 @@ in place of a health pack.
   the floor rows under it with the identity map, by a way of its own (`.door`), so the
   walls' path gains only a compare. `tools/tables.py` refuses a texture that uses pen 0.
   Doing the same for every wall cost 9% of the frame rate while turning (about twice the
-  DMA calls for a dark column), so the walls keep their dark strips. Pictures of the dark
+  DMA calls for a dark column), so the walls kept their dark strips, until strips without
+  a ceiling or floor (Smaller strips) made it free. Pictures of the dark
   door, close, far and sliding open, are the same pixel for pixel as from the old strips
   (the key cart built at the last commit and now). The strips now end at bank `$F9`.
 - **RAM:** `keys`, `locks` and the records' sixth bytes: `ram_end` is `$F7E5`, 27 bytes
@@ -482,9 +501,8 @@ was tried against a broken copy of its code (6 ways) and fails.
 
 ## Later
 
-More wall and sprite types, which need cart space first: the 2M cart is full to `$F9`
-(the walls' dark sides as their own strips are the most to win back: the pen map darkens
-the door's, but costs too much on every wall); a second bank for maps; monsters that open
+More wall and sprite types (the space is there now: see Smaller strips); a second bank
+for maps; monsters that open
 doors, and more kinds of them; a gun to see; doors set into the cell (Wolfenstein's) and
 door frames; a release cart name; more tunes (one a map); faster casting (above); a menu
 and level select; multiplayer co-op; an external level creator.

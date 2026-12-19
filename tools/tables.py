@@ -20,16 +20,19 @@ this module, so the model and the cart read the same tables.
 - 'M' is a monster: a sprite (empty to the rays and to walking: it moves) whose frames,
   art/monster1-4.txt, are the sprite types after the sprite<n>.txt ones (MON_TYPE ..).
 - '+' is a health pack, '*' a box of rounds and 'K' a key: pickups, sprites (walked over)
-  of types PICK_TYPE .. after the monster's (art/health.txt, ammo.txt, key.txt), whose
-  strips stop at PICK_H to fit the cart (spr_base: each type's first image bank).
+  of types PICK_TYPE .. after the monster's (art/health.txt, ammo.txt, key.txt)
+  (spr_base: each sprite type's first image bank).
 - 'L' is a locked door: a door (as 'D') whose bit is set in the map's byte MAP_LOCKS.
 - The HUD's image is at cart banks $22-$23, but for one byte (SECURITY_GAP): gcs writes the
   BIOS's security check byte there.
 - Textures are art/wall<type>.txt, and the door's art/door.txt (its type: DOOR_TYPE, after
   the walls'): 16 rows of 8 characters, '.' '-' '+' '#' for pens
   0-3, as the wall's light side (x sides) shows it; the dark side (y sides) is each pen one
-  darker. The door has only its light side's strips: the DMA's pen map darkens them as
-  they copy (PEN_DARK), which costs a copy more a column, but the door is seldom in view. Pen 0 is the ceiling's and pen 1 the floor's, so walls mostly use pens 1-3.
+  darker: the DMA's pen map (PEN_DARK) darkens the light side's strips as they copy. A
+  strip holds only the rows the view shows of the wall (the ceiling and floor come from a
+  strip of their own, BG_LINE in the HUD's image), so half-heights h and 128 - h share an
+  image line: a texture takes SET_BANKS (4) image banks. No texture uses pen 0, which
+  PEN_DARK keeps as it is.
 - The music is music/theme.txt: `tempo N` (ticks an eighth), then notes (A4, G#4, R for a
   rest) each with its length in eighths; it becomes `music` and channel 1's `music_wave`.
 - The menu icon is art/icon.txt: 64x64 characters, the same pens.
@@ -63,7 +66,6 @@ FOV = 60                    # degrees, across the 200 columns
 STRIP_HORIZON = 80          # the row the strips centre walls on (of 160)
 VIEW_H = 144                # screen rows the view takes: the HUD has the 16 below
 HORIZON = VIEW_H // 2       # the screen row walls are centred on
-ROW_SHIFT = STRIP_HORIZON - HORIZON   # strip row - screen row
 MAX_HALF = HORIZON          # the tallest half-wall the view shows: the whole column
 MAX_H = 127                 # the tallest half-height cast and drawn (a strip shows its middle)
 ANGLES = 2048               # ray angle units in a turn (the player's 256 units, times 8)
@@ -84,11 +86,14 @@ TEX_H = 16                  # texel rows up it
 
 # ---- the cart: banks
 TABLE_BANK = 0x21           # mapped at MMU3 (6000-7FFF) for the CPU
-ICON_BANK = 0x24            # an image bank of its own: the menu icon at lines 0-63
+ICON_BANK = 0x24            # an image bank of its own: the menu icon at lines 0-63, rows 0-63
 LINE = 64                   # bytes in an image bank line (256 pixels)
 IMAGE = 0x4000              # bytes in an image bank
 TEX_BANK = 0x26             # the first strips' image bank (cart banks $26-$27)
-SET_BANKS = (MAX_H + 1) // 16   # image banks a texture side takes: 16 heights each
+PAIRS = (MAX_H + 1) // 2    # strip lines a texel column: half-heights h and 128 - h share one
+SET_BANKS = PAIRS // 16     # image banks a texture (or sprite type) takes: 16 pairs each
+BG_ROW = 64                 # the ceiling and floor: the icon's image bank, lines 0-199 (one a
+                            #   screen column), rows BG_ROW .. (pen 0 for HORIZON rows, then pen 1)
 
 # ---- sprites
 SPR_W = 8                   # sprite art: texel columns
@@ -112,9 +117,6 @@ HP_MAX = 40                 # the player's health (the HUD's bar is as many pixe
 
 # ---- pickups: '+' a health pack, '*' a box of ammunition, taken by walking over them
 PICK_ART = ("health", "ammo", "key")    # art/<name>.txt: sprite types after the monster's
-PICK_SETS = 6               # their strips' image banks: half-heights 0-95 (the cart's last
-PICK_H = 16 * PICK_SETS - 1 #   banks); nearer, one is drawn at 95 (it lies on the floor, so
-                            #   it is mostly below the view by then)
 PICK_REACH = 0xA0           # taken within this of the player on both axes, 1/256 cells
 HEAL = 15                   # a health pack's health, up to HP_MAX (taken only when hurt)
 AMMO_BOX = 8                # a box's rounds, up to AMMO_MAX (taken only when not full)
@@ -329,7 +331,7 @@ def walls() -> list[list[list[int]]]:
 
 def textures() -> list[list[list[int]]]:
     """Every texture with strips, by type from 1: the walls, then the door (DOOR_TYPE). None
-    uses pen 0: the dark side's pen map (PEN_DARK) keeps pen 0, for the ceiling's rows."""
+    uses pen 0: the dark side's pen map (PEN_DARK) keeps pen 0 as it is."""
     out = walls() + [read_art(ART / "door.txt", TEX_W, TEX_H)]
     if any(0 in row for tex in out for row in tex):
         sys.exit("a wall or door texture uses pen 0 ('.'): the dark side can't darken it")
@@ -375,7 +377,7 @@ def pick_type() -> int:
 
 def sets_of(t: int) -> int:
     """Image banks sprite type t's strips take."""
-    return PICK_SETS if t >= pick_type() else SET_BANKS
+    return SET_BANKS
 
 
 def spr_bases() -> list[int]:
@@ -449,10 +451,11 @@ def pack(pens: list[int]) -> bytes:
                  for i in range(0, len(pens), 4))
 
 
-def strip(h: int, column: list[int]) -> bytes:
-    """One image bank line: rows 0-159 of a screen column with a wall of half-height h
+def strip(h: int, column: list[int]) -> list[int]:
+    """A whole column's pens: rows 0-159 of a screen column with a wall of half-height h
     (rows 80-h to 80+h, past the screen's edges when h > 80) showing the texel column
-    `column` (TEX_H pens, top first); ceiling pen 0 above, floor pen 1 below."""
+    `column` (TEX_H pens, top first); ceiling pen 0 above, floor pen 1 below. (The strips
+    keep only the rows of it the view shows of the wall: `seen`.)"""
     pens = []
     for y in range(LINE * 4):
         if y >= 2 * STRIP_HORIZON:
@@ -463,23 +466,49 @@ def strip(h: int, column: list[int]) -> bytes:
             pens.append(column[math.floor((y - (STRIP_HORIZON - h) + 0.5) * TEX_H / (2 * h))])
         else:
             pens.append(1)
-    return pack(pens)
+    return pens
 
 
-def strip_bank(tex: list[list[int]], dark: bool, part: int) -> bytes:
-    """Image bank `part` (0-7) of a texture side: heights 16 * part .. + 15, each 16
-    lines: texel column u at lines 2u and 2u+1 (the ray's two screen columns)."""
+def seen(h: int, pens: list[int]) -> list[int]:
+    """The rows of a whole column (`strip`, `sprite_strip`) the view shows of a wall or
+    sprite of half-height h: screen rows HORIZON - n .. HORIZON + n - 1, n = min(h, MAX_HALF)."""
+    n = min(h, MAX_HALF)
+    return pens[STRIP_HORIZON - n:STRIP_HORIZON + n]
+
+
+def pair_line(p: int, column_of) -> bytes:
+    """Strip line p (1-64): half-height p's seen rows from row 0, then 128 - p's from row 2p
+    (p 64: alone). column_of(h) gives a half-height's whole column."""
+    pens = seen(p, column_of(p))
+    if p < PAIRS:
+        pens += seen(2 * PAIRS - p, column_of(2 * PAIRS - p))
+    assert len(pens) <= LINE * 4
+    return pack(pens + [0] * (LINE * 4 - len(pens)))
+
+
+def strip_place(h: int) -> tuple[int, int, int]:
+    """Where half-height h's strips are (h 1-127; 0: none): the image bank after the
+    type's first, the line (texel column 0's; u's is + 2u) and the first row."""
+    if h == 0:
+        return 0, 0, 0
+    p = h if h <= PAIRS else 2 * PAIRS - h
+    return (p - 1) // 16, ((p - 1) % 16) * 16, 0 if h <= PAIRS else 2 * p
+
+
+def strip_bank(tex: list[list[int]], part: int) -> bytes:
+    """Image bank `part` (0-3) of a texture: pairs 16 * part + 1 .. + 16, each 16 lines:
+    texel column u at lines 2u and 2u+1 (the ray's two screen columns). Light side only:
+    the dark side is the pen map PEN_DARK's as it copies."""
     out = bytearray()
-    for h in range(16 * part, 16 * part + 16):
+    for p in range(16 * part + 1, 16 * part + 17):
         for u in range(TEX_W):
-            column = [min(3, tex[v][u] + dark) for v in range(TEX_H)]
-            line = strip(h, column)
-            out += line * RAY_W
+            column = [tex[v][u] for v in range(TEX_H)]
+            out += pair_line(p, lambda h: strip(h, column)) * RAY_W
     assert len(out) == IMAGE
     return bytes(out)
 
 
-def sprite_strip(h: int, column: list[int]) -> bytes:
+def sprite_strip(h: int, column: list[int]) -> list[int]:
     """A sprite's line: rows 80-h to 80+h show the art column (SPR_H pens), the rest pen 0,
     which a transparent copy leaves out."""
     pens = []
@@ -488,22 +517,23 @@ def sprite_strip(h: int, column: list[int]) -> bytes:
             pens.append(column[math.floor((y - (STRIP_HORIZON - h) + 0.5) * SPR_H / (2 * h))])
         else:
             pens.append(0)
-    return pack(pens)
+    return pens
 
 
 def sprite_bank(art: list[list[int]], part: int) -> bytes:
-    """Image bank `part` (0-7) of a sprite type: as strip_bank, art column u at 2u, 2u+1."""
+    """Image bank `part` (0-3) of a sprite type: as strip_bank, art column u at 2u, 2u+1."""
     out = bytearray()
-    for h in range(16 * part, 16 * part + 16):
+    for p in range(16 * part + 1, 16 * part + 17):
         for u in range(SPR_W):
-            out += sprite_strip(h, [art[v][u] for v in range(SPR_H)]) * RAY_W
+            column = [art[v][u] for v in range(SPR_H)]
+            out += pair_line(p, lambda h: sprite_strip(h, column)) * RAY_W
     assert len(out) == IMAGE
     return bytes(out)
 
 
 def spr_bank() -> int:
     """The first sprite image bank's cart bank: after the wall strips."""
-    return TEX_BANK + (2 * len(walls()) + 1) * SET_BANKS * 2
+    return TEX_BANK + len(textures()) * SET_BANKS * 2
 
 
 def hud_bank() -> int:
@@ -585,21 +615,36 @@ def hud_image() -> bytes:
     return bytes(out)
 
 
+def icon_image() -> bytes:
+    """The icon's image bank: the menu icon (art/icon.txt) at lines 0-63, rows 0-63, one
+    line a picture column; and the view's ceiling and floor at lines 0-199, rows BG_ROW ..,
+    which `draw` copies where walls shrank, many columns at once."""
+    icon = read_art(ICON, 64, 64)
+    assert BG_ROW >= 64 and BG_ROW + VIEW_H <= LINE * 4
+    out = bytearray()
+    for x in range(IMAGE // LINE):
+        pens = [icon[y][x] for y in range(64)] if x < 64 else [0] * 64
+        pens += [0] * (BG_ROW - 64)
+        pens += ([0] * HORIZON + [1] * (VIEW_H - HORIZON)) if x < RAYS * RAY_W else [0] * VIEW_H
+        out += pack(pens + [0] * (LINE * 4 - len(pens)))
+    return bytes(out)
+
+
 def strip_banks() -> list[tuple[int, bytes]]:
-    """(cart bank, 16 KiB) for every strips' image bank: by type, then side (the door: its
-    light side only), then part."""
+    """(cart bank, 16 KiB) for every strips' image bank: by texture, then part; then by
+    sprite type, then part; then the HUD's and the icon's."""
     out = []
     bank = TEX_BANK
-    for t, tex in enumerate(textures(), 1):
-        for dark in (False, True)[:1 if t == door_type() else 2]:
-            for part in range(SET_BANKS):
-                out.append((bank, strip_bank(tex, dark, part)))
-                bank += 2
+    for tex in textures():
+        for part in range(SET_BANKS):
+            out.append((bank, strip_bank(tex, part)))
+            bank += 2
     for t, art in enumerate(sprite_art(), 1):
         for part in range(sets_of(t)):
             out.append((bank, sprite_bank(art, part)))
             bank += 2
     out.append((hud_bank(), hud_image()))
+    out.append((ICON_BANK, icon_image()))
     return out
 
 
@@ -641,7 +686,6 @@ def generate() -> str:
         f"RAY_W = {RAY_W}                      ; screen columns a ray covers",
         f"HORIZON = {HORIZON}                   ; the screen row walls are centred on",
         f"VIEW_H = {VIEW_H}                   ; screen rows the view takes; the HUD the rest",
-        f"ROW_SHIFT = {ROW_SHIFT}                   ; a strip's row for a screen row: + ROW_SHIFT",
         f"MAX_HALF = {MAX_HALF}                  ; the tallest half-wall the screen shows",
         f"WALK = {WALK}                      ; walking speed, 1/256 cells a tick",
         f"TURN = {TURN}                       ; turning speed, 1/256 turns a tick",
@@ -649,8 +693,11 @@ def generate() -> str:
         f"TEX_W = {TEX_W}                      ; texel columns across a wall",
         f"TEXTURES = {types}                   ; textures: the wall types (art/wall1.txt ...),",
         f"DOOR_TYPE = {door_type()}                  ;   then the door's (art/door.txt)",
-        f"TEX_IMAGE = ${TEX_BANK // 2:02X}                ; DMBR of the first strips: type 1's light side;",
-        f"SET_BANKS = {SET_BANKS}                  ;   each side takes SET_BANKS image banks, 16 heights each",
+        f"TEX_IMAGE = ${TEX_BANK // 2:02X}                ; DMBR of the first strips: type 1's;",
+        f"SET_BANKS = {SET_BANKS}                  ;   each type takes SET_BANKS image banks, 16 pairs each",
+        f"PAIRS = {PAIRS}                     ; half-heights h and 2 * PAIRS - h share a strip line",
+        f"BG_IMAGE = ${ICON_BANK // 2:02X}                ; the ceiling and floor: image bank BG_IMAGE,",
+        f"BG_ROW = {BG_ROW}                    ;   lines 0-199, rows BG_ROW + screen row",
         f"ICON_BANK = ${ICON_BANK:02X}               ; the menu icon (art/icon.txt): its cart bank",
         f"SPR_IMAGE = ${spr_bank() // 2:02X}                ; DMBR of the first sprite strips (type 1),",
         f"                                ;   SET_BANKS image banks a type",
@@ -690,7 +737,6 @@ def generate() -> str:
         f"MON_DAMAGE = {MON_DAMAGE}                  ; a blow's damage",
         f"PICK_TYPE = {pick_type()}                  ; the pickups' sprite types: a health pack,",
         f"PICK_AMMO = {pick_type() + 1}                  ;   a box of ammunition",
-        f"PICK_H = {PICK_H}                    ; their half-heights' largest (drawn no nearer)",
         f"PICK_KEY = {pick_type() + 2}                   ;   a key",
         f"PICK_REACH = ${PICK_REACH:02X}              ; taken this near on both axes",
         f"MAP_LOCKS = {MAP_LOCKS}               ; a map's locked doors (bit n: door n)",
@@ -774,7 +820,7 @@ def generate() -> str:
                 *[f"        .db ${c:02X}" for c in m.doors], ""]
     out += [
         ";; ---- by sprite type from 1: the DMBR of its first strips (each type's strips take",
-        ";; SET_BANKS image banks, a pickup's PICK_H / 16 + 1)",
+        ";; SET_BANKS image banks)",
         "spr_base:",
         *rows(spr_bases(), 16, ".db", byte),
         "",
@@ -791,17 +837,10 @@ def generate() -> str:
         '        .error "the tables outgrow bank $21"',
         "        .endif",
         "",
-        ";; ---- the menu icon (art/icon.txt): an image bank's lines 0-63, one per picture column.",
-        ";; The textured wall strips follow from bank $26: out/strips.s, included by each entry file.",
-        f"        .bank ${ICON_BANK:02X}",
-        "        .org $6000",
-        "icon:",
+        ";; The menu icon (with the view's ceiling and floor, ICON_BANK), the HUD's image and the",
+        ";; textured strips are binary: out/strips.s, included by each entry file.",
+        "",
     ]
-    icon = read_art(ICON, 64, 64)
-    for x in range(64):
-        line = pack([icon[y][x] for y in range(64)] + [0] * (LINE * 4 - 64))
-        out += rows(list(line), 16, ".db", byte)
-    out += [""]
     return "\n".join(out)
 
 
@@ -824,11 +863,23 @@ def ensure_strips() -> None:
     for old in STRIPS_DIR.glob("*.bin"):
         old.unlink()
     lines = [
-        ";; Generated by tools/tables.py: the textured wall strips, one image bank a file, by",
-        ";; absolute path (gcs reads .incbin files from the entry file's folder). Wall type t",
-        ";; (1 up), side s (0 light, 1 dark), half-height h: image bank",
-        ";; TEX_IMAGE + ((t - 1) * 2 + s) * SET_BANKS + h / 16, lines (h % 16) * 16 + 2u, + 1.",
-        ";; The door (the last type) has only its light side: PEN_DARK darkens it as it copies.",
+        ";; Generated by tools/tables.py. First, still in the code's bank: where each half-height's",
+        ";; strips are (strip_place), by h: the image bank after the type's first, the line (+ 2u)",
+        ";; and the first row.",
+        "strip_bank:",
+        *rows([strip_place(h)[0] for h in range(MAX_H + 1)], 16, ".db", byte),
+        "strip_line:",
+        *rows([strip_place(h)[1] for h in range(MAX_H + 1)], 16, ".db", byte),
+        "strip_row:",
+        *rows([strip_place(h)[2] for h in range(MAX_H + 1)], 16, ".db", byte),
+        "",
+        ";; Then the textured wall strips, one image bank a file, by",
+        ";; absolute path (gcs reads .incbin files from the entry file's folder). Texture t",
+        ";; (1 up; the door last), half-height h, texel column u: pair p = h (h <= PAIRS) or",
+        ";; 2 * PAIRS - h, image bank TEX_IMAGE + (t - 1) * SET_BANKS + (p - 1) / 16, lines",
+        ";; ((p - 1) % 16) * 16 + 2u, + 1, from row 0 (h <= PAIRS) or 2p. Each holds only the",
+        ";; rows the view shows of the wall; the dark side is PEN_DARK's as it copies. Sprite",
+        ";; types the same way from spr_base[type].",
     ]
     for bank, data in strip_banks():
         parts = [(0, data)]

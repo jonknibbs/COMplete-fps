@@ -1,0 +1,21 @@
+# Walls and sprites shrinking (tests/carts/backaway.s): 61 ticks north up the box room
+# (tools/model.py box 0880 0D80 C0 --walk 61: y $0AA4), then 40 back (--walk 40 --back:
+# $0C84). Backing away, every column's wall shrinks each frame: `draw` fills the ceiling
+# and floor across each run of shrinking columns at once, then draws their walls. The
+# picture once still must be backaway-end's, the same pose drawn whole from boot.
+# (Hash blessed after looking, 2026-12-19: the far brick wall, the barrel, the lamp before
+# the panelled pillar, and the HUD; nothing left of the taller walls.)
+description = "Shrinking walls: backing away, the view matches the pose drawn whole"
+source = "tests/carts/backaway.s"
+open_bios = true
+frames = 160
+press = ["20:up:60", "90:down:40"]
+
+[[check]]
+frame = 88
+ram = ["@py=0AA4"]
+
+[[check]]
+frame = 160
+ram = ["@py=0C84", "@sproj=0F2B3A00114D5E00", "@sorder=0001"]
+hash = "A55844F0"

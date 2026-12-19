@@ -9,7 +9,7 @@ VRAM_END = $E000
 PAGE1 = $2000                   ; VRAM page 1 - page 0
 COLUMN = 40                     ; VRAM bytes in a screen column
 
-; --- the DMA blitter (see view.s, `band`)
+; --- the DMA blitter (see view.s, `copy`)
 DMC_OPAQUE = $83                ; DMC: image bank to VRAM, every pen copied
 DMC_CLEAR = $82                 ;   or every pen but 0 (see-through)
 PEN_LIGHT = $E4                 ; DMPL: pens as they are

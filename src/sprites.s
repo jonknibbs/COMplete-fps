@@ -41,8 +41,8 @@ term:   frac rr6, r6, r7, r4, r5
         .endm
 
 ; Place the sprites (spx, spy: src/monsters.s) for the pose: sproj, sdepth, and sorder (far
-; to near); a pickup taken (type 0) is not seen, and a pickup is no taller than PICK_H. Called by cast when the pose has changed or a sprite moved. Changes every
-; register.
+; to near); a pickup taken (type 0) is not seen. Called by cast when the pose has changed
+; or a sprite moved. Changes every register.
 project:
         mov r3, pa              ; rr2 = 2r, rr6 = 2 (512 - r): r = (pa * 8) % 512
         clr r2
@@ -140,16 +140,6 @@ project:
         movw rr4, sdepth(rr8)
         call lookup             ; r0 = the half-height, rr6 = the scale (8.8)
         mov shh, r0
-        clr r2                  ; a pickup: no taller than PICK_H (its strips stop there)
-        mov r3, r15
-        mov r1, stype(rr2)
-        cmp r1, #PICK_TYPE
-        br c, .whole
-        cmp r0, #PICK_H + 1
-        br c, .whole
-        mov r0, #PICK_H
-        mov shh, r0
-.whole:
         movw rr4, latm          ; |lateral| * scale >> 8 (8.8 rays): r4 Lh, r5 Ll, r6 Sh, r7 Sl
         clr r0
         mov r1, r4
