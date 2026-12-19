@@ -1,0 +1,18 @@
+; Wall type 1 ('#' in maps): brick. 16 rows of 8, '.' '-' '+' '#' for pens 0-3, the light
+; side; the dark side is each pen one darker. Bricks pen 2, mortar pen 1.
+-+++-+++
+-+++-+++
+-+++-+++
+--------
+++-+++-+
+++-+++-+
+++-+++-+
+--------
+-+++-+++
+-+++-+++
+-+++-+++
+--------
+++-+++-+
+++-+++-+
+++-+++-+
+--------

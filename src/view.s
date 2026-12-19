@@ -83,60 +83,66 @@ render: pushw rr10
         popw rr10
         ret
 
-; Draw the back page's columns whose `heights` byte differs from what that page holds
-; (`drawn0` or `drawn1`, the page's last frame, two frames ago). The DMA copies a ray's
-; strip (2 columns: a wall of the new half-height, shaded by DMPL), but only the rows that
-; changed: with the same shade, the two bands between the old and new wall edges; with
-; the other shade, the whole new wall and those bands (from its top edge or the old one,
-; whichever is higher, to the matching bottom edge). Changes r10-r13.
+; Draw the back page's columns whose `heights` or `texcols` byte differs from what that
+; page holds (`drawn0` or `drawn1`, the page's last frame, two frames ago). The DMA copies
+; the ray's strip (2 columns: a wall of its half-height and type, its texel column, its
+; side's shade) over the rows either wall covers: a textured wall changes all through when
+; it moves, but the ceiling and floor beyond both walls never change. Changes r10-r13.
 draw:   movw rr12, #drawn0
         mov r0, back_page
         cmp r0, #0
         br z, .page
         movw rr12, #drawn1
 .page:  movw rr10, #0           ; rr10 = the ray
-.col:   mov r0, heights(rr10)   ; r0 = what to draw, r1 = what the page holds
-        mov r1, @rr12
-        cmp r0, r1
+.col:   mov r0, heights(rr10)   ; r0, r1: what to draw; r2, r3: what the page holds
+        mov r1, texcols(rr10)
+        mov r2, @rr12
+        mov r3, RAYS(rr12)
+        cmp r0, r2
+        br nz, .new
+        cmp r1, r3
         jmp z, .next
-        mov @rr12, r0
-        mov r2, r0
-        and r2, #$7F            ; r2 = the new half-height
-        mov r3, r2
-        sll r3
-        mov DMY1, r3            ; its strip: lines 2h, 2h+1
-        mov r3, r11
-        sll r3
-        mov DMY2, r3            ; to screen columns 2i, 2i+1
-        mov DMPL, #PEN_LIGHT
-        bbc r0, #7, .shade
-        mov DMPL, #PEN_DARK
-.shade: cmp r1, #$FF
+.new:   mov @rr12, r0
+        mov RAYS(rr12), r1
+        mov r5, r1              ; the strip's image bank: TEX_IMAGE + set * SET_BANKS + h / 16,
+        srl r5                  ;   set = (type - 1) * 2 + side
+        srl r5
+        and r5, #$1E
+        bbc r0, #7, .light
+        inc r5
+.light: clr r4
+        mult rr4, #SET_BANKS    ; r5 = set * SET_BANKS
+        mov r6, r0
+        and r6, #$7F            ; r6 = the half-height
+        mov r7, r6
+        swap r7
+        and r7, #$07
+        add r5, r7
+        add r5, #TEX_IMAGE
+        mov DMBR, r5
+        mov r7, r6              ; its lines: (h % 16) * 16 + 2u
+        swap r7
+        and r7, #$F0
+        mov r5, r1
+        and r5, #$07
+        sll r5
+        or r7, r5
+        mov DMY1, r7
+        mov r7, r11
+        sll r7
+        mov DMY2, r7            ; to screen columns 2i, 2i+1
+        cmp r3, #$FF
         br z, .whole
-        mov r4, r1
-        and r4, #$7F            ; r4 = the old half-height
-        mov r5, r2              ; r5 = the larger, r6 = the smaller
-        mov r6, r4
-        cmp r2, r4
-        br nc, .order
-        mov r5, r4
+        and r2, #$7F            ; the larger half-height, at most the screen's
+        cmp r2, r6
+        br c, .max
         mov r6, r2
-.order: xor r1, r0
-        bbs r1, #7, .wall       ; the shade changed
-        mov r2, #HORIZON        ; the top band: rows 80 - larger .. 80 - smaller
-        sub r2, r5
-        mov r3, r5
-        sub r3, r6
-        push r3
-        call band
-        pop r3
-        mov r2, #HORIZON        ; the bottom band: rows 80 + smaller .. 80 + larger
-        add r2, r6
-        call band
-        br .next
-.wall:  mov r2, #HORIZON        ; rows 80 - larger .. 80 + larger
-        sub r2, r5
-        mov r3, r5
+.max:   cmp r6, #MAX_HALF + 1
+        br c, .rows
+        mov r6, #MAX_HALF
+.rows:  mov r2, #HORIZON        ; rows 80 - larger .. 80 + larger
+        sub r2, r6
+        mov r3, r6
         sll r3
         call band
         br .next
@@ -149,14 +155,14 @@ draw:   movw rr12, #drawn0
         jmp nz, .col
         ret
 
-; Copy r3 rows (1-160) from row r2 of the strip DMY1 names to the same rows of the back
-; page's columns at DMY2, with the pens DMPL gives. Uses r3, r7.
+; Copy r3 rows (1-160) from row r2 of the strip DMBR and DMY1 name to the same rows of the
+; back page's columns at DMY2. Uses r3, r7.
 band:   mov DMX1, r2            ; the strip's rows (screen y) ...
         mov DMX2, r2            ; ... to the same rows
         dec r3
         mov DMDX, r3            ; height - 1
         mov DMDY, #RAY_W - 1    ; width - 1, in lines (screen columns)
-        mov DMBR, #STRIP_BANK
+        mov DMPL, #PEN_LIGHT    ; the strips hold the shades: pens as they are
         mov r3, back_page       ; DMVP bit 1: write VRAM page 1
         sll r3
         mov DMVP, r3

@@ -1,5 +1,6 @@
 ; RAYCASTER for the Game.com: the cart's entry file (out/raycaster.tgc).
-; Build: gcs asm src/main.s -o out/raycaster.tgc   (or python tools/check.py)
+; Build: python tools/check.py (or python tools/tables.py, which makes the wall strips in
+; out/, then gcs asm src/main.s -o out/raycaster.tgc)
 ;
 ; Register use: every routine may change r0-r9 unless its comment says otherwise; r10-r15
 ; are kept.
@@ -18,3 +19,4 @@ START_ANGLE = $C0               ; north
         .include "engine.s"
         .include "view.s"
         .include "cast.s"
+        .include "../out/strips.s"     ; the wall strips (tools/tables.py)

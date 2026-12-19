@@ -2,9 +2,7 @@
 # $0EBE, where one more step would bring the point RADIUS ahead into the east wall, while y
 # slides on: 40 frames of Up are 41 ticks, y $0880 + 41 * 8 = $09C8. Held on, y stops in
 # the corner at $0EB8. tools/model.py box 0E66 0880 20 --walk 41 (and --walk 400) agrees.
-# How many ticks see a held button depends on when the main loop runs them, so a change
-# in the frame time can move these counts by a tick: then check the new count (peek.py
-# ticks) and the model, and update the values.
+# Buttons are sampled per tick (tick_irq), so the tick count depends on Timer1 alone.
 description = "Slide: a wall stops the axis that would enter it; the other slides on"
 source = "tests/carts/slide.s"
 open_bios = true

@@ -1,10 +1,10 @@
-; The box room from (9.2, 9.84), facing north (angle $C4): the pose where scenario `wander`
+; The box room from (9.18, 9.75), facing north (angle $C2): the pose where scenario `wander`
 ; ends after walking and turning from ray-q1's pose. Drawn whole here, its picture is the
 ; one `wander` must have built up a few changed columns at a time.
 GAME_MAP = map_box
-START_X = $0933
-START_Y = $09D7
-START_ANGLE = $C4
+START_X = $092D
+START_Y = $09C1
+START_ANGLE = $C2
 
         .include "../../src/hw.s"
         .include "../../src/tables.s"
@@ -12,3 +12,4 @@ START_ANGLE = $C4
         .include "../../src/engine.s"
         .include "../../src/view.s"
         .include "../../src/cast.s"
+        .include "../../out/strips.s"     ; the wall strips (tools/tables.py)

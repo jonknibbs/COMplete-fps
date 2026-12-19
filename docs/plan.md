@@ -38,7 +38,8 @@ is about writing fewer bytes, or not with the CPU.
 
 ## Milestone 1: fast columns (done)
 
-**What won: DMA wall strips, drawing only what changed.** The CPU can't write a full screen
+**What won: DMA wall strips, drawing only what changed.** (Textured walls, below, changed
+the strips and what counts as a change.) The CPU can't write a full screen
 in under a frame (`mov (rr2)+, r0` is 13 cycles, `mov n(rr2), r0` 11: 8000 bytes is 88k at
 best), so the CPU writes no pixels. The strips' image bank (cart banks `$24-$25`, made by
 `tools/tables.py`) holds, for every half-height 0-80, two identical lines: a 160-row column
@@ -116,15 +117,63 @@ if that matters: the per-ray setup (two `frac`s for the first crossings, about 1
 cycles), fewer rays (a narrower view with a HUD), or casting half the rays a frame while
 turning.
 
+## Textured walls (done)
+
+Each wall type (a map cell's value, 1-9) has a texture, `art/wall<type>.txt`: 8 texel
+columns by 16 rows in the four pens, drawn as the light side shows it; the dark side (y
+sides) is each pen one darker, so shading no longer goes through DMPL and the floor's pen 1
+is never remapped. Two so far: brick (1, `#` in maps) and a riveted panel (2).
+
+- **Strips:** one per wall type, side, half-height (1-127) and texel column (0-7), as two
+  identical lines (the ray's two screen columns): 16 heights an image bank, 8 image banks
+  a texture side, 128 KiB. Two types make the cart 1M (banks `$20-$65`). They are far too
+  big for assembly text, so `tools/tables.py` writes them as binary files in `out/strips/`
+  (not committed; remade when the script or the art changes, before every build) and
+  `out/strips.s`, which places them by absolute path, because gcs reads `.incbin` files
+  from the entry file's folder. Each entry file includes `out/strips.s` by its own path.
+  The icon moved to an image bank of its own, `$24`.
+- **Taller walls:** half-heights now run to 127 (a new table, `hh_close`, for distances
+  under a cell). A wall taller than the screen shows the middle of its texture, magnified,
+  instead of squeezing the whole texture into the column. Under 0.68 cells it is clamped.
+- **The texel column:** where along the face the ray hit is the player's fraction on the
+  other axis, plus or minus d * |sin| (or |cos|) of the ray's angle (`along`: two `mult`s,
+  low byte only). Its top 3 bits are the column, turned round on faces seen looking -x or
+  +y, so every face reads left to right. It goes, with the wall type, into `texcols`.
+- **Drawing:** a textured wall changes all through when its height changes, so a column
+  whose `heights` or `texcols` byte differs gets the span either wall covers copied; the
+  ceiling and floor beyond both never change. Each page keeps both bytes per column.
+- **Input by tick:** `tick_irq` now samples the buttons on every Timer1 tick into a ring
+  (`pads`), and `update` reads the sample for the tick it runs. Before, a slower frame
+  changed which ticks saw a press, so `turn`, `walk` and `slide` moved by a tick whenever
+  the frame time did (as this change's slower frames showed); now they depend on Timer1
+  alone, checked by adding 20k and 60k cycles a frame.
+
+**Measured** (`gc-cli profile`, 2026-12-19, start pose, cycles a drawn frame):
+
+| Moving | `cast` | `draw` | `draw`, `--dma-timing` | draws a second |
+|---|---|---|---|---|
+| Standing | skipped | 8.6k | 8.6k | 59.7 |
+| Turning right | 93.7k | 42.0k | 66.5k | 29.9 |
+| Walking and turning | 89.4k | 41.1k | 68.3k | 29.9 |
+
+Texturing costs about 250 cycles a ray in `cast` (the hit's sin and cos, `along`, the
+column) and doubles the column pass, so a moving view takes two frames, every frame: a
+steady 30 a second, against 40-50 untextured. With the DMA's estimated hardware cost it
+still fits in two frames. To win back 60 while moving would need `cast` and `draw`
+together under one frame (now about 135k): fewer rays, or a smaller view.
+
+**Tests:** the `ray-*` scenarios, `boot`, `walk` and `wander` assert `texcols` from the
+model as well as `heights`; `ray-grid` catches a face read the wrong way round, and
+`wander` against `redraw` a column not redrawn when only its texel column changes.
+
 ## Later
 
-Doors; textured walls (4 shades suits simple patterns: more strips per half-height, a
-column of texture each, by DMA); wall types from the map's values (1-9 are walls, all
-alike so far); sprites (billboarded, clipped against `heights`); a HUD; a release cart
-name; sound; faster casting (above).
+Doors; more wall types (each 128 KiB a side: a 2M cart holds about 6); sprites
+(billboarded, clipped against `heights`); a HUD; a release cart name; sound; faster
+casting (above).
 
 Done: the menu icon, `art/icon.txt` (64x64 characters, one per pixel), packed by
-`tools/tables.py` into lines 192-255 of the strips' image bank and named by `.icon` in
+`tools/tables.py` into an image bank of its own (`$24`) and named by `.icon` in
 `src/engine.s`. The BIOS shows it only on the chooser it draws when two carts are in
 (with one, Cartridge launches the game at once): `gc-cli run --cart out/raycaster.tgc
 --cart2 OTHER.tgc --frames 1000 --tap 700:30:40:30 --screenshot x.png` shows it, under

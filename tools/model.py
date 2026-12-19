@@ -6,10 +6,11 @@ for a map and a pose, for scenarios to assert.
     python tools/model.py box 0880 0880 00 --walk 40       # walk 40 ticks forward first
     python tools/model.py box 0880 0880 00 --walk 40 --back   # or back
 
-Prints the pose and the 100 `heights` bytes as one hex string (a scenario's
-`ram = ["@heights=..."]`).
-A byte is the half-height in pixels (bits 0-6) and the shade (bit 7: the ray hit a
-y-side, a wall face running east-west). The steps follow `cast` in src/cast.s line by line.
+Prints the pose, then the 100 `heights` bytes and the 100 `texcols` bytes, each as one hex
+string (a scenario's `ram = ["@heights=...", "@texcols=..."]`). A `heights` byte is the
+half-height in pixels (bits 0-6) and the shade (bit 7: the ray hit a y-side, a wall face
+running east-west); a `texcols` byte the texel column (bits 0-2) and the wall's type less 1
+(bits 3-6). The steps follow `cast` in src/cast.s line by line.
 """
 
 import sys
@@ -17,6 +18,7 @@ import sys
 import tables as T
 
 SEC = T.sec_table()
+SIN = T.sin_table()
 OFS = T.ray_ofs()
 K = T.ray_k()
 
@@ -31,22 +33,27 @@ def side_pos(delta: int, f: int) -> int:
     return delta if f == 0 else frac(delta, f)
 
 
-def cast_ray(cells: list[int], px: int, py: int, pa: int, i: int) -> int:
+def along(d: int, s: int) -> int:
+    """`along`: the low byte of d * s / 256, as lo(hi(d) * s) + hi(lo(d) * s)."""
+    return (((d >> 8) * s) + (((d & 0xFF) * s) >> 8)) & 0xFF
+
+
+def cast_ray(cells: list[int], px: int, py: int, pa: int, i: int) -> tuple[int, int]:
     ra = (pa * 8 + OFS[i]) & 0xFFFF
     q, r = (ra >> 9) & 3, ra & 511
     fx, fy = px & 0xFF, py & 0xFF
     fxn, fyn = -fx & 0xFF, -fy & 0xFF
     if q == 0:
-        dx, dy = SEC[r], SEC[512 - r]
+        dx, dy, sin, cos = SEC[r], SEC[512 - r], SIN[r], SIN[512 - r]
         sx, sy, step_x, step_y = side_pos(dx, fxn), side_pos(dy, fyn), 1, 16
     elif q == 1:
-        dx, dy = SEC[512 - r], SEC[r]
+        dx, dy, sin, cos = SEC[512 - r], SEC[r], SIN[512 - r], SIN[r]
         sx, sy, step_x, step_y = frac(dx, fx), side_pos(dy, fyn), -1, 16
     elif q == 2:
-        dx, dy = SEC[r], SEC[512 - r]
+        dx, dy, sin, cos = SEC[r], SEC[512 - r], SIN[r], SIN[512 - r]
         sx, sy, step_x, step_y = frac(dx, fx), frac(dy, fy), -1, -16
     else:
-        dx, dy = SEC[512 - r], SEC[r]
+        dx, dy, sin, cos = SEC[512 - r], SEC[r], SIN[512 - r], SIN[r]
         sx, sy, step_x, step_y = side_pos(dx, fxn), frac(dy, fy), 1, -16
     idx = ((py >> 8) << 4) | (px >> 8)
     while True:
@@ -55,17 +62,24 @@ def cast_ray(cells: list[int], px: int, py: int, pa: int, i: int) -> int:
             idx += step_x
             if cells[idx & 0xFF]:
                 d, shade = sx - dx, 0
+                f = (fy + (along(d, sin) if step_y > 0 else -along(d, sin))) & 0xFF
+                if step_x < 0:
+                    f = 255 - f
                 break
         else:
             sy += dy
             idx += step_y
             if cells[idx & 0xFF]:
                 d, shade = sy - dy, 0x80
+                f = (fx + (along(d, cos) if step_x > 0 else -along(d, cos))) & 0xFF
+                if step_y > 0:
+                    f = 255 - f
                 break
         assert 0 <= idx < 256 and sx < 0x10000 and sy < 0x10000, "the ray left the map"
+    texcol = (f >> 5) | ((cells[idx & 0xFF] - 1) << 3)
     if K[i]:
         d = (d - frac(d, K[i])) & 0xFFFF
-    return T.hh_of(d) | shade
+    return T.hh_of(d) | shade, texcol
 
 
 def walk(cells: list[int], px: int, py: int, a: int) -> tuple[int, int]:
@@ -90,8 +104,10 @@ def walk(cells: list[int], px: int, py: int, a: int) -> tuple[int, int]:
     return px, py
 
 
-def cast(cells: list[int], px: int, py: int, pa: int) -> list[int]:
-    return [cast_ray(cells, px, py, pa, i) for i in range(T.RAYS)]
+def cast(cells: list[int], px: int, py: int, pa: int) -> tuple[list[int], list[int]]:
+    """The `heights` and `texcols` bytes for a pose."""
+    rays = [cast_ray(cells, px, py, pa, i) for i in range(T.RAYS)]
+    return [h for h, _ in rays], [t for _, t in rays]
 
 
 def view(heights: list[int], rows: int = 20) -> str:
@@ -101,7 +117,7 @@ def view(heights: list[int], rows: int = 20) -> str:
         y = row * 160 // rows + 160 // rows // 2
         line = ""
         for h in heights:
-            hh = h & 0x7F
+            hh = min(h & 0x7F, T.MAX_HALF)
             if y < T.HORIZON - hh:
                 line += " "
             elif y < T.HORIZON + hh:
@@ -128,9 +144,10 @@ def main() -> int:
         a = (pa + 128) & 0xFF if "--back" in sys.argv else pa
         for _ in range(ticks):
             px, py = walk(maps[name], px, py, a)
-    hs = cast(maps[name], px, py, pa)
+    hs, ts = cast(maps[name], px, py, pa)
     print(f"px={px:04X} py={py:04X} pa={pa:02X}")
     print("".join(f"{h:02X}" for h in hs))
+    print("".join(f"{t:02X}" for t in ts))
     if "--view" in sys.argv:
         print(view(hs))
     return 0

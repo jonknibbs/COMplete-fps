@@ -12,3 +12,4 @@ START_ANGLE = $20
         .include "../../src/engine.s"
         .include "../../src/view.s"
         .include "../../src/cast.s"
+        .include "../../out/strips.s"     ; the wall strips (tools/tables.py)

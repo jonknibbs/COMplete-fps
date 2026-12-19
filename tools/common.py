@@ -44,7 +44,10 @@ def cart_for(source: Path) -> Path:
 
 
 def build(source: Path) -> tuple[Path, str | None]:
-    """Assemble `source` and check its header. Returns the cart and an error line, if any."""
+    """Make the wall strips if they are stale (tools/tables.py), assemble `source` and check
+    its header. Returns the cart and an error line, if any."""
+    import tables
+    tables.ensure_strips()
     cart = cart_for(source)
     cart.parent.mkdir(parents=True, exist_ok=True)
     r = subprocess.run([GCS, "asm", source, "-o", cart], capture_output=True, text=True)

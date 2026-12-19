@@ -55,6 +55,38 @@
         jmp hit_y
         .endm
 
+; |sin ra| and |cos ra| (0.8) from sin_table at index registers si and ci, into r8 and r9.
+        .macro trig si, ci
+        mov r0, sin_table + 1(\si)
+        mov r8, r0
+        mov r0, sin_table + 1(\ci)
+        mov r9, r0
+        .endm
+
+; Ready the walk: r2 = |sin ra|, r3 = |cos ra|, r1 = which way the ray steps (bit 0: +x,
+; bit 1: +y), rr8 = the player's cell. The hit reads all of these.
+        .macro ready flags
+        mov r2, r8
+        mov r3, r9
+        mov r1, #\flags
+        clr r8
+        mov r0, pidx
+        mov r9, r0
+        .endm
+
+; The low byte of d * s / 256, d in rr4 and s in register \s, into r13: how far the ray
+; has gone along the other axis, in 256ths of a cell (whole cells don't matter). Uses
+; rr10, rr12.
+        .macro along s
+        clr r10
+        mov r11, r5
+        mult rr10, \s
+        clr r12
+        mov r13, r4
+        mult rr12, \s
+        add r13, r10
+        .endm
+
 ; Cast every ray into `heights`, unless the player hasn't moved or turned since the last
 ; cast. Changes every register.
 cast:   movw rr0, px            ; the pose, against the last cast's
@@ -104,11 +136,8 @@ cast_ray:
         srl r1
         and r1, #6
         and r2, #3              ; rr2 = 2r, rr6 = 2 (512 - r): offsets into sec_table
-        movw rr6, #1024
+        movw rr6, #1024         ;   and sin_table
         subw rr6, rr2
-        clr r8                  ; rr8 = the player's cell
-        mov r0, pidx
-        mov r9, r0
         jmp @quadrants(r1)
 
 quadrants:
@@ -117,63 +146,104 @@ quadrants:
 ; 0-90 degrees: +x, +y. deltaX = sec r, deltaY = csc r.
 quad0:  movw rr10, sec_table(rr2)
         movw rr12, sec_table(rr6)
+        trig rr2, rr6
         mov r1, fxn
         side_pos rr4, r4, r5, r10, r11, rr10
         mov r1, fyn
         side_pos rr6, r6, r7, r12, r13, rr12
+        ready 3
         dda 1, 16
 
 ; 90-180: -x, +y. deltaX = csc r, deltaY = sec r.
 quad1:  movw rr10, sec_table(rr6)
         movw rr12, sec_table(rr2)
+        trig rr6, rr2
         mov r1, fx
         frac rr4, r4, r5, r10, r11
         mov r1, fyn
         side_pos rr6, r6, r7, r12, r13, rr12
+        ready 2
         dda $FF, 16
 
 ; 180-270: -x, -y. deltaX = sec r, deltaY = csc r.
 quad2:  movw rr10, sec_table(rr2)
         movw rr12, sec_table(rr6)
+        trig rr2, rr6
         mov r1, fx
         frac rr4, r4, r5, r10, r11
         mov r1, fy
         frac rr6, r6, r7, r12, r13
+        ready 0
         dda $FF, $F0
 
 ; 270-360: +x, -y. deltaX = csc r, deltaY = sec r.
 quad3:  movw rr10, sec_table(rr6)
         movw rr12, sec_table(rr2)
+        trig rr6, rr2
         mov r1, fxn
         side_pos rr4, r4, r5, r10, r11, rr10
         mov r1, fy
         frac rr6, r6, r7, r12, r13
+        ready 1
         dda 1, $F0
 
 ; The ray hit an x side (a north-south face, light) at sideX - deltaX, or a y side (an
-; east-west face, dark) at sideY - deltaY: the distance along the ray into rr4 and the
-; shade into r8. Make the distance perpendicular to the view (d - d * k / 256, k from
-; ray_k): the fisheye fix. (Fixing the half-height instead, with one multiply, saves 4% of
-; a frame but rounds flat walls into steps.)
+; east-west face, dark) at sideY - deltaY: the distance along the ray into rr4, the wall's
+; type into r7. Where along the face it hit is the player's fraction on the other axis
+; plus or minus d * |sin| (or |cos|): its top 3 bits are the texel column, turned round
+; (255 - f) on the faces seen looking -x or +y, so every face reads left to right. The
+; texel column and type go into r9 (`texcols`), the shade into r8.
 hit_x:  subw rr4, rr10
-        clr r8
-        br perp
+        mov r7, GAME_MAP(rr8)
+        along r2                ; y moves d * |sin ra|
+        mov r0, fy
+        bbc r1, #1, .north
+        add r0, r13
+        br .face
+.north: sub r0, r13
+.face:  bbs r1, #0, .shade      ; looking +x: as it is
+        com r0
+.shade: clr r8
+        br texel
 hit_y:  subw rr6, rr12
         movw rr4, rr6
-        mov r8, #$80
+        mov r7, GAME_MAP(rr8)
+        along r3                ; x moves d * |cos ra|
+        mov r0, fx
+        bbc r1, #0, .west
+        add r0, r13
+        br .face
+.west:  sub r0, r13
+.face:  bbc r1, #1, .shade      ; looking -y: as it is
+        com r0
+.shade: mov r8, #$80
+texel:  swap r0                 ; u = f >> 5
+        srl r0
+        and r0, #7
+        dec r7                  ; | (type - 1) << 3
+        sll r7
+        sll r7
+        sll r7
+        or r0, r7
+        mov r9, r0
+
+; Make the distance perpendicular to the view (d - d * k / 256, k from ray_k): the fisheye
+; fix. (Fixing the half-height instead, with one multiply, saves 4% of a frame but rounds
+; flat walls into steps.)
 perp:   mov r1, ray_k(rr14)
         cmp r1, #0
         br z, hh_lookup
         frac rr6, r6, r7, r4, r5
         subw rr4, rr6
 
-; The half-height for distance rr4 (8.8) into r0, from three tables by range: under 1
-; cell the wall fills the column; [1, 4) cells by 1/64ths (hh_near), [4, 16) by 1/16ths
-; (hh_far), [16, 64) by 1/4ths (hh_far2); beyond, 1.
+; The half-height for distance rr4 (8.8) into r0, from four tables by range: under 1
+; cell by 1/256ths (hh_close), [1, 4) cells by 1/64ths (hh_near), [4, 16) by 1/16ths
+; (hh_far), [16, 64) by 1/4ths (hh_far2); beyond, 1. At most MAX_H (127): a wall taller
+; than the screen shows the middle of its texture.
 hh_lookup:
         cmp r4, #0
         br nz, .near
-        mov r0, #MAX_HALF
+        mov r0, hh_close(rr4)
         br store
 .near:  cmp r4, #4
         br nc, .far
@@ -209,9 +279,12 @@ hh_lookup:
 .beyond:
         mov r0, #1
 
-; Store the half-height r0 and shade r8 as this ray's `heights` byte; on to the next ray.
+; Store the half-height r0 and shade r8 as this ray's `heights` byte, r9 as its `texcols`
+; byte; on to the next ray.
 store:  or r0, r8
         mov heights(rr14), r0
+        mov r0, r9
+        mov texcols(rr14), r0
         inc r15
         cmp r15, #RAYS
         jmp nz, cast_ray

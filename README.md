@@ -3,11 +3,12 @@
 An experiment: a first-person ray caster for the Tiger Game.com, written in SM8521 assembly
 and built with [Game.com Studio](https://github.com/jonknibbs/gc-complete-studio)'s assembler, `gcs asm`.
 
-Status: milestones 0-3 done. The cart casts 100 rays a frame through a 16x16 map (a DDA
-in 8.8 fixed point, no fisheye), draws the walls with the DMA blitter from precomputed
-strips, copying only the rows that changed, and walks the player around with the D-pad,
-sliding along walls. It runs at 60 frames a second standing still and 40-50 while moving,
-in the emulator. See `docs/plan.md` for the design, the measurements and what comes next.
+Status: milestones 0-3 done, and textured walls. The cart casts 100 rays a frame through a
+16x16 map (a DDA in 8.8 fixed point, no fisheye) and draws the walls with the DMA blitter
+from precomputed textured strips (brick and riveted panels), copying only the columns that
+changed; the D-pad walks the player around, sliding along walls. It runs at 60 frames a
+second standing still and a steady 30 while moving, in the emulator. See `docs/plan.md`
+for the design, the measurements and what comes next.
 
 Controls: Left and Right turn, Up and Down walk.
 
@@ -20,7 +21,7 @@ to use others.
 
 ```
 python tools/check.py      # builds out/raycaster.tgc and runs the tests
-python tools/tables.py     # after changing tools/tables.py or a map in maps/
+python tools/tables.py     # after changing tools/tables.py, a map in maps/ or the art in art/
 ```
 
 ## Licence

@@ -3,8 +3,8 @@
 
         .title "RAYCAST"        ; the name on the BIOS menu (9 characters at most)
         .program_id 0           ; no save record (yet)
-        .chip 256K              ; the smallest cart: 32 banks of 8 KiB
-        .icon ICON_BANK, ICON_X, ICON_Y ; the picture on the BIOS's cart chooser (art/icon.txt)
+        .icon ICON_BANK, 0, 0   ; the picture on the BIOS's cart chooser (art/icon.txt)
+                                ; (.chip is in tables.s: the strips decide the size)
 
 ; The BIOS maps the header's bank ($20) at MMU2, 4000-5FFF, and calls 4020 with a message in
 ; r2: 0 is run. Return from anything else (3, init, comes at power-on and at launch).
@@ -40,7 +40,7 @@ start:  di
         movw rr0, #drawn0       ; neither page's columns are known yet: draw them whole
         mov r2, #$FF
 .unk:   mov (rr0)+, r2
-        cmpw rr0, #drawn1 + RAYS
+        cmpw rr0, #drawn1 + 2 * RAYS
         br nz, .unk
         bclr LCDC, #6           ; show page 0 and draw on page 1 first
         mov r0, #1
@@ -60,7 +60,8 @@ main:   mov r0, ticks
         mov r2, #MAX_CATCH_UP   ; too far behind: drop the rest
         mov r1, r0
         sub r1, r2
-.run:   add r1, r2
+.run:   mov tick_now, r1        ; the last tick run: update runs the ones after it
+        add r1, r2
         mov done_ticks, r1
         mov due, r2
 .tick:  call update
@@ -84,12 +85,23 @@ main:   mov r0, ticks
         movw draws, rr0
         br main
 
-; Timer1, through the BIOS's stub, which has switched to register bank $38 (so r0 here is
-; not the main loop's r0) and saved MMU2. It must sit in 4000-5FFF: the stub maps only MMU2.
+; Timer1, through the BIOS's stub, which has switched to register bank $38 (so r0-r3 here
+; are not the main loop's) and saved MMU2. It must sit in 4000-5FFF: the stub maps only
+; MMU2. It counts the tick and samples the buttons for it into pads[tick % 8], so the
+; logic sees each tick's buttons however late the main loop runs it.
 tick_irq:
         mov r0, ticks
         inc r0
         mov ticks, r0
+        clr r2
+        mov r3, r0
+        and r3, #PAD_RING - 1
+        mov P1, #$FF
+        mov P2, #$7F
+        mov r0, P0
+        com r0
+        mov P2, #$FF
+        mov pads(rr2), r0
         jmp IRQ_TAIL
 
 ; Wait for the LCD's vblank request (IR0 bit 0), or 2 ticks if it never comes.
@@ -103,13 +115,16 @@ wait_vblank:
         br nz, .w
 .done:  ret
 
-; The buttons into `pad` (held) and `pad_new` (pressed since the last tick), 1 = pressed.
+; The next tick's buttons (tick_now + 1, as tick_irq sampled them) into `pad` (held) and
+; `pad_new` (pressed since the last tick), 1 = pressed.
 read_input:
-        mov P1, #$FF
-        mov P2, #$7F
-        mov r0, P0
-        com r0
-        mov P2, #$FF
+        mov r0, tick_now
+        inc r0
+        mov tick_now, r0
+        clr r2
+        mov r3, r0
+        and r3, #PAD_RING - 1
+        mov r0, pads(rr2)
         mov r3, pad
         com r3
         and r3, r0
