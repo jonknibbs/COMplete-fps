@@ -1,13 +1,15 @@
 ; The HUD: a bar of HUD_H rows under the view, with the map (a pixel a cell, the player a
 ; white dot), the way the player faces (N, NE, E ...), their health (a bar HP_MAX pixels
-; long), their rounds (an icon and two digits), and "A:OPEN" when a shut door is in the
-; cell ahead, in the rounds' place. Every part is a piece of one image bank (HUD_IMAGE, made by
+; long), their rounds (an icon and two digits), a key's icon when they hold one, and "A:OPEN"
+; when a shut door is in the cell ahead ("LOCKED" if it is locked and they have no key), in
+; the rounds' place. Every part is a piece of one image bank (HUD_IMAGE, made by
 ; tools/tables.py), copied to the back page when what it shows differs from what that page
-; holds (`hud0`, `hud1`: the heading, the prompt, the player's cell, the health, the rounds;
-; $FF: not drawn yet).
+; holds (`hud0`, `hud1`: the heading, the prompt, the player's cell, the health, the rounds,
+; the keys; $FF: not drawn yet).
 
 ; What the HUD shows now, into hud_dir (0 east, 1 south-east ... 6 north, 7 north-east),
-; hud_door (1: show the prompt) and hud_cell (the player's cell, y * 16 + x).
+; hud_door (1: show the prompt, 2: "LOCKED", a locked door and no key) and hud_cell (the
+; player's cell, y * 16 + x).
 hud_state:
         mov r0, pa              ; the nearest eighth: (pa + 16) / 32
         add r0, #16
@@ -29,6 +31,12 @@ hud_state:
         cmp r0, #2
         br z, .set              ; open
         mov r6, #1
+        call lock_of            ; locked, and no key: "LOCKED"
+        br z, .set
+        mov r0, keys
+        cmp r0, #0
+        br nz, .set
+        mov r6, #2
 .set:   mov hud_door, r6
         ret
 
@@ -68,18 +76,22 @@ hud:    movw rr12, #hud0
         cmp r0, r1
         br z, .cell
         mov 1(rr12), r0
-        mov r2, #PROMPT_W       ; the prompt at lines 0 .., or the rounds' place at PROMPT_W ..
-        cmp r0, #0
+        mov r2, #PROMPT_W       ; the prompt at lines 0 .., "LOCKED" at 2 * PROMPT_W .., or the
+        cmp r0, #0              ;   rounds' place at PROMPT_W ..
         br z, .off
         clr r2
+        cmp r0, #1
+        br z, .off
+        mov r2, #2 * PROMPT_W
 .off:   mov r3, #HUD_PROMPT_ROW
         mov r4, #PROMPT_W - 1
         mov r5, #HUD_H - 1
         mov r6, #PROMPT_X
         mov r7, #HUD_Y
         call blit
-        mov r0, #$FF            ; the count, under it or not, to draw again
+        mov r0, #$FF            ; the count and key, under it or not, to draw again
         mov 4(rr12), r0
+        mov 5(rr12), r0
 .cell:  mov r0, hud_cell
         mov r1, 2(rr12)
         cmp r0, r1
@@ -118,13 +130,13 @@ hud:    movw rr12, #hud0
         mov r6, #HP_X
         mov r7, #HUD_Y
         call blit
-.ammo:  mov r0, hud_door        ; the rounds, unless the prompt is there
+.ammo:  mov r0, hud_door        ; the rounds and key, unless the prompt is there
         cmp r0, #0
-        br nz, .done
+        jmp nz, .done
         mov r0, ammo
         mov r1, 4(rr12)
         cmp r0, r1
-        br z, .done
+        br z, .key
         mov 4(rr12), r0
         clr r1                  ; r1 = tens, r0 = ones
 .ten:   cmp r0, #10
@@ -141,6 +153,21 @@ hud:    movw rr12, #hud0
         pop r1
         mov r6, #AMMO_X + 12
         call digit
+.key:   mov r0, keys            ; the key's icon, or none
+        mov r1, 5(rr12)
+        cmp r0, r1
+        br z, .done
+        mov 5(rr12), r0
+        mov r2, #HUD_KEY_LINE + 16
+        cmp r0, #0
+        br z, .k
+        mov r2, #HUD_KEY_LINE
+.k:     mov r3, #HUD_DIGIT_ROW
+        mov r4, #15
+        mov r5, #HUD_H - 1
+        mov r6, #KEY_X
+        mov r7, #HUD_Y
+        call blit
 .done:  ret
 
 ; Digit r1 (10: a blank) at screen column r6 of the HUD. Uses r2-r5, r7.

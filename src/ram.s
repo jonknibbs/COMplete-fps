@@ -20,7 +20,7 @@ sproj:       .ds 4 * MAX_SPRITES ;   by sprite, its half-height (0: not seen), f
                                 ;   the ray after its last, and its first ray's place in it
 sorder:      .ds MAX_SPRITES    ;   the sprites far to near: the order they are drawn in
 hud_dir:     .ds 1              ; the HUD (src/hud.s): the heading (0 east .. 6 north, 7 NE),
-hud_door:    .ds 1              ;   1 when it prompts "A:OPEN",
+hud_door:    .ds 1              ;   1 when it prompts "A:OPEN", 2 "LOCKED",
 hud_cell:    .ds 1              ;   and the player's cell on its map (y * 16 + x)
 
 ; --- the loop
@@ -102,9 +102,11 @@ mstep:       .ds 1              ; 1: the monster being moved has moved this tick
 hp:          .ds 1              ; the player's health, 0-HP_MAX
 kills:       .ds 1              ; monsters killed (mod 256)
 ammo:        .ds 1              ; the player's rounds, 0-AMMO_MAX
+keys:        .ds 1              ; keys the player holds (each opens every locked door)
+locks:       .ds 1              ; the doors still locked: bit n, door n (MAP_LOCKS at the start)
 
-hud0:        .ds 5              ; and the HUD's hud_dir, hud_door, hud_cell, hp, ammo ($FF:
-hud1:        .ds 5              ;   not drawn)
+hud0:        .ds 6              ; and the HUD's hud_dir, hud_door, hud_cell, hp, ammo, keys
+hud1:        .ds 6              ;   ($FF: not drawn)
 ram_end:
         .if ram_end > $F800
         .error "out of the game's RAM (F400-F7FF)"

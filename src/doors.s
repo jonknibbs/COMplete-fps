@@ -37,13 +37,27 @@ door_ahead:
         cmp r0, #$FF            ; (clears Z)
 .none:  ret
 
-; A opens the door ahead (with its slide sound; open, it waits its whole time again); then
+; A opens the door ahead (with its slide sound; open, it waits its whole time again); a
+; locked one only with a key, which unlocks it for good (else it rattles, SFX_LOCKED); then
 ; every door moves one tick on, with a clunk when it stops.
 doors:  mov r0, pad_new
         bbc r0, #PAD_A, .tick
         call door_ahead
         br z, .tick
-        mov r0, dmove(rr8)
+        call lock_of            ; locked: a key unlocks it for good, or it rattles
+        br z, .free
+        mov r0, keys
+        cmp r0, #0
+        br nz, .unlock
+        mov r0, #SFX_LOCKED
+        call play_sfx
+        br .tick
+.unlock:
+        mov r0, locks
+        com r1
+        and r0, r1
+        mov locks, r0
+.free:  mov r0, dmove(rr8)
         cmp r0, #1
         br z, .tick             ; opening already
         cmp r0, #2
@@ -127,6 +141,19 @@ doors:  mov r0, pad_new
         mov r0, #SFX_CLUNK
         call play_sfx
         jmp .next
+
+; Z clear when door r9 is still locked (`locks`); r1 its bit. Uses r0, r1.
+lock_of:
+        mov r1, #1
+        mov r0, r9
+.shift: cmp r0, #0
+        br z, .bit
+        sll r1
+        dec r0
+        br .shift
+.bit:   mov r0, locks
+        and r0, r1
+        ret
 
 ; Make the next frame cast again, though the player hasn't moved. Uses rr0.
 recast: movw rr0, #$FFFF

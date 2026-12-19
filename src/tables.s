@@ -17,7 +17,7 @@ DOOR_TYPE = 3                  ;   then the door's (art/door.txt)
 TEX_IMAGE = $13                ; DMBR of the first strips: type 1's light side;
 SET_BANKS = 8                  ;   each side takes SET_BANKS image banks, 16 heights each
 ICON_BANK = $24               ; the menu icon (art/icon.txt): its cart bank
-SPR_IMAGE = $43                ; DMBR of the first sprite strips (type 1),
+SPR_IMAGE = $3B                ; DMBR of the first sprite strips (type 1),
                                 ;   SET_BANKS image banks a type
 SPR_W = 8                      ; sprite art columns
 MAX_SPRITES = 8                ; sprites in a map, at most
@@ -56,7 +56,11 @@ MON_DAMAGE = 6                  ; a blow's damage
 PICK_TYPE = 7                  ; the pickups' sprite types: a health pack,
 PICK_AMMO = 8                  ;   a box of ammunition
 PICK_H = 95                    ; their half-heights' largest (drawn no nearer)
+PICK_KEY = 9                   ;   a key
 PICK_REACH = $A0              ; taken this near on both axes
+MAP_LOCKS = 542               ; a map's locked doors (bit n: door n)
+HUD_KEY_LINE = 132              ; the HUD's key icon (16 lines; 16 more: none)
+KEY_X = 164                    ;   and its screen column
 HEAL = 15                       ; a health pack's health
 AMMO_BOX = 8                    ; a box's rounds
 AMMO_MAX = 99                   ; rounds at most
@@ -67,7 +71,7 @@ DOOR_CELL = $80               ; a door's cell value: DOOR_CELL + its number
 DOOR_STEP = 8                  ; how far a door slides a tick, 1/256 cells
 DOOR_WAIT = 180                ; ticks a door stays open
 
-        .chip 2M               ; banks $20-$FD
+        .chip 2M               ; banks $20-$F9
 
         .bank $21               ; mapped at MMU3 by `start`
         .org $6000
@@ -460,7 +464,8 @@ map_box:
         .db 2
         .db 8, 6, 1
         .db 10, 7, 2
-        .ds 24, 0
+        .ds 23, 0
+        .db $00                  ; its locked doors (bit n: door n)
         .db 0                   ; its minimap's line in the HUD image
 ;; the doors: a count, then each one's cell (y * 16 + x)
         .db 0
@@ -502,7 +507,8 @@ map_hall:
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
 ;; the sprites: a count, then x, y (cells) and type for each
         .db 0
-        .ds 30, 0
+        .ds 29, 0
+        .db $00                  ; its locked doors (bit n: door n)
         .db 16                   ; its minimap's line in the HUD image
 ;; the doors: a count, then each one's cell (y * 16 + x)
         .db 1
@@ -549,7 +555,8 @@ map_lair:
         .db 8, 8, 3
         .db 2, 12, 7
         .db 2, 13, 8
-        .ds 18, 0
+        .ds 17, 0
+        .db $00                  ; its locked doors (bit n: door n)
         .db 32                   ; its minimap's line in the HUD image
 ;; the doors: a count, then each one's cell (y * 16 + x)
         .db 0
@@ -561,7 +568,7 @@ map_pack:
         .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
         .db $01, $00, $00, $00, $00, $00, $00, $80, $00, $00, $00, $00, $00, $00, $00, $01
         .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $01, $01, $81, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
         .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
         .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
         .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
@@ -578,7 +585,7 @@ map_pack:
         .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
         .db $01, $00, $00, $00, $00, $00, $00, $80, $00, $00, $00, $00, $00, $00, $00, $01
         .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $01, $01, $81, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
         .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
         .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
         .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
@@ -590,15 +597,18 @@ map_pack:
         .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
 ;; the sprites: a count, then x, y (cells) and type for each
-        .db 3
+        .db 4
         .db 12, 3, 3
         .db 8, 8, 3
         .db 11, 8, 3
-        .ds 21, 0
+        .db 3, 9, 9
+        .ds 17, 0
+        .db $02                  ; its locked doors (bit n: door n)
         .db 48                   ; its minimap's line in the HUD image
 ;; the doors: a count, then each one's cell (y * 16 + x)
-        .db 1
+        .db 2
         .db $37
+        .db $53
 
 ;; maps/start.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
 map_start:
@@ -644,8 +654,9 @@ map_start:
         .db 6, 7, 3
         .db 1, 12, 1
         .db 2, 12, 2
-        .db 13, 13, 7
-        .ds 6, 0
+        .db 13, 13, 9
+        .ds 5, 0
+        .db $01                  ; its locked doors (bit n: door n)
         .db 64                   ; its minimap's line in the HUD image
 ;; the doors: a count, then each one's cell (y * 16 + x)
         .db 1
@@ -654,7 +665,7 @@ map_start:
 ;; ---- by sprite type from 1: the DMBR of its first strips (each type's strips take
 ;; SET_BANKS image banks, a pickup's PICK_H / 16 + 1)
 spr_base:
-        .db $43, $4B, $53, $5B, $63, $6B, $73, $79
+        .db $3B, $43, $4B, $53, $5B, $63, $6B, $71, $77
 
 ;; ---- the music (music/theme.txt, src/music.s): a note is its length in ticks, then
 ;; its time constant (high byte first; 0: a rest). A length of 0: back to the start.

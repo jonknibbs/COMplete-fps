@@ -2,17 +2,19 @@
 ; (12.5, 3.5) (the gate cart: 0640 0380, facing east at the door): opened, the door lets it
 ; through, and it stops in the doorway. Below, two monsters in a line ahead of the pack
 ; cart's start (0280 0880, facing east), at (8.5, 8.5) and (11.5, 8.5): the second comes up
-; behind the first. Neither room sees into the other.
+; behind the first. Neither room sees into the other while the dividing wall's door at (3,
+; 5) is shut: it is locked, its key below at (3.5, 9.5) (the key cart: 0380 06C0, facing
+; north at the door).
 ################
 #......#.......#
 #......#.......#
 #......D....M..#
 #......#.......#
-################
+###L############
 #..............#
 #..............#
 #.......M..M...#
-#..............#
+#..K...........#
 #..............#
 #..............#
 #..............#

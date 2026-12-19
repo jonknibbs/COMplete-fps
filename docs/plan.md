@@ -368,13 +368,13 @@ fails.
 
 ## Smaller strips (next)
 
-The 2M cart is full: wall, door, sprite, monster and pickup strips reach bank `$FD`, with
-16 KiB to spare. A wall type takes 256 KiB and a sprite type 128 KiB, mostly waste:
+The 2M cart is full: wall, door, sprite, monster and pickup strips reach bank `$F9`, with
+48 KiB to spare. A wall type takes 256 KiB and a sprite type 128 KiB, mostly waste:
 
 - Every strip is a whole 160-row column, ceiling and floor included, though only the wall
   (2h rows, at most 144) differs from one strip to the next.
-- The dark side is a second copy, though DMPL could darken the light side as it is drawn
-  (`$F9`: each pen one darker), if the strip held no ceiling or floor pens to spoil.
+- The dark side is a second copy, though DMPL can darken the light side as it is drawn
+  (`PEN_DARK`, as the door's is now: see Keys), at a second DMA a column for the floor.
 - A strip uses 160 of its line's 256 pixels.
 
 **The plan:** strips hold only the visible wall, min(2h, 144) rows. Half-heights k and
@@ -394,7 +394,7 @@ If more is needed, only every other half-height above 72 (~36 KiB a side).
   and `sprites` in `src/view.s`. Not the ray caster or `tools/model.py`.
 - **Tests:** the pictures must not change by a pixel: `wander` against `redraw`, and every
   blessed hash, unchanged. A scenario for a shrinking wall's fill (ceiling and floor where
-  it was), and one for a dark side through DMPL.
+  it was); the dark door's pictures (`key`) already cover DMPL.
 
 ## Pickups (done)
 
@@ -426,14 +426,53 @@ to 40), `pickup-full` (a box left at 99 rounds, then taken at 98, held to 99), `
 (the count under the prompt, drawn again after), `sprites` (the start's eight sprites).
 Every check was tried against a broken copy of its code (15 ways) and fails.
 
+## Keys and locked doors (done)
+
+A map's `L` is a locked door and `K` a key (`art/key.txt`, pickup type `PICK_KEY`). A,
+facing a locked door, opens it only with a key, which unlocks it for good; without one it
+rattles (SFX_LOCKED 11) and the HUD's prompt reads "LOCKED" instead of "A:OPEN". A key is
+always taken, and kept: one opens every locked door (each map has one so far). On the
+first level the door into the north-east room is locked, its key in the south-east corner
+in place of a health pack.
+
+- **Maps:** a byte at `MAP_LOCKS` (+542), bit n for door n, the doors locked at the start;
+  `restart` copies it into `locks` and clears `keys`. `lock_of` (`src/doors.s`) tests a
+  door's bit, for A and for the HUD.
+- **HUD:** "LOCKED" is a third prompt line in the HUD's image, and the key an icon (16x7)
+  after the rounds, drawn while `keys` is not 0: a sixth byte of the pages' records, set
+  to $FF with the count's when a prompt covers them, so both come back after. The font
+  gained C, D, K and L.
+- **The door's dark side through DMPL:** to make room for the key's strips, the door no
+  longer has dark strips of its own: `draw` copies its light strip with DMPL `PEN_DARK`
+  ($F8: pens 1, 2, 3 to 2, 3, 3; pen 0, the ceiling's, which no texture uses, stays), then
+  the floor rows under it with the identity map, by a way of its own (`.door`), so the
+  walls' path gains only a compare. `tools/tables.py` refuses a texture that uses pen 0.
+  Doing the same for every wall cost 9% of the frame rate while turning (about twice the
+  DMA calls for a dark column), so the walls keep their dark strips. Pictures of the dark
+  door, close, far and sliding open, are the same pixel for pixel as from the old strips
+  (the key cart built at the last commit and now). The strips now end at bank `$F9`.
+- **RAM:** `keys`, `locks` and the records' sixth bytes: `ram_end` is `$F7E5`, 27 bytes
+  to spare. The tables' bank has 231 bytes left (the lock byte took a spare one in each map).
+
+**Measured** (`gc-cli profile`, 2026-12-19): turning on the start map, 139 frames drawn in
+the run against 140 before; the dark door costs a second DMA a column only while in view.
+
+**Tests:** `key` (the pack map, facing its locked door, door 1: "LOCKED" and a rattle, the
+door shut; walking back over the key, taken and shown; back at the door "A:OPEN", A
+unlocks and opens it; then the monsters kill the player, and the restart locks it again
+and takes the key back; two pictures blessed after looking, the dark door near and far).
+Every check was tried against a broken copy of its code (15 ways) and fails.
+`monster-pack` and `monster-door` share the map and still pass.
+
 ## Later
 
-More wall and sprite types, which need cart space first: the 2M cart is full to `$FD`
-(the walls' dark sides as their own strips are the most to win back, if the DMA's pen map
-could darken a strip); a second bank for maps; keys and locked doors; monsters that open
+More wall and sprite types, which need cart space first: the 2M cart is full to `$F9`
+(the walls' dark sides as their own strips are the most to win back: the pen map darkens
+the door's, but costs too much on every wall); a second bank for maps; monsters that open
 doors, and more kinds of them; a gun to see; doors set into the cell (Wolfenstein's) and
 door frames; a release cart name; more tunes (one a map); faster casting (above); a menu
-and level select; multiplayer co-op; an external level creator.
+and level select; multiplayer co-op; an external level creator; an option to show an FPS
+counter (draws a second, counted against Timer1 ticks, in the HUD).
 
 Done: the menu icon, `art/icon.txt` (64x64 characters, one per pixel), packed by
 `tools/tables.py` into an image bank of its own (`$24`) and named by `.icon` in

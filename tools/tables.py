@@ -19,15 +19,17 @@ this module, so the model and the cart read the same tables.
   see-through. A sprite is one cell wide and tall, like a wall.
 - 'M' is a monster: a sprite (empty to the rays and to walking: it moves) whose frames,
   art/monster1-4.txt, are the sprite types after the sprite<n>.txt ones (MON_TYPE ..).
-- '+' is a health pack and '*' a box of rounds: pickups, sprites (walked over) of types
-  PICK_TYPE and PICK_TYPE + 1 after the monster's (art/health.txt, art/ammo.txt), whose
+- '+' is a health pack, '*' a box of rounds and 'K' a key: pickups, sprites (walked over)
+  of types PICK_TYPE .. after the monster's (art/health.txt, ammo.txt, key.txt), whose
   strips stop at PICK_H to fit the cart (spr_base: each type's first image bank).
+- 'L' is a locked door: a door (as 'D') whose bit is set in the map's byte MAP_LOCKS.
 - The HUD's image is at cart banks $22-$23, but for one byte (SECURITY_GAP): gcs writes the
   BIOS's security check byte there.
 - Textures are art/wall<type>.txt, and the door's art/door.txt (its type: DOOR_TYPE, after
   the walls'): 16 rows of 8 characters, '.' '-' '+' '#' for pens
   0-3, as the wall's light side (x sides) shows it; the dark side (y sides) is each pen one
-  darker. Pen 0 is the ceiling's and pen 1 the floor's, so walls mostly use pens 1-3.
+  darker. The door has only its light side's strips: the DMA's pen map darkens them as
+  they copy (PEN_DARK), which costs a copy more a column, but the door is seldom in view. Pen 0 is the ceiling's and pen 1 the floor's, so walls mostly use pens 1-3.
 - The music is music/theme.txt: `tempo N` (ticks an eighth), then notes (A4, G#4, R for a
   rest) each with its length in eighths; it becomes `music` and channel 1's `music_wave`.
 - The menu icon is art/icon.txt: 64x64 characters, the same pens.
@@ -109,7 +111,7 @@ MON_DAMAGE = 6              # a blow's damage (not a factor of HP_MAX: the last 
 HP_MAX = 40                 # the player's health (the HUD's bar is as many pixels wide)
 
 # ---- pickups: '+' a health pack, '*' a box of ammunition, taken by walking over them
-PICK_ART = ("health", "ammo")   # art/health.txt, art/ammo.txt: sprite types after the monster's
+PICK_ART = ("health", "ammo", "key")    # art/<name>.txt: sprite types after the monster's
 PICK_SETS = 6               # their strips' image banks: half-heights 0-95 (the cart's last
 PICK_H = 16 * PICK_SETS - 1 #   banks); nearer, one is drawn at 95 (it lies on the floor, so
                             #   it is mostly below the view by then)
@@ -132,7 +134,8 @@ HUD_BAR_ROW = 0             # lines 0-199: the bar
 HUD_MINI_ROW = 16           # map k's minimap at lines 16k..16k+15
 HUD_DIR_ROW = 32            # heading d (0 east, 1 south-east ... 7 north-east) at lines DIR_W * d ..
 HUD_PROMPT_ROW = 48         # the prompt at lines 0 .., the ammunition's place (the bar and its
-                            #   icon) at lines PROMPT_W ..: the prompt covers the count
+                            #   icon) at lines PROMPT_W ..: the prompt covers the count (and
+                            #   the key); "LOCKED" at lines 2 * PROMPT_W ..
 HUD_DOT_ROW = 64            # line 0: the player's dot, pen 0
 HUD_HP_ROW = 80             # the health bar: lines 0..HP_MAX-1 full, HP_MAX..2*HP_MAX-1 empty
 HP_LABEL_X = 54             # "HP" on the bar (24 columns), then the health bar
@@ -141,6 +144,8 @@ HP_ROWS = (4, 12)           # the bar's rows in the HUD
 HP_PENS = (0, 2)            # its full part's pen and its empty part's
 HUD_DIGIT_ROW = 96          # digits 0-9 at lines 12d .. 12d+11, then a blank (line 120 ..)
 AMMO_X = PROMPT_X + 8       # the ammunition count's two digits (after its icon)
+HUD_KEY_LINE = 132          # the key's icon (16 lines) in the digits' row; lines 148 ..: none
+KEY_X = AMMO_X + 32         # its screen column, after the rounds
 HUD_BANK = 0x22             # the HUD's image bank (cart banks $22-$23, before the icon's)
 SECURITY_GAP = 0x1673       # left out of it: the BIOS's security check (program id 0) reads
                             #   the cart at header + $5673, and gcs writes its fix-up byte
@@ -159,6 +164,7 @@ DOOR_WAIT = 180             # ticks a door stays open (3 seconds)
 DOOR_CELL = 0x80            # a door's cell value: DOOR_CELL + its number
 MAP_DOORS = 544             # where a map's door list starts
 MAP_MINI = 543              # a map's byte saying which minimap (its line in the HUD image)
+MAP_LOCKS = 542             # and its locked doors (bit n: door n), after the sprites
 
 
 def rnd(x: float) -> int:
@@ -322,8 +328,12 @@ def walls() -> list[list[list[int]]]:
 
 
 def textures() -> list[list[list[int]]]:
-    """Every texture with strips, by type from 1: the walls, then the door (DOOR_TYPE)."""
-    return walls() + [read_art(ART / "door.txt", TEX_W, TEX_H)]
+    """Every texture with strips, by type from 1: the walls, then the door (DOOR_TYPE). None
+    uses pen 0: the dark side's pen map (PEN_DARK) keeps pen 0, for the ceiling's rows."""
+    out = walls() + [read_art(ART / "door.txt", TEX_W, TEX_H)]
+    if any(0 in row for tex in out for row in tex):
+        sys.exit("a wall or door texture uses pen 0 ('.'): the dark side can't darken it")
+    return out
 
 
 def door_type() -> int:
@@ -335,8 +345,9 @@ class Map:
     cells, type), row-major (index y * 16 + x)."""
 
     def __init__(self, cells: list[int], solid: list[int], sprites: list[tuple[int, int, int]],
-                 doors: list[int]):
+                 doors: list[int], locks: int = 0):
         self.cells, self.solid, self.sprites, self.doors = cells, solid, sprites, doors
+        self.locks = locks          # bit n: door n is locked (an 'L')
 
 
 def sprite_art() -> list[list[list[int]]]:
@@ -386,7 +397,7 @@ def load_maps() -> dict[str, Map]:
                 if ln.strip() and not ln.startswith(";")]
         if len(rows) != 16 or any(len(r) != 16 for r in rows):
             sys.exit(f"{path.name}: want 16 rows of 16 cells")
-        cells, solid, sprites, doors = [], [], [], []
+        cells, solid, sprites, doors, locks = [], [], [], [], 0
         for y, row in enumerate(rows):
             for x, ch in enumerate(row):
                 if "a" <= ch <= "i":
@@ -398,13 +409,15 @@ def load_maps() -> dict[str, Map]:
                 elif ch == "M":
                     sprites.append((x, y, mon_type()))
                     v = 0
-                elif ch in "+*":
-                    sprites.append((x, y, pick_type() + "+*".index(ch)))
+                elif ch in "+*K":
+                    sprites.append((x, y, pick_type() + "+*K".index(ch)))
                     v = 0
-                elif ch == "D":
+                elif ch in "DL":
                     if x in (0, 15) or y in (0, 15):
                         sys.exit(f"{path.name}:{y + 1}: no doors in the border")
                     v = DOOR_CELL + len(doors)
+                    if ch == "L":
+                        locks |= 1 << len(doors)
                     doors.append(y * 16 + x)
                 elif ch == ".":
                     v = 0
@@ -424,7 +437,7 @@ def load_maps() -> dict[str, Map]:
             sys.exit(f"{path.name}: {len(sprites)} sprites, at most {MAX_SPRITES}")
         if len(doors) > MAX_DOORS:
             sys.exit(f"{path.name}: {len(doors)} doors, at most {MAX_DOORS}")
-        maps[path.stem] = Map(cells, solid, sprites, doors)
+        maps[path.stem] = Map(cells, solid, sprites, doors, locks)
     if not maps:
         sys.exit("no maps in maps/")
     return maps
@@ -490,7 +503,7 @@ def sprite_bank(art: list[list[int]], part: int) -> bytes:
 
 def spr_bank() -> int:
     """The first sprite image bank's cart bank: after the wall strips."""
-    return TEX_BANK + len(textures()) * 2 * SET_BANKS * 2
+    return TEX_BANK + (2 * len(walls()) + 1) * SET_BANKS * 2
 
 
 def hud_bank() -> int:
@@ -541,6 +554,18 @@ def hud_image() -> bytes:
     for d, name in enumerate(["E", "SE", "S", "SW", "W", "NW", "N", "NE"]):
         text(name, DIR_W * d, HUD_DIR_ROW, DIR_W)
     text("A:OPEN", 0, HUD_PROMPT_ROW, PROMPT_W)
+    text("LOCKED", 2 * PROMPT_W, HUD_PROMPT_ROW, PROMPT_W)
+    key = ["..###...........",      # the key's icon: a bow and a bit
+           ".#...#..........",
+           "#.....##########",
+           "#.....##########",
+           ".#...#.....#.#..",
+           "..###......#.#..",
+           "...........#...."]
+    for y, row in enumerate(key):
+        for x, c in enumerate(row):
+            if c == "#":
+                img[HUD_KEY_LINE + x][HUD_DIGIT_ROW + 5 + y] = 0
     for y in range(5, 12):          # the ammunition's icon, a round, under the prompt's place
         for x in range(2, 6):
             if (y, x) not in ((5, 2), (5, 5)):
@@ -561,11 +586,12 @@ def hud_image() -> bytes:
 
 
 def strip_banks() -> list[tuple[int, bytes]]:
-    """(cart bank, 16 KiB) for every strips' image bank: by type, then side, then part."""
+    """(cart bank, 16 KiB) for every strips' image bank: by type, then side (the door: its
+    light side only), then part."""
     out = []
     bank = TEX_BANK
-    for tex in textures():
-        for dark in (False, True):
+    for t, tex in enumerate(textures(), 1):
+        for dark in (False, True)[:1 if t == door_type() else 2]:
             for part in range(SET_BANKS):
                 out.append((bank, strip_bank(tex, dark, part)))
                 bank += 2
@@ -665,7 +691,11 @@ def generate() -> str:
         f"PICK_TYPE = {pick_type()}                  ; the pickups' sprite types: a health pack,",
         f"PICK_AMMO = {pick_type() + 1}                  ;   a box of ammunition",
         f"PICK_H = {PICK_H}                    ; their half-heights' largest (drawn no nearer)",
+        f"PICK_KEY = {pick_type() + 2}                   ;   a key",
         f"PICK_REACH = ${PICK_REACH:02X}              ; taken this near on both axes",
+        f"MAP_LOCKS = {MAP_LOCKS}               ; a map's locked doors (bit n: door n)",
+        f"HUD_KEY_LINE = {HUD_KEY_LINE}              ; the HUD's key icon (16 lines; 16 more: none)",
+        f"KEY_X = {KEY_X}                    ;   and its screen column",
         f"HEAL = {HEAL}                       ; a health pack's health",
         f"AMMO_BOX = {AMMO_BOX}                    ; a box's rounds",
         f"AMMO_MAX = {AMMO_MAX}                   ; rounds at most",
@@ -736,7 +766,8 @@ def generate() -> str:
                 ";; the sprites: a count, then x, y (cells) and type for each",
                 f"        .db {len(m.sprites)}",
                 *[f"        .db {x}, {y}, {t}" for x, y, t in m.sprites],
-                f"        .ds {MAP_MINI - 512 - 1 - 3 * len(m.sprites)}, 0",
+                f"        .ds {MAP_LOCKS - 512 - 1 - 3 * len(m.sprites)}, 0",
+                f"        .db ${m.locks:02X}                  ; its locked doors (bit n: door n)",
                 f"        .db {16 * k}                   ; its minimap's line in the HUD image",
                 ";; the doors: a count, then each one's cell (y * 16 + x)",
                 f"        .db {len(m.doors)}",
@@ -797,6 +828,7 @@ def ensure_strips() -> None:
         ";; absolute path (gcs reads .incbin files from the entry file's folder). Wall type t",
         ";; (1 up), side s (0 light, 1 dark), half-height h: image bank",
         ";; TEX_IMAGE + ((t - 1) * 2 + s) * SET_BANKS + h / 16, lines (h % 16) * 16 + 2u, + 1.",
+        ";; The door (the last type) has only its light side: PEN_DARK darkens it as it copies.",
     ]
     for bank, data in strip_banks():
         parts = [(0, data)]

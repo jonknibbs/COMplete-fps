@@ -42,7 +42,7 @@ start:  di
         br nz, .unk1
         movw rr0, #hud0         ; nor the HUD
 .unk2:  mov (rr0)+, r2
-        cmpw rr0, #hud1 + 5
+        cmpw rr0, #hud1 + 6
         br nz, .unk2
         bclr LCDC, #6           ; show page 0 and draw on page 1 first
         mov r0, #1

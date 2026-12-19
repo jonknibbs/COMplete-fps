@@ -13,6 +13,8 @@ COLUMN = 40                     ; VRAM bytes in a screen column
 DMC_OPAQUE = $83                ; DMC: image bank to VRAM, every pen copied
 DMC_CLEAR = $82                 ;   or every pen but 0 (see-through)
 PEN_LIGHT = $E4                 ; DMPL: pens as they are
+PEN_DARK = $F8                  ;   or each one darker (3 stays 3) but 0 (the ceiling's):
+                                ;   a wall's y-side
 
 ; --- timing: Timer1 ticks 60 times a second
 TICK_SELECT = $81               ; TM1C: Timer1 on, prescaler selection 1

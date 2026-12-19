@@ -22,8 +22,8 @@
         .endm
 
 ; The level from its start: the player where the entry file puts them, whole, with
-; START_AMMO rounds; the sprites where the map puts them, the monsters asleep, the pickups
-; back; every door DOOR_START open, still. At boot,
+; START_AMMO rounds and no key; the sprites where the map puts them, the monsters asleep,
+; the pickups back; the map's locked doors locked; every door DOOR_START open, still. At boot,
 ; and when the player's health runs out. Uses r0-r7.
 restart:
         movw rr0, #START_X
@@ -36,6 +36,10 @@ restart:
         mov hp, r0
         mov r0, #START_AMMO
         mov ammo, r0
+        clr r0                  ; no keys; the map's doors locked
+        mov keys, r0
+        mov r0, GAME_MAP + MAP_LOCKS
+        mov locks, r0
         mov r0, GAME_MAP + MAP_DOORS
         mov ndoors, r0
         movw rr0, #dopen

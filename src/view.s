@@ -193,6 +193,8 @@ draw:   movw rr12, #drawn0
         srl r5
         and r5, #$1E
         bbc r0, #7, .light
+        cmp r5, #2 * (DOOR_TYPE - 1)
+        jmp z, .door            ; the door's dark side: a way of its own
         inc r5
 .light: clr r4
         mult rr4, #SET_BANKS    ; r5 = set * SET_BANKS
@@ -238,6 +240,69 @@ draw:   movw rr12, #drawn0
         cmp r11, #RAYS
         jmp nz, .col
         jmp sprites
+
+; The door's dark side has no strips of its own: its light side's (set r5), darkened as it
+; copies, as .light .. .next do the rest. The door is seldom in view, so this costs little.
+.door:  clr r4
+        mult rr4, #SET_BANKS
+        mov r6, r0
+        and r6, #$7F            ; r6 = the half-height
+        mov r7, r6
+        swap r7
+        and r7, #$07
+        add r5, r7
+        add r5, #TEX_IMAGE
+        mov DMBR, r5
+        mov r7, r6              ; its lines: (h % 16) * 16 + 2u
+        swap r7
+        and r7, #$F0
+        mov r5, r1
+        and r5, #$07
+        sll r5
+        or r7, r5
+        mov DMY1, r7
+        mov r7, r11
+        sll r7
+        mov DMY2, r7
+        cmp r3, #$FF
+        br nz, .dknown
+        mov r6, #MAX_HALF       ; not known: the whole column (HORIZON - MAX_HALF is row 0)
+        br .drows
+.dknown:
+        and r2, #$7F            ; the larger half-height, at most the screen's
+        cmp r2, r6
+        br c, .dmax
+        mov r6, r2
+.dmax:  cmp r6, #MAX_HALF + 1
+        br c, .drows
+        mov r6, #MAX_HALF
+.drows: and r0, #$7F            ; r0 = the door's half-height in the view
+        cmp r0, #MAX_HALF + 1
+        br c, .dk
+        mov r0, #MAX_HALF
+.dk:    mov r1, r6              ; r1 = the band's floor rows under the door
+        sub r1, r0
+        mov r2, #HORIZON        ; the ceiling's rows and the door's, each pen one darker but
+        sub r2, r6              ;   pen 0 (the ceiling's, which no texture uses)
+        mov r3, r6
+        add r3, r0
+        mov r7, #DMC_OPAQUE
+        mov r6, #PEN_DARK
+        call bandp
+        cmp r1, #0
+        jmp z, .next
+        mov r2, #HORIZON        ; then the floor's as they are
+        add r2, r0
+        mov r3, r1
+        call band
+        jmp .next
+
+        .if HORIZON != MAX_HALF
+        .error "the door's dark side takes the whole column as MAX_HALF about HORIZON"
+        .endif
+        .if VIEW_H != 2 * HORIZON
+        .error "the door's dark side takes the whole column as MAX_HALF about HORIZON"
+        .endif
 
 ; Mark the page's (rr12) columns r2 to r3 - 1 not known. Uses r0, r2, rr4.
 unknown:
@@ -331,15 +396,18 @@ sprites:
 
 ; Copy r3 rows (1-VIEW_H) to screen row r2 of the back page's columns at DMY2, from the
 ; strip DMBR and DMY1 name, ROW_SHIFT rows lower in it (the strips centre walls on row 80,
-; the view on HORIZON): every pen (`band`) or as DMC r7 says (`bandc`). Uses r2, r3, r7.
+; the view on HORIZON): every pen (`band`) or as DMC r7 says (`bandc`), pens as they are;
+; or with DMC r7 and the pen map r6 (`bandp`). Uses r2, r3, r7.
 band:   mov r7, #DMC_OPAQUE
-bandc:  mov DMX2, r2            ; to screen rows r2 ..
+bandc:  mov DMPL, #PEN_LIGHT    ; the strips hold the shades: pens as they are
+        br band2
+bandp:  mov DMPL, r6
+band2:  mov DMX2, r2            ; to screen rows r2 ..
         add r2, #ROW_SHIFT
         mov DMX1, r2            ; ... from the strip's rows r2 + ROW_SHIFT ..
         dec r3
         mov DMDX, r3            ; height - 1
         mov DMDY, #RAY_W - 1    ; width - 1, in lines (screen columns)
-        mov DMPL, #PEN_LIGHT    ; the strips hold the shades: pens as they are
         mov r3, back_page       ; DMVP bit 1: write VRAM page 1
         sll r3
         mov DMVP, r3
