@@ -216,16 +216,52 @@ digits: clr r1                  ; r1 = tens, r0 = ones
         add r6, #12
         jmp digit
 
-; Digit r1 (10: a blank) at screen column r6 of the HUD. Uses r2-r5, r7.
-digit:  clr r2
+; Digit r1 (10: a blank) at screen column r6 of the HUD. Uses r2-r5, r7. `digit_at`: at
+; screen row r7 (the card's and the intermission's numbers: src/title.s).
+digit:  mov r7, #HUD_Y
+digit_at:
+        clr r2
         mov r3, r1
         mult rr2, #12
         mov r2, r3
         mov r3, #HUD_DIGIT_ROW
         mov r4, #11
         mov r5, #HUD_H - 1
-        mov r7, #HUD_Y
         jmp blit
+
+; Number r0 (0-99) in the HUD's digits at screen column r6, row r7: r8 0, two places, the
+; tens left out under 10; 1, two places; 2, from r6, one digit under 10. Uses r0-r9.
+num:    clr r1                  ; r1 = tens, r9 = ones
+.ten:   cmp r0, #10
+        br c, .ones
+        sub r0, #10
+        inc r1
+        br .ten
+.ones:  mov r9, r0
+        cmp r1, #0
+        br nz, .two
+        cmp r8, #1
+        br z, .two
+        cmp r8, #2
+        br z, .one
+        add r6, #12             ; the tens' place left blank
+        br .one
+.two:   call .dig
+        add r6, #12
+.one:   mov r1, r9
+.dig:   push r6
+        push r7
+        call digit_at
+        pop r7
+        pop r6
+        ret
+
+; The screen's width of image bank DMBR, from row r3, (r5 + 1) rows, to screen row r7.
+; Uses r2-r7.
+wide:   clr r2
+        mov r4, #SCREEN_W - 1
+        clr r6
+        jmp image
 
 ; Copy (r4 + 1) columns by (r5 + 1) rows of the HUD image, from line r2, row r3, to the
 ; back page at column r6, row r7. Uses r3, r7. `image`: the same from image bank DMBR.

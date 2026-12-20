@@ -1,5 +1,5 @@
 //! The cart's map rules: the same as `parse_map` in tools/tables.py, with the same messages
-//! (`darkkeep-editor --check` prints them, and tools/editor_check.py compares them with
+//! (`complete-fps-editor --check` prints them, and tools/editor_check.py compares them with
 //! tables.py's on every map and on broken ones). Then, beyond the cart's rules, whether a
 //! level can be finished.
 
@@ -27,7 +27,10 @@ pub struct Rules {
     /// Things: sprites (scenery) and pickups.
     pub max_things: usize,
     pub max_doors: usize,
-    /// (map, tune, name on the title)
+    /// The game's levels at most, and a level's name's characters at most.
+    pub max_levels: usize,
+    pub name_max: usize,
+    /// (map, tune, name on the title), as maps/levels.txt was when tables.py last ran
     pub levels: Vec<(String, String, String)>,
     pub tunes: Vec<String>,
 }
@@ -47,6 +50,8 @@ impl Rules {
             max_monsters: 0,
             max_things: 0,
             max_doors: 0,
+            max_levels: 0,
+            name_max: 0,
             levels: vec![],
             tunes: vec![],
         };
@@ -66,6 +71,8 @@ impl Rules {
                 "max_monsters" => r.max_monsters = num()?,
                 "max_things" => r.max_things = num()?,
                 "max_doors" => r.max_doors = num()?,
+                "max_levels" => r.max_levels = num()?,
+                "name_max" => r.name_max = num()?,
                 "level" => {
                     let mut p = rest.splitn(3, ' ');
                     let (m, t, n) = (p.next(), p.next(), p.next());

@@ -5,7 +5,7 @@ tools: Bash, Read, Glob
 model: haiku
 ---
 
-You run the Raycaster (Game.com) tests and report briefly. You never edit files.
+You run the COMplete FPS (Game.com) tests and report briefly. You never edit files.
 
 1. Run `python tools/check.py` from the repo root, or with the scenario names the caller
    gave (`python tools/check.py boot scroll`).
@@ -14,7 +14,7 @@ You run the Raycaster (Game.com) tests and report briefly. You never edit files.
    - `ASM` lines are assembler errors: quote the file, line and message.
    - `HDR` lines are header or security-check failures: quote them.
    - `FAIL` lines name a frame, the RAM address, the value found and the value wanted, and a
-     PNG. Look up which label the address is: `grep -i "<ADDR>" out/raycaster.sym` or
+     PNG. Look up which label the address is: `grep -i "<ADDR>" out/complete-fps.sym` or
      `out/carts/<name>.sym`. Open the PNG with Read and describe what is on screen in one
      sentence (for example "walls drawn but the floor is missing on the left half").
    - `ERR` lines are malformed scenarios: quote them.

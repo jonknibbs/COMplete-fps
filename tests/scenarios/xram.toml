@@ -33,7 +33,7 @@ ram = ["@mode=02", "@notice=00"]
 [[check]]
 frame = 170
 ram = ["@mode=01", "@xram=01", "F300=5A", "E000=F0", "E003=FF", "F3FC=AAAAAAAA"]
-hash = "D6DDAAE8"
+hash = "AE7AFC7E"
 
 [[check]]
 frame = 200

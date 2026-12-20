@@ -1,5 +1,6 @@
 # Buttons held together aren't Power (src/engine.s, tick_irq), under the console's BIOS (the
-# launch tap at 700, the title by 1100), the release cart: A plays the first level, then Up
+# launch tap at 700, the title by 1100), the release cart: A plays the first level (A again
+# passes its card), then Up
 # held 40 frames with C and then B tapped while walking. The key matrix's select is P1 and P2
 # together: reading the buttons' row leaves B's and C's lines in P1, so with B or C held,
 # P2 $FF alone didn't select the Power line, and P0 still held the row: Up (bit 0) read as
@@ -10,7 +11,7 @@
 description = "Keys: Up held with C or B tapped isn't read as Power"
 frames = 1220
 tap = ["700:30:40:30"]
-press = ["1120:a:3", "1150:up:40", "1160:c:3", "1175:b:3"]
+press = ["1120:a:3", "1135:a:3", "1150:up:40", "1160:c:3", "1175:b:3"]
 
 [[check]]
 frame = 1220

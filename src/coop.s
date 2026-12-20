@@ -20,7 +20,9 @@
 ; each phase of the tick for player 1, then for player 2 (swapped in), the world's between
 ; them, and puts its own player back. Monsters go for the nearer player; health run out, a
 ; player starts again at the level's start (`respawn`), the level going on; at the exit,
-; both go on to the next level. Menu on either console takes both back to the title.
+; both go on to the next level. Menu on either console takes both back to the title. A
+; level's card and the intermission (src/title.s, with CARDS) are steps too: the card's
+; count is in steps, and either player's A goes on (`card_go`), so both go on together.
 ;
 ; Linking (the title's 2 PLAYERS, EXTRA RAM on: `link_open`): each console sends HELLO and a
 ; number (`nonce`) every HELLO_EVERY ticks; on the other's number it knows its role (the
@@ -532,8 +534,12 @@ coop_step:
         mov tick_now, r0
         mov r0, role            ; player 1 in the usual place
         cmp r0, #0
-        br z, .a
+        br z, .mode
         call trade
+.mode:  mov r0, mode            ; a card or the intermission: its own step
+        cmp r0, #0
+        jmp nz, .card
+        call clock              ; the level's time (src/title.s)
 .a:     clr r9                  ; phase A: player 1, then 2
         call player
         call phase_a
@@ -572,13 +578,45 @@ coop_step:
         mov r0, step
         inc r0
         mov step, r0
-        mov r0, next_lvl        ; at the exit: the next level, or the title after the last
-        cmp r0, #0
+        mov r0, next_lvl        ; at the exit: the intermission (or with no CARDS, the next
+        cmp r0, #0              ;   level, or the title after the last)
         br z, .snd
         clr r0
         mov next_lvl, r0
+        .if CARDS
+        mov r0, #SFX_EXIT       ; (heard on both: the player at the exit may be the other)
+        call play_sfx
+        mov r0, #5
+        mov mode, r0
+        .else
         call coop_next
+        .endif
 .snd:   jmp sound_tick
+.card:  clr r9                  ; the card or the intermission: each player's buttons pressed,
+        call player             ;   either's
+        mov r0, pad_new
+        mov ev_pad, r0
+        call trade
+        mov r9, #1
+        call player
+        mov r0, pad_new
+        mov r1, ev_pad
+        or r0, r1
+        mov ev_pad, r0
+        call trade
+        call quiet_off
+        call checksum
+        mov r0, role            ; this console's player back
+        cmp r0, #0
+        br z, .go_on
+        call trade
+.go_on: popw rr10
+        mov r0, step
+        inc r0
+        mov step, r0
+        mov r0, ev_pad
+        call card_go            ; (src/title.s)
+        jmp sound_tick
 
 ; The game both consoles share, as it stands after a step (player 1 in the usual place),
 ; summed into sums[step % RING]: each byte of the ranges `sum_list` lists, after a rotate.
@@ -619,11 +657,14 @@ sum_list:
         .db 2 * MAX_MONSTERS + MAX_THINGS / 8
         .dw ndoors              ; the doors
         .db 1 + 3 * MAX_DOORS
-        .dw level
-        .db 1
+        .dw mode                ; the mode and the level
+        .db 2
         .dw 0
         .db 0
         .if (mtime != mhp + MAX_MONSTERS) | (taken != mtime + MAX_MONSTERS) | (locks != hp + 4)
+        .error "sum_list: its ranges aren't as ram.s lays them out"
+        .endif
+        .if level != mode + 1
         .error "sum_list: its ranges aren't as ram.s lays them out"
         .endif
         .if dwait != ndoors + 1 + 2 * MAX_DOORS
@@ -666,16 +707,18 @@ quiet_off:
         mov sfx_quiet, r0
         ret
 
-; Both at the exit's step's end: the next level, both at its start; after the last, the
-; title (co-op over). Uses r0-r9.
+; Both at the exit's step's end (with CARDS, A on the intermission): the next level, both at
+; its start; after the last, the title (co-op over). Uses r0-r9.
 coop_next:
         mov r0, level
         inc r0
         cmp r0, #LEVEL_N
         br nc, .end
         mov level, r0
+        .if CARDS == 0          ; (with CARDS, heard as the intermission began)
         mov r0, #SFX_EXIT
         call play_sfx
+        .endif
         call play_level
         call trade
         call respawn

@@ -18,7 +18,7 @@ GC_CLI = Path(os.environ.get("GC_CLI", EMULATOR / "target" / "release" / f"gc-cl
 
 # The release cart and where it is built.
 GAME_SOURCE = ROOT / "src" / "main.s"
-GAME_CART = OUT / "raycaster.tgc"
+GAME_CART = OUT / "complete-fps.tgc"
 
 
 def need(tool: Path, how: str) -> None:
@@ -37,7 +37,7 @@ def source_path(spec: str) -> Path:
 
 
 def cart_for(source: Path) -> Path:
-    """Where a source's cart goes: out/raycaster.tgc for the game, out/carts/<stem>.tgc otherwise."""
+    """Where a source's cart goes: out/complete-fps.tgc for the game, out/carts/<stem>.tgc otherwise."""
     if source.resolve() == GAME_SOURCE.resolve():
         return GAME_CART
     return OUT / "carts" / f"{source.stem}.tgc"

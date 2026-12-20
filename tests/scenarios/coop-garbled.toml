@@ -10,6 +10,7 @@
 # NAK_EVERY ticks (6 NAKs in all, with the first, for step 2, while the other's first frame
 # was on its way). Still linked.
 description = "Co-op: damaged frames on the cable are dropped and asked for again; play goes on"
+source = "tests/carts/coop.s"
 open_bios = true
 frames = 300
 press = ["20:down:3", "35:down:3", "50:down:3", "65:a:3", "80:a:3", "95:down:3", "110:a:3"]

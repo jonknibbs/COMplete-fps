@@ -1,5 +1,5 @@
 ; The music: a tune (music/<tune>.txt, made into `music` by tools/tables.py; `tunes` gives
-; where each starts) on channel 1, round and round, a step a tick from sound_tick. The title
+; where each starts; `music` is in every map's bank, and one is always at MMU4) on channel 1, round and round, a step a tick from sound_tick. The title
 ; and each level play their own (play_tune); at boot, tune 0, the first level's. Each note sounds for its length less MUSIC_GAP
 ; ticks, so notes don't run into each other. Muted (the Sound button), it waits where it is.
 

@@ -1,10 +1,11 @@
-# Menu in co-op (src/coop.s) on the release cart, linked as in coop-link, the other console
+# Menu in co-op (src/coop.s) on tests/carts/coop.s (the game, no cards), linked as in coop-link, the other console
 # scripted: its events (nothing pressed) a frame each from 170. Menu here at 200: the events
 # sent for the next steps carry it (bit 7 of the shot byte: $88, sent twice while Menu is
 # held), and the step it comes in takes this console back to the title, the link shut (its
 # state cleared, the UART off: URTC 0; its interrupt off: IE0 0), co-op over, the first level
 # chosen. EXTRA RAM stays on. (coop-their-menu: the other's Menu.)
 description = "Co-op: Menu here takes this console back to the title, the link shut"
+source = "tests/carts/coop.s"
 open_bios = true
 frames = 240
 press = ["20:down:3", "35:down:3", "50:down:3", "65:a:3", "80:a:3", "95:down:3", "110:a:3", "200:menu:3"]

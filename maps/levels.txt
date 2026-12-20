@@ -1,0 +1,6 @@
+; The game's levels, in order, a line each: the map (maps/<map>.txt), its tune
+; (music/<tune>.txt) and its name (A-Z, 0-9, spaces and ':', at most 11). At most 5 levels;
+; each map needs a start and an exit. Read by tools/tables.py; the level creator writes it.
+start theme THE GATE
+halls halls THE HALLS
+depths depths THE DEPTHS

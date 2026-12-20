@@ -26,6 +26,7 @@ update: mov r0, power           ; Power: the console off (src/xram.s)
         mov r0, quit            ; (the title's tick clears it)
         cmp r0, #0
         jmp nz, to_title
+        call clock              ; the level's time (src/title.s)
         call events             ; what the player sees: the monsters to wake, B's target
         mov r0, ev_wake
         mov wake_all, r0

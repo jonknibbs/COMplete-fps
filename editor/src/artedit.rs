@@ -8,11 +8,12 @@
 
 use std::path::Path;
 
-use eframe::egui::{self, Color32, Pos2, Rect, Sense, Vec2};
+use eframe::egui::{self, Color32, FontId, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Vec2};
 
 use crate::art::{Art, CHARS, PENS, TEX_H, TEX_W};
 use crate::view::Arts;
-use crate::Editor;
+use crate::theme::{self, icons, palette, size, space, Tone};
+use crate::{Action, Editor};
 
 /// The art being drawn: which file, as drawn and as saved, the pen, and its undo.
 pub struct ArtEdit {
@@ -30,6 +31,30 @@ pub struct ArtEdit {
     notes: String,
     /// The button is down and this stroke has its undo step.
     stroke: bool,
+    /// The list's pictures of the art the map's view doesn't hold (a monster's other frames,
+    /// the other player, the gun ...), read from its file as saved.
+    thumbs: std::collections::HashMap<String, Option<Art>>,
+    /// What each file says it is (its first comment line), for the list.
+    descs: std::collections::HashMap<String, String>,
+}
+
+/// The heading art `name` is listed under.
+fn group(name: &str) -> &'static str {
+    match order(name).0 {
+        0 => "Walls",
+        1 => "Door and exit",
+        2 => "Sprites",
+        3 => "Monsters",
+        4 => "Brutes",
+        5 => "Pickups",
+        7 => "The gun",
+        8 => "The menu icon",
+        _ => "Others",
+    }
+}
+
+fn descs(root: &Path, list: &[String]) -> std::collections::HashMap<String, String> {
+    list.iter().map(|n| (n.clone(), Art::describe(&root.join(format!("art/{n}.txt"))))).collect()
 }
 
 /// Where art `name` comes in the list.
@@ -82,7 +107,7 @@ fn list(root: &Path) -> Vec<String> {
     out
 }
 
-fn color(p: u8) -> Color32 {
+fn color_of(p: u8) -> Color32 {
     let [r, g, b] = PENS[p as usize];
     Color32::from_rgb(r, g, b)
 }
@@ -94,7 +119,7 @@ fn paint(painter: &egui::Painter, min: Pos2, cell: Vec2, art: &Art, map: impl Fn
         for (x, &p) in row.iter().enumerate() {
             if let Some(q) = map(p) {
                 let r = Rect::from_min_size(min + Vec2::new(x as f32 * cell.x, y as f32 * cell.y), cell);
-                painter.rect_filled(r, 0.0, color(q));
+                painter.rect_filled(r, 0.0, color_of(q));
             }
         }
     }
@@ -105,7 +130,8 @@ impl ArtEdit {
         let list = list(root);
         let art = Art::load(&root.join("art/wall1.txt")).unwrap_or(Art { rows: vec![vec![1; TEX_W]; TEX_H], shade: None, notes: vec![] });
         let notes = art.notes.join("\n");
-        ArtEdit { list, name: "wall1".into(), saved: art.clone(), art, pen: 2, undo: vec![], redo: vec![], picture: None, notes, stroke: false }
+        let descs = descs(root, &list);
+        ArtEdit { list, name: "wall1".into(), saved: art.clone(), art, pen: 2, undo: vec![], redo: vec![], picture: None, notes, stroke: false, thumbs: Default::default(), descs }
     }
 
     pub fn dirty(&self) -> bool {
@@ -147,13 +173,42 @@ impl ArtEdit {
         }
     }
 
-    fn undo(&mut self) {
+    pub(crate) fn can_undo(&self) -> bool {
+        !self.undo.is_empty()
+    }
+
+    pub(crate) fn can_redo(&self) -> bool {
+        !self.redo.is_empty()
+    }
+
+    /// Back to the art as saved (an undo step).
+    pub(crate) fn revert(&mut self) {
+        if !self.dirty() {
+            return;
+        }
+        self.keep();
+        self.art = self.saved.clone();
+        self.picture = None;
+        self.notes = self.art.notes.join("\n");
+    }
+
+    /// A pen picked by its number or its letter (0-3, or . - + #), if this art may use it.
+    pub(crate) fn pick_pen(&mut self, c: char) {
+        let p = c.to_digit(10).filter(|&d| d < 4).map(|d| d as u8).or_else(|| CHARS.iter().position(|&k| k == c).map(|i| i as u8));
+        if let Some(p) = p {
+            if !(no_pen_0(&self.name) && p == 0) && self.art.shade.is_none() {
+                self.pen = p;
+            }
+        }
+    }
+
+    pub(crate) fn undo(&mut self) {
         if let Some(a) = self.undo.pop() {
             self.redo.push(std::mem::replace(&mut self.art, a));
         }
     }
 
-    fn redo(&mut self) {
+    pub(crate) fn redo(&mut self) {
         if let Some(a) = self.redo.pop() {
             self.undo.push(std::mem::replace(&mut self.art, a));
         }
@@ -184,154 +239,176 @@ impl ArtEdit {
 impl Editor {
     pub(crate) fn art_ui(&mut self, ctx: &egui::Context) {
         let before = self.art.art.clone();
-        let title = format!("art/{}.txt{} - Dark Keep level creator", self.art.name, if self.art.dirty() { " *" } else { "" });
-        ctx.send_viewport_cmd(egui::ViewportCommand::Title(title));
-        let typing = ctx.memory(|m| m.focused() == Some(egui::Id::new("art notes")));
-        let ctrl = |k| ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, k));
-        if !typing && ctrl(egui::Key::Z) {
-            self.art.undo();
-        }
-        if !typing && ctrl(egui::Key::Y) {
-            self.art.redo();
-        }
-        if ctrl(egui::Key::S) {
-            self.save_art();
-        }
-        egui::TopBottomPanel::top("art files").show(ctx, |ui| {
-            ui.horizontal(|ui| {
-                let busy = self.job.is_some();
-                if ui.add_enabled(!busy, egui::Button::new("Save")).on_hover_text("Save the art, then remake the cart's tables and strips from it (tools/tables.py)").clicked() {
-                    self.save_art();
-                }
-                if ui.add_enabled(self.art.dirty(), egui::Button::new("Revert")).clicked() {
-                    self.art.keep();
-                    self.art.art = self.art.saved.clone();
-                    self.art.picture = None;
-                    self.art.notes = self.art.art.notes.join("\n");
-                }
-                ui.separator();
-                if ui.add_enabled(!self.art.undo.is_empty(), egui::Button::new("Undo")).clicked() {
-                    self.art.undo();
-                }
-                if ui.add_enabled(!self.art.redo.is_empty(), egui::Button::new("Redo")).clicked() {
-                    self.art.redo();
-                }
-                ui.separator();
-                ui.label(&self.message);
+        egui::SidePanel::left("art list").resizable(true).default_width(250.0).width_range(210.0..=380.0).show(ctx, |ui| self.art_list(ui));
+        egui::SidePanel::right("art inspector").resizable(true).default_width(360.0).width_range(280.0..=560.0).show(ctx, |ui| {
+            egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+                ui.add_space(space::XS);
+                self.art_preview(ui);
             });
         });
-        egui::SidePanel::left("art list").default_width(200.0).show(ctx, |ui| self.art_list(ui));
-        egui::SidePanel::right("art preview").default_width(330.0).show(ctx, |ui| self.art_preview(ui));
-        egui::CentralPanel::default().show(ctx, |ui| self.art_canvas(ui));
+        let p = theme::palette_of(ctx);
+        egui::CentralPanel::default().frame(theme::well(p)).show(ctx, |ui| self.art_canvas(ui));
         if self.art.art != before {
             self.art.show_in(&mut self.arts);
             self.stale = true;
         }
     }
 
-    fn save_art(&mut self) {
+    pub(crate) fn save_art(&mut self) {
         let a = &self.art.art;
         if no_pen_0(&self.art.name) && a.shade.is_none() && a.rows.iter().flatten().any(|&p| p == 0) {
-            self.message = "Not saved: a wall's or door's texture can't use pen 0 ('.'): the dark side can't darken it.".into();
+            self.say(Tone::Error, "Not saved: a wall's or door's texture can't use pen 0 ('.'): the dark side can't darken it.");
             return;
         }
         let path = self.art.path(&self.root);
         if let Err(e) = std::fs::write(&path, a.text()) {
-            self.message = format!("{}: {e}", path.display());
+            self.say(Tone::Error, format!("{}: {e}", self.rel(&path)));
             return;
         }
         self.art.saved = self.art.art.clone();
-        self.start_job(&format!("Saved art/{}.txt; remaking the cart's tables and strips", self.art.name), "tables.py");
+        self.art.thumbs.insert(self.art.name.clone(), Some(self.art.art.clone()));
+        let name = self.art.name.clone();
+        self.art.descs.insert(name.clone(), Art::describe(&path));
+        self.start_job(&format!("Saved art/{name}.txt; remaking the cart's tables and strips"), "tables.py", &[]);
+    }
+
+    /// Open art/<name>.txt to draw (its changes already saved or dropped).
+    pub(crate) fn open_art(&mut self, name: &str) {
+        if name == self.art.name {
+            return;
+        }
+        if let Err(e) = self.art.open(&self.root, name) {
+            self.say(Tone::Error, e);
+        }
     }
 
     fn art_list(&mut self, ui: &mut egui::Ui) {
-        ui.heading("Art");
+        let p = palette(ui);
         let walls = wall_count(&self.art.list);
         let can_add = walls < 9 && self.job.is_none();
-        if ui
-            .add_enabled(can_add, egui::Button::new("New wall"))
-            .on_hover_text("Add art/wall<n>.txt, a shade to start with: it costs the cart nothing. Then paint it into maps as its digit.")
-            .clicked()
-        {
-            self.new_wall(walls + 1);
-        }
-        ui.separator();
-        let mut pick = None;
-        egui::ScrollArea::vertical().show(ui, |ui| {
-            for name in &self.art.list {
-                ui.horizontal(|ui| {
-                    let (rect, resp) = ui.allocate_exact_size(Vec2::new(16.0, 24.0), Sense::click());
-                    // the thumbnail: the art as drawn, if it is this one
-                    let art = if *name == self.art.name { Some(self.art.art.clone()) } else { self.arts.named(name).map(|a| a.clone()) };
-                    if let Some(a) = art {
-                        let cell = Vec2::new(rect.width() / a.w() as f32, rect.height() / a.h() as f32);
-                        ui.painter().rect_filled(rect, 0.0, color(0));
-                        paint(ui.painter(), rect.min, cell, &a, Some);
+        let mut act = None;
+        theme::panel_title(ui, "Art", |_| {});
+        ui.label(RichText::new("The game's pictures, as art/*.txt. What you draw shows at once in the map and the walk-through.").color(p.weak).size(size::SMALL + 1.0));
+        ui.add_space(space::XS);
+        egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+            let mut heading = "";
+            for name in &self.art.list.clone() {
+                let g = group(name);
+                if g != heading {
+                    heading = g;
+                    if g == "Walls" {
+                        ui.horizontal(|ui| {
+                            theme::group_label(ui, g);
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                let tip = "New wall: add art/wall<n>.txt, a shade to start with (it costs the cart nothing); paint it into maps as its digit";
+                                if ui.add_enabled_ui(can_add, |ui| theme::icon_button(ui, icons::PLUS, tip)).inner.clicked() {
+                                    act = Some(Action::NewWall);
+                                }
+                            });
+                        });
+                    } else {
+                        theme::group_label(ui, g);
                     }
-                    let mut label = name.clone();
-                    if *name == self.art.name && self.art.dirty() {
-                        label += " *";
+                }
+                // the thumbnail: the art as drawn, if it is this one
+                let art = if *name == self.art.name {
+                    Some(self.art.art.clone())
+                } else if let Some(a) = self.arts.named(name) {
+                    Some(a.clone())
+                } else {
+                    let path = self.root.join(format!("art/{name}.txt"));
+                    self.art.thumbs.entry(name.clone()).or_insert_with(|| Art::load(&path).ok()).clone()
+                };
+                let on = *name == self.art.name;
+                let dirty = on && self.art.dirty();
+                let desc = self.art.descs.get(name).cloned().unwrap_or_default();
+                let r = theme::list_row(ui, on, 34.0, |ui, rect, color| {
+                    let bx = Rect::from_min_size(rect.min + Vec2::new(6.0, 3.0), Vec2::new(28.0, 28.0));
+                    if let Some(a) = &art {
+                        let k = (bx.width() / a.w() as f32).min(bx.height() / a.h() as f32);
+                        let size = Vec2::new(a.w() as f32 * k, a.h() as f32 * k);
+                        let at = Rect::from_center_size(bx.center(), size);
+                        ui.painter().rect_filled(at, 0.0, color_of(0));
+                        paint(ui.painter(), at.min, Vec2::splat(k), a, Some);
+                        ui.painter().rect_stroke(at, 0.0, Stroke::new(1.0_f32, p.border), StrokeKind::Outside);
                     }
-                    if resp.clicked() || ui.selectable_label(*name == self.art.name, label).clicked() {
-                        pick = Some(name.clone());
+                    let x = rect.left() + 42.0;
+                    let width = rect.right() - x - 22.0;
+                    let n = theme::one_line(ui, name, FontId::proportional(size::BODY), color, width);
+                    let nw = n.size().x;
+                    ui.painter().galley(Pos2::new(x, rect.center().y - n.size().y / 2.0), n, color);
+                    let d = theme::one_line(ui, &desc, FontId::proportional(size::SMALL + 1.0), p.weak, width - nw - 8.0);
+                    ui.painter().galley(Pos2::new(x + nw + 8.0, rect.center().y - d.size().y / 2.0 + 1.0), d, p.weak);
+                    if dirty {
+                        ui.painter().circle_filled(Pos2::new(rect.right() - 12.0, rect.center().y), 3.5, p.warning);
                     }
                 });
+                let r = theme::hint(r, &format!("art/{name}.txt: {desc}"));
+                if r.clicked() && !on {
+                    act = Some(Action::OpenArt(name.clone()));
+                }
             }
         });
-        if let Some(name) = pick.filter(|n| *n != self.art.name) {
-            if self.art.dirty() {
-                self.message = format!("art/{}.txt has changes: save or revert them first.", self.art.name);
-            } else if let Err(e) = self.art.open(&self.root, &name) {
-                self.message = e;
-            }
+        if act.is_some() {
+            self.pending = act;
         }
     }
 
     /// Add art/wall<n>.txt, a shade, and remake the rules so maps can use it.
-    fn new_wall(&mut self, n: u32) {
-        if self.art.dirty() {
-            self.message = format!("art/{}.txt has changes: save or revert them first.", self.art.name);
+    pub(crate) fn new_wall(&mut self) {
+        let n = wall_count(&self.art.list) + 1;
+        if n > 9 {
+            self.say(Tone::Warning, "There are 9 walls already: the most the maps' digits can name.");
             return;
         }
         let path = self.root.join(format!("art/wall{n}.txt"));
         let text = format!("; Wall type {n}: a new wall, a shade (no strips of its own: one pen on each side).\nshade + #\n");
         if let Err(e) = std::fs::write(&path, text) {
-            self.message = format!("{}: {e}", path.display());
+            self.say(Tone::Error, format!("{}: {e}", self.rel(&path)));
             return;
         }
         self.art.list = list(&self.root);
+        self.art.descs = descs(&self.root, &self.art.list);
         if let Err(e) = self.art.open(&self.root, &format!("wall{n}")) {
-            self.message = e;
+            self.say(Tone::Error, e);
             return;
         }
-        self.start_job(&format!("Added art/wall{n}.txt ('{n}' in maps); remaking the cart's rules"), "tables.py");
+        self.start_job(&format!("Added art/wall{n}.txt ('{n}' in maps); remaking the cart's rules"), "tables.py", &[]);
     }
 
-    /// The pen swatches: a row of 0-3, `allowed` ones clickable. Returns the one clicked.
+    /// The pen swatches: 0-3 in a row, `allowed` ones clickable. Returns the one clicked.
     fn swatches(ui: &mut egui::Ui, now: u8, allowed: impl Fn(u8) -> bool) -> Option<u8> {
+        let p = palette(ui);
         let mut out = None;
         ui.horizontal(|ui| {
-            for p in 0..4u8 {
-                let ok = allowed(p);
-                let (rect, resp) = ui.allocate_exact_size(Vec2::splat(28.0), if ok { Sense::click() } else { Sense::hover() });
-                ui.painter().rect_filled(rect, 2.0, color(p));
-                let stroke = if p == now { egui::Stroke::new(3.0_f32, Color32::YELLOW) } else { egui::Stroke::new(1.0_f32, Color32::GRAY) };
-                ui.painter().rect_stroke(rect, 2.0, stroke, egui::StrokeKind::Inside);
-                let label = format!("{}", CHARS[p as usize]);
-                let ink = if p >= 2 { Color32::WHITE } else { Color32::BLACK };
-                ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, label, egui::FontId::monospace(14.0), ink);
-                if !ok {
-                    ui.painter().line_segment([rect.left_bottom(), rect.right_top()], egui::Stroke::new(2.0_f32, Color32::RED));
+            ui.spacing_mut().item_spacing.x = 8.0;
+            for pen in 0..4u8 {
+                let ok = allowed(pen);
+                let (rect, resp) = ui.allocate_exact_size(Vec2::splat(30.0), if ok { Sense::click() } else { Sense::hover() });
+                let painter = ui.painter();
+                if pen == now {
+                    painter.rect_stroke(rect.expand(1.0), 7.0, Stroke::new(2.0_f32, p.accent), StrokeKind::Outside);
                 }
-                let resp = resp.on_hover_text(match (p, ok) {
+                painter.rect_filled(rect.shrink(1.0), 4.0, color_of(pen));
+                painter.rect_stroke(rect.shrink(1.0), 4.0, Stroke::new(1.0_f32, p.border), StrokeKind::Outside);
+                let ink = if pen >= 2 { Color32::WHITE } else { Color32::BLACK };
+                painter.text(rect.center(), egui::Align2::CENTER_CENTER, CHARS[pen as usize], FontId::monospace(13.0), ink.gamma_multiply(if ok { 1.0 } else { 0.4 }));
+                if !ok {
+                    painter.line_segment([rect.left_bottom() + Vec2::new(4.0, -4.0), rect.right_top() + Vec2::new(-4.0, 4.0)], Stroke::new(2.0_f32, p.danger));
+                }
+                let tip = match (pen, ok) {
                     (_, false) => "Not in a wall's or door's texture: the dark side keeps pen 0 as it is".to_string(),
-                    (0, _) => "pen 0 '.': the lightest (the ceiling's; see-through in a sprite)".to_string(),
-                    (1, _) => "pen 1 '-' (the floor's)".to_string(),
-                    (2, _) => "pen 2 '+'".to_string(),
-                    _ => "pen 3 '#': the darkest".to_string(),
-                });
+                    (0, _) => "Pen 0 '.': the lightest (the ceiling's; see-through in a sprite). Type 0".to_string(),
+                    (1, _) => "Pen 1 '-' (the floor's). Type 1".to_string(),
+                    (2, _) => "Pen 2 '+'. Type 2".to_string(),
+                    _ => "Pen 3 '#': the darkest. Type 3".to_string(),
+                };
+                let resp = theme::hint(resp, &tip).on_hover_text(&tip);
+                if ok && resp.hovered() {
+                    ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                }
                 if resp.clicked() {
-                    out = Some(p);
+                    out = Some(pen);
                 }
             }
         });
@@ -339,58 +416,75 @@ impl Editor {
     }
 
     fn art_canvas(&mut self, ui: &mut egui::Ui) {
+        let p = palette(ui);
         let name = self.art.name.clone();
         let (w, h) = (self.art.art.w(), self.art.art.h());
+        // the toolbar: the file, Texture or Shade, the pens
         ui.horizontal(|ui| {
-            ui.heading(format!("art/{name}.txt"));
-            ui.label(format!("{w} x {h}"));
-        });
-        if can_shade(&name) {
-            ui.horizontal(|ui| {
-                let shade = self.art.art.shade;
-                if ui.selectable_label(shade.is_none(), "Texture").on_hover_text("A picture: 4 image banks (64 KiB) of strips in the cart").clicked() {
+            ui.label(RichText::new(&name).size(size::HEADING).family(theme::semibold()));
+            ui.label(RichText::new(format!("{w} × {h}")).color(p.weak));
+            if can_shade(&name) {
+                ui.add_space(space::M);
+                let kind = self.art.art.shade.is_some();
+                let options = [
+                    (false, icons::IMAGE_SQUARE, "Texture", "A picture: 4 image banks (64 KiB) of strips in the cart"),
+                    (true, icons::SQUARE_HALF, "Shade", "One pen on each side: no strips, 4 bytes of the cart"),
+                ];
+                if let Some(shade) = theme::segmented(ui, kind, &options) {
                     let brick = self.arts.walls[0].clone();
-                    self.art.set_shade(None, &brick);
+                    self.art.set_shade(if shade { Some((2, 3)) } else { None }, &brick);
                 }
-                if ui.selectable_label(shade.is_some(), "Shade").on_hover_text("One pen on each side: no strips, 4 bytes of the cart").clicked() && shade.is_none() {
-                    let brick = self.arts.walls[0].clone();
-                    self.art.set_shade(Some((2, 3)), &brick);
+            }
+            if self.art.art.shade.is_none() {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let no0 = no_pen_0(&name);
+                    // the swatches read left to right, as a row of their own
+                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        ui.label(RichText::new("Pen").color(p.weak));
+                        if let Some(pen) = Self::swatches(ui, self.art.pen, |q| !(no0 && q == 0)) {
+                            self.art.pen = pen;
+                        }
+                    });
+                });
+            }
+        });
+        ui.add_space(space::S);
+        if let Some((l, d)) = self.art.art.shade {
+            theme::card(p).show(ui, |ui| {
+                ui.set_max_width(520.0);
+                theme::message(ui, Tone::Info, "A shade: a plain wall, one pen on its light side (east and west faces) and one on its dark side (north and south). It has no strips of its own, so it takes no space in the cart.");
+                ui.add_space(space::M);
+                let brick = self.arts.walls[0].clone();
+                egui::Grid::new("shade").num_columns(2).spacing([space::L, space::M]).show(ui, |ui| {
+                    ui.label(RichText::new("Light side").color(p.weak));
+                    if let Some(q) = Self::swatches(ui, l, |_| true) {
+                        self.art.set_shade(Some((q, d)), &brick);
+                    }
+                    ui.end_row();
+                    ui.label(RichText::new("Dark side").color(p.weak));
+                    if let Some(q) = Self::swatches(ui, d, |_| true) {
+                        self.art.set_shade(Some((l, q)), &brick);
+                    }
+                    ui.end_row();
+                });
+                let (l, d) = self.art.art.shade.unwrap();
+                if l <= 1 || d <= 1 {
+                    ui.add_space(space::S);
+                    theme::message(ui, Tone::Warning, "Pen 0 is the ceiling's and pen 1 the floor's: a side of either loses its edge against them.");
                 }
             });
-        }
-        if let Some((l, d)) = self.art.art.shade {
-            ui.label("A shade: a plain wall, one pen on its light side (east and west faces), one on its dark side (north and south). It has no strips of its own, so it takes no space in the cart.");
-            ui.label("Light side:");
-            let brick = self.arts.walls[0].clone();
-            if let Some(p) = Self::swatches(ui, l, |_| true) {
-                self.art.set_shade(Some((p, d)), &brick);
-            }
-            ui.label("Dark side:");
-            if let Some(p) = Self::swatches(ui, d, |_| true) {
-                self.art.set_shade(Some((l, p)), &brick);
-            }
-            let (l, d) = self.art.art.shade.unwrap();
-            if l <= 1 || d <= 1 {
-                ui.colored_label(Color32::from_rgb(220, 170, 40), "Pen 0 is the ceiling's and pen 1 the floor's: a side of either loses its edge against them.");
-            }
             return;
         }
         let no0 = no_pen_0(&name);
-        ui.horizontal(|ui| {
-            ui.label("Pen:");
-            if let Some(p) = Self::swatches(ui, self.art.pen, |p| !(no0 && p == 0)) {
-                self.art.pen = p;
-            }
-        });
-        ui.label(if no0 {
-            "Left button draws, right button picks up a pen. Drawn as its light side; the dark side is each pen one darker."
-        } else {
-            "Left button draws, right button picks up a pen. Pen 0 ('.') is see-through."
-        });
-        let room = ui.available_size() - Vec2::splat(8.0);
-        let cell = (room.x / w as f32).min(room.y / h as f32).clamp(3.0, 36.0);
-        let (resp, painter) = ui.allocate_painter(Vec2::new(cell * w as f32, cell * h as f32), Sense::click_and_drag());
-        let origin = resp.rect.min;
+        let avail = ui.available_rect_before_wrap();
+        let room = avail.size() - Vec2::splat(16.0);
+        let cell = (room.x / w as f32).min(room.y / h as f32).clamp(3.0, 40.0).floor();
+        let size = Vec2::new(cell * w as f32, cell * h as f32);
+        let rect = Rect::from_center_size(avail.center(), size);
+        let resp = ui.allocate_rect(rect, Sense::click_and_drag());
+        let painter = ui.painter_at(rect.expand(24.0));
+        painter.add(egui::Shadow { offset: [0, 4], blur: 18, spread: 0, color: Color32::from_black_alpha(90) }.as_shape(rect, 0));
+        let origin = rect.min;
         let at = |p: Pos2| {
             let (x, y) = (((p.x - origin.x) / cell).floor() as i32, ((p.y - origin.y) / cell).floor() as i32);
             ((0..w as i32).contains(&x) && (0..h as i32).contains(&y)).then_some((x as usize, y as usize))
@@ -401,9 +495,9 @@ impl Editor {
         }
         if let Some((x, y)) = resp.interact_pointer_pos().and_then(at) {
             if secondary || resp.secondary_clicked() {
-                let p = self.art.art.rows[y][x];
-                if !(no0 && p == 0) {
-                    self.art.pen = p;
+                let q = self.art.art.rows[y][x];
+                if !(no0 && q == 0) {
+                    self.art.pen = q;
                 }
             } else if (primary || resp.clicked()) && self.art.art.rows[y][x] != self.art.pen {
                 if !self.art.stroke {
@@ -415,88 +509,105 @@ impl Editor {
         }
         paint(&painter, origin, Vec2::splat(cell), &self.art.art, Some);
         if !no0 {
-            // see-through: a dot in each pen 0 texel
+            // see-through: pen 0 as a checkerboard
+            let k = (cell / 2.0).max(1.5);
+            let dim = color_of(0).gamma_multiply(0.86);
             for (y, row) in self.art.art.rows.iter().enumerate() {
-                for (x, &p) in row.iter().enumerate() {
-                    if p == 0 {
-                        let c = origin + Vec2::new((x as f32 + 0.5) * cell, (y as f32 + 0.5) * cell);
-                        painter.circle_filled(c, (cell * 0.08).max(1.0), Color32::from_gray(170));
+                for (x, &q) in row.iter().enumerate() {
+                    if q == 0 {
+                        let min = origin + Vec2::new(x as f32 * cell, y as f32 * cell);
+                        for (dx, dy) in [(0.0, 0.0), (k, k)] {
+                            painter.rect_filled(Rect::from_min_size(min + Vec2::new(dx, dy), Vec2::splat(k)), 0.0, dim);
+                        }
                     }
                 }
             }
         }
         if cell >= 6.0 {
-            let line = egui::Stroke::new(1.0_f32, Color32::from_black_alpha(40));
-            for x in 0..=w {
+            let line = Stroke::new(1.0_f32, Color32::from_black_alpha(40));
+            for x in 1..w {
                 let o = origin.x + x as f32 * cell;
                 painter.line_segment([Pos2::new(o, origin.y), Pos2::new(o, origin.y + h as f32 * cell)], line);
             }
-            for y in 0..=h {
+            for y in 1..h {
                 let o = origin.y + y as f32 * cell;
                 painter.line_segment([Pos2::new(origin.x, o), Pos2::new(origin.x + w as f32 * cell, o)], line);
             }
         }
+        painter.rect_stroke(rect, 0.0, Stroke::new(1.0_f32, p.border), StrokeKind::Outside);
+        self.cursor.clear();
         if let Some((x, y)) = resp.hover_pos().and_then(at) {
             let r = Rect::from_min_size(origin + Vec2::new(x as f32 * cell, y as f32 * cell), Vec2::splat(cell));
-            painter.rect_stroke(r, 0.0, egui::Stroke::new(2.0_f32, Color32::YELLOW), egui::StrokeKind::Inside);
+            painter.rect_stroke(r, 1.0, Stroke::new(2.0_f32, p.accent), StrokeKind::Outside);
+            let q = self.art.art.rows[y][x];
+            self.cursor = format!("x {x}, y {y}  ·  pen {q} '{}'", CHARS[q as usize]);
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
         }
     }
 
     fn art_preview(&mut self, ui: &mut egui::Ui) {
+        let p = palette(ui);
         let name = self.art.name.clone();
         let a = self.art.art.clone();
-        ui.heading("As the game shows it");
         let wall = no_pen_0(&name);
-        if wall {
-            // two faces side by side, each two texels wide, three tiles across
-            for (dark, what) in [(false, "Light side: east and west faces"), (true, "Dark side: north and south faces")] {
-                ui.label(what);
-                let cell = Vec2::new(4.0, 4.0);
-                let size = Vec2::new(a.w() as f32 * cell.x * 3.0, a.h() as f32 * cell.y);
-                let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
-                for k in 0..3 {
-                    let min = rect.min + Vec2::new(k as f32 * a.w() as f32 * cell.x, 0.0);
-                    paint(ui.painter(), min, cell, &a, |p| Some(if dark { a.dark(p) } else { p }));
+        theme::section(ui, "As the game shows it", |ui| {
+            if wall {
+                // two faces side by side, three tiles across
+                let cell = ((ui.available_width() - 4.0) / (a.w() as f32 * 3.0)).floor().clamp(2.0, 6.0);
+                for (dark, what) in [(false, "Light side: east and west faces"), (true, "Dark side: north and south faces")] {
+                    ui.label(RichText::new(what).color(p.weak).size(size::SMALL + 1.0));
+                    let size = Vec2::new(a.w() as f32 * cell * 3.0, a.h() as f32 * cell);
+                    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+                    for k in 0..3 {
+                        let min = rect.min + Vec2::new(k as f32 * a.w() as f32 * cell, 0.0);
+                        paint(ui.painter(), min, Vec2::splat(cell), &a, |q| Some(if dark { a.dark(q) } else { q }));
+                    }
+                    ui.painter().rect_stroke(rect, 0.0, Stroke::new(1.0_f32, p.border), StrokeKind::Outside);
+                    ui.add_space(space::XS);
                 }
+                if a.shade.is_none() && a.rows.iter().flatten().any(|&q| q == 0) {
+                    theme::message(ui, Tone::Error, "Pen 0 ('.') can't be in a wall's or door's texture.");
+                }
+            } else {
+                let gun = name.starts_with("gun");
+                ui.label(RichText::new(if gun { "Over the view, through the gun's pens: '-' shows white." } else { "Over the ceiling and floor: pen 0 see-through." }).color(p.weak).size(size::SMALL + 1.0));
+                let room = (ui.available_width() - 24.0).min(320.0);
+                let scale = (room / a.w().max(a.h()) as f32).floor().clamp(1.0, 8.0);
+                let size = Vec2::new(a.w() as f32 * scale + 24.0, a.h() as f32 * scale + 24.0);
+                let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+                let mid = rect.center().y;
+                ui.painter().rect_filled(Rect::from_min_max(rect.min, Pos2::new(rect.max.x, mid)), 0.0, color_of(0));
+                ui.painter().rect_filled(Rect::from_min_max(Pos2::new(rect.min.x, mid), rect.max), 0.0, color_of(1));
+                // the gun through PEN_GUN: pen 1 white (pen 0), pen 0 see-through
+                paint(ui.painter(), rect.min + Vec2::splat(12.0), Vec2::splat(scale), &a, |q| match (q, gun) {
+                    (0, _) => None,
+                    (1, true) => Some(0),
+                    _ => Some(q),
+                });
+                ui.painter().rect_stroke(rect, 0.0, Stroke::new(1.0_f32, p.border), StrokeKind::Outside);
             }
-            if a.shade.is_none() && a.rows.iter().flatten().any(|&p| p == 0) {
-                ui.colored_label(Color32::from_rgb(230, 80, 60), "Pen 0 ('.') can't be in a wall's or door's texture.");
+        });
+        theme::section(ui, "Notes", |ui| {
+            ui.label(RichText::new("The file's comment lines; the first says what it is.").color(p.weak).size(size::SMALL + 1.0));
+            let resp = ui.add(egui::TextEdit::multiline(&mut self.art.notes).id(egui::Id::new("art notes")).font(egui::TextStyle::Monospace).desired_rows(5).desired_width(f32::INFINITY));
+            if resp.changed() {
+                self.art.art.notes = self
+                    .art
+                    .notes
+                    .lines()
+                    .map(str::trim_end)
+                    .filter(|l| !l.is_empty())
+                    .map(|l| if l.starts_with(';') { l.to_string() } else { format!("; {l}") })
+                    .collect();
             }
-        } else {
-            let gun = name.starts_with("gun");
-            ui.label(if gun { "Over the view, through the gun's pens: '-' shows white." } else { "Over the ceiling and floor: pen 0 see-through." });
-            let scale = (300.0 / a.w().max(a.h()) as f32).floor().clamp(1.0, 6.0);
-            let cell = Vec2::splat(scale);
-            let size = Vec2::new(a.w() as f32 * scale + 16.0, a.h() as f32 * scale + 16.0);
-            let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
-            let mid = rect.center().y;
-            ui.painter().rect_filled(Rect::from_min_max(rect.min, Pos2::new(rect.max.x, mid)), 0.0, color(0));
-            ui.painter().rect_filled(Rect::from_min_max(Pos2::new(rect.min.x, mid), rect.max), 0.0, color(1));
-            // the gun through PEN_GUN: pen 1 white (pen 0), pen 0 see-through
-            paint(ui.painter(), rect.min + Vec2::splat(8.0), cell, &a, |p| match (p, gun) {
-                (0, _) => None,
-                (1, true) => Some(0),
-                _ => Some(p),
-            });
-        }
-        ui.separator();
-        ui.label("Notes (the file's comment lines; the first says what it is):");
-        let resp = ui.add(egui::TextEdit::multiline(&mut self.art.notes).id(egui::Id::new("art notes")).desired_rows(4).desired_width(f32::INFINITY));
-        if resp.changed() {
-            self.art.art.notes = self
-                .art
-                .notes
-                .lines()
-                .map(str::trim_end)
-                .filter(|l| !l.is_empty())
-                .map(|l| if l.starts_with(';') { l.to_string() } else { format!("; {l}") })
-                .collect();
-        }
-        ui.separator();
-        ui.label("Saving remakes the cart's tables and strips (tools/tables.py). Build the cart (at the top) to play it: out/raycaster.tgc.");
-        if wall {
-            ui.label("Each textured wall takes 64 KiB of the cart; a shade takes 4 bytes.");
-        }
+        });
+        theme::section(ui, "In the cart", |ui| {
+            theme::message(ui, Tone::Info, "Saving remakes the cart's tables and strips (tools/tables.py). Build the cart to play it.");
+            if wall {
+                let shade = a.shade.is_some();
+                theme::message(ui, Tone::Info, if shade { "A shade takes 4 bytes of the cart." } else { "A textured wall takes 64 KiB of the cart; a shade takes 4 bytes." });
+            }
+        });
     }
 }
 

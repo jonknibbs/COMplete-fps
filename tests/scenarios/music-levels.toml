@@ -2,7 +2,7 @@
 # `tunes`). On the title, the title's tune: its first note D4 (time constant 533, $0215, in
 # SG1TH/TL, registers $48-$49), mus_pos past it at $006C (the title's tune starts at $0069,
 # after the first level's 34 notes and their end). Down and A play the halls: their tune's
-# second note by frame 60 (E4, $01DB, the tune from $00C0). Menu goes back to the title and
+# second note by frame 60 (E4, $01DB, the tune from $00C0), while their card shows. Menu goes back to the title and
 # its tune from the start; 64 eighths of 10 ticks later it comes round to its own start
 # again (at $00BD its end, the loop back to $0069), not the first level's.
 description = "Music: the title and each level play their own tune, each looping on itself"
@@ -16,7 +16,7 @@ ram = ["40=82", "48=02", "49=15", "@mus_pos=006C", "@mode=01"]
 
 [[check]]
 frame = 60
-ram = ["40=82", "48=01", "49=DB", "@mus_pos=00C6", "@mode=00", "@level=01"]
+ram = ["40=82", "48=01", "49=DB", "@mus_pos=00C6", "@mode=04", "@level=01"]
 
 [[check]]
 frame = 140

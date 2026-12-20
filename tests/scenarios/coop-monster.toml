@@ -1,4 +1,4 @@
-# Co-op's monsters (src/coop.s, `mon_one`) on the release cart, linked as in coop-link, the
+# Co-op's monsters (src/coop.s, `mon_one`) on tests/carts/coop.s (the game, no cards), linked as in coop-link, the
 # other console scripted. The other player turns right (32 steps of 2: east), walks 85 steps to
 # x $067C, turns back north and walks 43 to y $0C7C: (6.48, 12.48). There their shot (B, at
 # monster 2: the other console's view decides what it hits) wakes the monster at (6.5, 7.5) and
@@ -10,6 +10,7 @@
 # east of x $0280), and its blows are heard here, four by the time the other's events end (the
 # steps stop at $3E3).
 description = "Co-op: a monster goes for the nearer player; the other dies and starts again, the level going on"
+source = "tests/carts/coop.s"
 open_bios = true
 frames = 1200
 press = ["20:down:3", "35:down:3", "50:down:3", "65:a:3", "80:a:3", "95:down:3", "110:a:3"]

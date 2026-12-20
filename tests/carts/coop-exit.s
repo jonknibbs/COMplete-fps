@@ -6,6 +6,8 @@ MENU = 1                        ; 1: start on the title, choosing a level (src/t
                                 ;   (test carts), as level LEVEL (the next is LEVEL + 1)
 DOOR_START = $00                ; how far open every door starts ($FF: open)
 MUSIC_ON = 1                    ; 1: the music plays (test carts: 0, so effects are heard alone)
+CARDS = 1                       ; 1: a card before each level and an intermission after its exit
+                                ;   (src/title.s); 0 (test carts): straight on, as before them
 START_AMMO = 12                 ; rounds at the start (a shot takes one)
 STORE_FILL = 0                  ; test carts: Phone Book entries in the store (src/xram.s)
 STORE_JUNK = 0                  ;   and leftovers in EXTRA RAM's part

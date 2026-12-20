@@ -1,4 +1,4 @@
-# Raycaster for the Game.com: the plan
+# COMplete FPS for the Game.com: the plan
 
 A first-person ray caster (Wolfenstein-style: a grid map, walls of one height, a flat floor
 and ceiling) on the Tiger Game.com, in hand-written SM8521 assembly built with Game.com
@@ -606,8 +606,9 @@ recess show a door frame (`art/frame.txt`, `FRAME_TYPE` 7: a steel jamb with bol
 
 ## Levels, an exit and the title screen (done)
 
-The game has a name, **Dark Keep** (the cart's `.title`, `GAME_NAME`), three levels and a
-title screen to choose one from.
+The game has a name, **COMplete FPS** (`GAME_NAME`, on the title screen; the cart's `.title`,
+the BIOS menu's, is `COMPL FPS`, 9 characters at most), three levels and a title screen to
+choose one from. (It was Dark Keep until 2026-12-20.)
 
 - **Maps:** `^` `>` `v` `<` is where the player starts, facing north, east, south or west
   (`MAP_START`: x and y cells, angle), and `X` the exit: a wall of its own type
@@ -708,7 +709,7 @@ a second at the start, 23.1 in the open box room, where the walks are long.
 
 `editor/` is a program of its own, in Rust (eframe and rfd, as the emulator's desktop app):
 `cargo build --release --manifest-path editor/Cargo.toml`, then
-`editor/target/release/darkkeep-editor [maps/x.txt]`. It paints a 16x16 map with the game's
+`editor/target/release/complete-fps-editor [maps/x.txt]`. It paints a 16x16 map with the game's
 own art (read from `art/` as it starts: wall types, doors, locked doors, the exit, the
 starts by heading, sprites, monsters and pickups, each named in the palette), with undo,
 and opens and saves `maps/*.txt` (the notes, the file's `;` lines, kept above the rows).
@@ -733,7 +734,7 @@ levels and tunes) `tools/tables.py` writes to `editor/rules.txt`, a generated fi
 fails `tables.py --check` and `check.py`). `tables.py`'s maps are now read by `parse_map`,
 which raises `MapError`, and `level_problem` (the build exits on either, as before).
 
-**Tests:** `tools/editor_check.py` runs `darkkeep-editor --check` on every map and 400
+**Tests:** `tools/editor_check.py` runs `complete-fps-editor --check` on every map and 400
 broken copies (cells changed, starts and exits lost or doubled, rows cut short, long or lost,
 doors around the limit) and compares each verdict with `tables.py`'s; `check.py` runs it
 after the scenarios once the editor is built (409 agree). `cargo test` (7): the game's levels
@@ -773,7 +774,7 @@ over the ceiling and floor, the gun through PEN_GUN. What is drawn shows at once
 and the walk-through, which take each wall's dark side from its art (a shade's own pen).
 Saving writes the file and runs `tools/tables.py` in the background (3-6 s: the strips, the
 tables, `editor/rules.txt`), then reads the rules and art again. "Build the cart" runs
-`tools/build.py` (tables, then `gcs` to `out/raycaster.tgc`). `editor/rules.txt` gains
+`tools/build.py` (tables, then `gcs` to `out/complete-fps.tgc`). `editor/rules.txt` gains
 `wall_types` and `exit_type`, and `rules.rs` maps a wall digit through them as `parse_map`
 does. `cargo test` (12): art and shades read and written back, the list's order, the pen 0
 and shade rules, and a wall made a shade and back keeping its picture through undo.
@@ -1026,38 +1027,85 @@ path (`pickup`'s sprite bytes too). Tried broken 4 ways (the last of equal depth
 farthest, one monster fewer looked through, u's step, a column fewer marked): each fails a
 check.
 
+## Level cards and the intermission (done)
+
+Each level starts with a card, its number and name (`mode` 4), for `CARD_TICKS` (120, two
+seconds) or until A; its exit shows the intermission (`mode` 5): the level's name and
+COMPLETE, KILLS (the monsters at health 0, of `nmon`), ITEMS (the map's pickups taken, of
+them: scenery isn't counted) and TIME (minutes and seconds, to 99:59), until A goes on to the
+next level's card, or after the last to the title. Menu goes back to the title from either.
+`play_level` sets the level up and shows its card; the time (`ltime`, seconds, and
+`ltime_t`, ticks into the next: `clock`) counts only while playing, from 0:00 at each level.
+Kills and items are counted from the game's state as the intermission is drawn: no RAM.
+
+- **No image bank of their own:** the cart was full (its last bank `$F9`, a 2M cart's last).
+  Each screen is put together each frame (`board`) from pieces in the notices' spare rows,
+  160-255 (their screens are rows 0-159): the title's brick bands above and below, plain
+  rows from the title image's spare rows, a 96-row block at row 44 (the card's, "LEVEL" and
+  "A:PLAY", from NOTICE_LINK; the intermission's labels, slash, colon and "A:GO ON", from
+  NOTICE_ERASE), the level's name three times the font's size (NOTICE_INFO, 16 rows a
+  level), and the numbers in the HUD's digits (`num`), the blocks' text drawn as the
+  digits' cells hold their glyphs.
+- **Code space:** bank `$21` had 132 bytes. The music (417 bytes) moved out of it into every
+  map's bank at `$9000` (`MUSIC_AT`): one is always at MMU4, so the music tick reads it
+  wherever it plays; the boot maps one before the title. `num` and `wide` went to bank
+  `$20`, after the HUD. Free now: bank `$20` 41 bytes (test carts, whose boot is longer, 12),
+  bank `$21` 35 (the `xram-*` test carts 18).
+- **Co-op:** the card and the intermission are steps (`coop_step`): the step takes each
+  player's buttons pressed (`player`, as phase A does) and either's A goes on (`card_go`); the
+  card's count is in steps. So both consoles go on together, at the same step. The exit's
+  fanfare plays on both as the intermission begins. The checksum adds `mode`.
+- **CARDS:** an entry file constant, 1 in the game and the co-op play-test carts, 0 in the
+  test carts as they were. The scripted co-op scenarios run on `tests/carts/coop.s`, the game
+  without cards: their steps start playing at once, as before.
+- **The title** lists up to five levels (`MAX_LEVELS`): with four or five, the list's rows
+  close up (12 rows apart, not 14) and the name moves up.
+- **Tests:** `intermission` (`tests/carts/inter.s`: a monster killed, the health pack in the
+  exit's room taken, A at the exit: the intermission, its numbers by hash, the time stopped at
+  6 seconds; A: the halls' card, the time from 0:00 and still while it shows; A: play),
+  `coop-card` (the other's A passes the card for both, this console's A at the exit, the
+  other's A on the intermission, the next card running out by itself), `title` (Menu from a
+  card; the depths' card running out), `music-levels` and `keys-held` (through the card),
+  `coop-two` (console A's A passes the card on a real link). The co-op play tests pass every
+  level, seeds 1-5 (4 and 5 with `--dma-timing`, 3000 frames), and alone. Each part was tried
+  broken (9 ways: the card never ending, only player 1's A in co-op, the time not counted,
+  not reset, still counted after the exit, the living counted as killed, taken items not
+  counted, Menu on the card, the intermission not waiting for A): each fails a check.
+- **RAM:** `card_t`, `ltime`, `ltime_t`: `ram_end` is `$F7F6`, 10 bytes to spare.
+
+## The level creator builds, plays and chooses the levels (done)
+
+- **Build and play:** `tools/run.py` builds the cart and opens it in the emulator's window
+  (`gc-desktop`, not waited for). `--map NAME` makes an entry file for one map
+  (`out/play/play-NAME.s`, a test cart's constants with its start from the map) and plays
+  that: one of the game's levels counts as that level (its exit shows the intermission and
+  goes on); any other's exit ends the game. The editor's **Build and play** and **Play this
+  map** (saved first) run it.
+- **The game's levels:** `maps/levels.txt`, a line a level (`map tune NAME`), in place of
+  `LEVELS` in `tools/tables.py`, which reads it (`read_levels`: 1 to 5 levels, names of at most
+  11 of the font's characters, tunes that exist; each map a level). The editor's **Levels**
+  side edits it (map and tune from lists, the name in capitals, up, down, remove, add) and
+  says what's wrong with each row as tables.py would, and whether the exit can be reached;
+  saving runs `tools/tables.py`. `complete-fps-editor --levels FILE` prints a list's verdict, and
+  `tools/editor_check.py` compares it with tables.py's on the game's list and 120 changed
+  copies (words lost, tunes and maps that aren't there, maps that aren't levels, names too
+  long or in small letters, too few or too many levels, swaps, comments).
+- **Limits:** the cart has room for one more map (each takes a bank before the strips, test
+  maps too): a thirteenth outgrows the 2M cart, and tables.py now says so in those words.
+
 ## Later
 
 EXTRA RAM's larger tiers (HALF, ALL: `docs/extended-ram.md`), for what wants more RAM than
 co-op. Co-op on hardware with a real cable.
 
-Level title cards: before a level starts, a card with its number and name (the names
-`LEVELS` already gives), held for a moment or until A, then play. It would be a `mode` of
-its own, drawn like the title (an image bank, or the font on the ceiling and floor bank).
-
-An intermission between levels: when the exit is used, a screen in place of going straight
-on with the fanfare, showing how the level went (monsters killed of the level's, things
-picked up, the time), then A goes on to the next level's card. The counts want a few bytes
-of RAM, and the time counted from Timer1.
-
-In co-op both consoles must pass the card and the intermission together: either player's A
-goes on, sent as a step, so the lockstep holds; `coop-*` scenarios for each.
-
-In the level creator:
-
-- **Build and run:** beside "Build the cart", a button that builds it (`tools/build.py`)
-  and then opens it in the emulator, so a level can be played as soon as it's painted. It
-  could also start straight into the map being edited, at its start (a test cart like
-  `tests/carts/play.s`, made for that map), as well as the whole game from the title.
-- **The game's levels:** choosing which maps are in the game, in what order, and each one's
-  name (and tune), in place of editing `LEVELS` in `tools/tables.py` by hand. The list
-  would live in a file of its own (`maps/levels.txt`, say) that `tables.py` reads, and the
-  editor checks each chosen map has a start and an exit, as `tables.py` does.
+Room for more maps: the cart is full, and each map takes a bank of its own though it uses
+about 650 bytes of it (and the music 417). Maps sharing banks would need `GAME_MAP` to
+move with the level (it is fixed at `$8000`), or the test maps out of the game's cart.
 
 Done: the menu icon, `art/icon.txt` (64x64 characters, one per pixel), packed by
 `tools/tables.py` into an image bank of its own (`$24`) and named by `.icon` in
 `src/engine.s`. The BIOS shows it only on the chooser it draws when two carts are in
-(with one, Cartridge launches the game at once): `gc-cli run --cart out/raycaster.tgc
+(with one, Cartridge launches the game at once): `gc-cli run --cart out/complete-fps.tgc
 --cart2 OTHER.tgc --frames 1000 --tap 700:30:40:30 --screenshot x.png` shows it, under
 the console BIOS (not in this repo).
 

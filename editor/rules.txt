@@ -9,6 +9,8 @@ art monster1 brute1 health ammo key
 max_monsters 8
 max_things 32
 max_doors 8
+max_levels 5
+name_max 11
 level start theme THE GATE
 level halls halls THE HALLS
 level depths depths THE DEPTHS

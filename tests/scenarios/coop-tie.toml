@@ -4,6 +4,7 @@
 # while linking goes back as well (with a click), and A on 2 PLAYERS with EXTRA RAM off only
 # rattles.
 description = "Linking: B cancels; the same number on both fails; EXTRA RAM off: 2 PLAYERS rattles"
+source = "tests/carts/coop.s"
 open_bios = true
 frames = 260
 press = ["20:down:3", "35:down:3", "50:down:3", "65:down:3", "80:a:3", "95:up:3", "110:a:3",

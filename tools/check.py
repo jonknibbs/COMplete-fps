@@ -160,7 +160,8 @@ def link_each(text: str, where: str) -> str:
 
 # Two consoles linked (`coop-two`), on each BIOS: A and B choose EXTRA RAM (the notice, A)
 # and 2 PLAYERS, B 7 frames after A (so their numbers differ: B, the later, goes first);
-# then A turns right 30 frames, B walks north 60 (stopped by the sprite at 2, 12 after 30
+# then A's A passes the first level's card (src/title.s: either's goes on, for both), A turns
+# right 30 frames, B walks north 60 (stopped by the sprite at 2, 12 after 30
 # steps: tools/model.py start 0280 0E80 C0 --walk 30). Each holds its pose, and the other's
 # as the other holds it; both still linked, playing. A's angle is checked against B's copy,
 # and as turned most of 30 ticks (F0-FC): how many ticks of a held button fall inside the
@@ -168,7 +169,7 @@ def link_each(text: str, where: str) -> str:
 # the console's (gc-cli's default ROM folder, not in this repo) needs the launch tap and
 # shows the title 1100 frames on. Their UART stubs differ (src/engine.s, link_irq).
 LINK_PRESS = ["20:down:3", "35:down:3", "50:down:3", "65:a:3", "80:a:3", "95:down:3", "110:a:3"]
-LINK_A = ["200:right:30"]
+LINK_A = ["160:a:3", "200:right:30"]
 LINK_B = ["200:up:60"]
 LINK_RUNS = {   # BIOS: (gc-cli's --roms, frames before the title, frames, A's pose, B's)
     "open": (EMULATOR / "demo", 0, 400, "02800E80", "02800D48C0"),

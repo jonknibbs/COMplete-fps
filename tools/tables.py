@@ -29,8 +29,10 @@ this module, so the model and the cart read the same tables.
   A facing it ends the level. '^' '>' 'v' '<' is where the player starts, facing north,
   east, south or west, at the cell's centre (MAP_START: x and y cells, angle). Every map in
   LEVELS needs both; test maps may leave them out (test carts set their own pose).
-- LEVELS are the game's levels in order: map and name. The title screen (title_image, an
-  image bank of its own) lists them; the cart's `levels` table gives each one's bank.
+- LEVELS are the game's levels in order, from maps/levels.txt (the level creator writes it):
+  map, name and tune. The title screen (title_image, an image bank of its own) lists them,
+  each one's card and intermission show its name (in NOTICE_INFO's spare rows); the cart's
+  `levels` table gives each one's bank and tune.
 - The HUD's image is at cart banks $22-$23, but for one byte (SECURITY_GAP): gcs writes the
   BIOS's security check byte there.
 - Textures are art/wall<type>.txt, and the door's art/door.txt (its type: DOOR_TYPE, after
@@ -48,7 +50,7 @@ this module, so the model and the cart read the same tables.
 - The music is music/<tune>.txt, a tune each (TUNES: the first level's, theme.txt, first;
   the title's; each level's): `tempo N` (ticks an eighth), then notes (A4, G#4, R for a
   rest) each with its length in eighths. They become `music`, one after another, each
-  ending in a loop back to its own start; `tunes` gives each one's start, and channel 1's
+  ending in a loop back to its own start, in every map's bank at MUSIC_AT; `tunes` gives each one's start, and channel 1's
   wave is `music_wave`.
 - The menu icon is art/icon.txt: 64x64 characters, the same pens.
 - The HUD's image (hud_image: its bar, minimaps, headings and prompt) is drawn from the
@@ -109,6 +111,7 @@ LINE = 64                   # bytes in an image bank line (256 pixels)
 IMAGE = 0x4000              # bytes in an image bank
 MAP_BANK = 0x26             # the first map's cart bank: a bank each, every map at MAP_WINDOW
 MAP_WINDOW = 0x8000         #   (MMU4 maps the level's): GAME_MAP
+MUSIC_AT = 0x9000           # the music, in every map's bank (always one at MMU4): `music`
 PAIRS = (MAX_H + 1) // 2    # strip lines a texel column: half-heights h and 128 - h share one
 SET_BANKS = PAIRS // 16     # image banks a texture (or sprite type) takes: 16 pairs each
 GUN_W = 32                 # the gun's picture (art/gun1.txt, gun2.txt): screen columns
@@ -203,22 +206,55 @@ MAP_MONS = 512              # a map's monsters: a count, then x, y cells and typ
 MAP_THINGS = 556            # and its things (scenery, pickups): a count, then x, y, type
 STARTS = {"^": 0xC0, ">": 0x00, "v": 0x40, "<": 0x80}   # the start's letter: the angle faced
 
-# ---- the levels, in order: map (maps/<name>.txt) and the name the title screen gives it
-LEVELS = (                  #   and its tune (music/<tune>.txt)
-    ("start", "THE GATE", "theme"),
-    ("halls", "THE HALLS", "halls"),
-    ("depths", "THE DEPTHS", "depths"),
-)
+# ---- the levels, in order (LEVELS_FILE, maps/levels.txt, which the level creator writes):
+# map (maps/<name>.txt), the name the title screen, the level's card and its intermission
+# give it, and its tune (music/<tune>.txt)
+LEVELS_FILE = MAPS / "levels.txt"
+MAX_LEVELS = 5              # the title screen lists this many at most
+NAME_MAX = 11               # a level's name's characters at most (the title's list, the card)
+NAME_CHARS = set("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 :")   # art/font.txt's, and the space
+
+
+def read_levels(text: str | None = None) -> tuple[tuple[str, str, str], ...]:
+    """maps/levels.txt (or `text`): a line a level, `map tune NAME`, as (map, name, tune).
+    Problems exit, saying what is wrong."""
+    if text is None:
+        text = LEVELS_FILE.read_text() if LEVELS_FILE.exists() else ""
+    out = []
+    for n, ln in enumerate(text.splitlines(), 1):
+        ln = ln.split(";")[0].strip()
+        if not ln:
+            continue
+        parts = ln.split(None, 2)
+        if len(parts) < 3:
+            sys.exit(f"levels.txt line {n}: wants a map, a tune and a name")
+        m, tune, name = parts[0], parts[1], " ".join(parts[2].split())
+        if not (MUSIC / f"{tune}.txt").exists():
+            sys.exit(f"levels.txt line {n}: no music/{tune}.txt")
+        if len(name) > NAME_MAX or set(name) - NAME_CHARS:
+            sys.exit(f"levels.txt line {n}: a name is at most {NAME_MAX} of A-Z, 0-9, ':' and spaces")
+        out.append((m, name, tune))
+    if not 1 <= len(out) <= MAX_LEVELS:
+        sys.exit(f"levels.txt: 1 to {MAX_LEVELS} levels")
+    return tuple(out)
+
+
+LEVELS = read_levels()
 TITLE_TUNE = "title"        # the title screen's tune
-TUNES = ("theme", TITLE_TUNE) + tuple(t for _, _, t in LEVELS if t not in ("theme", TITLE_TUNE))
+TUNES = tuple(dict.fromkeys(("theme", TITLE_TUNE) + tuple(t for _, _, t in LEVELS)))
                             # by tune number: the first level's first (tune 0, which test carts
                             #   play), then the title's, then the other levels'
-GAME_NAME = "DARK KEEP"     # the title screen's (and the cart's .title, src/engine.s)
+GAME_NAME = "COMPLETE FPS"  # the title screen's (the cart's .title, src/engine.s, is COMPL FPS:
+                            #   the BIOS menu takes 9 characters)
 
 # ---- the title screen: an image bank (TITLE_BANK), lines 0-199 the screen, the cursor after
 TITLE_LIST_X = 44           # the level list: its first screen column,
-TITLE_LIST_ROW = 52         #   the first level's row (the top of its text),
-TITLE_LIST_STEP = 14        #   and the rows from one to the next; after the levels,
+TITLE_LIST_ROW = 52 if len(LEVELS) <= 3 else 40     # the first level's row (the top of its
+TITLE_LIST_STEP = 14 if len(LEVELS) <= 3 else 12    #   text), and the rows from one to the
+                            #   next (closer for 4 or 5 levels); after the levels,
+TITLE_NAME_ROW = 28 if len(LEVELS) <= 3 else 20     # GAME_NAME's row (3 times the font,
+                                                    #   or 2 when it won't fit: title_image)
+TITLE_HINT_ROW = SCREEN_H - TEX_H - 20              # "A:START"'s
 TITLE_OPTIONS = ("EXTRA RAM", "2 PLAYERS")  # the options' rows: EXTRA RAM, its word (OFF,
                             #   ON) after it; 2 PLAYERS (co-op over the link cable: src/coop.s)
 TITLE_WORD_LINE = 212       # the words in the image: lines 212 .., OFF at rows 0-9, ON 12-21
@@ -227,6 +263,31 @@ TITLE_CURSOR_X = 26         # the cursor's screen column (its row the level's)
 TITLE_CURSOR_LINE = 200     # the cursor in the image: lines 200 .., rows 0-9
 TITLE_CURSOR_W = 12
 TITLE_CURSOR_H = 10
+
+# ---- a level's card (before it starts) and its intermission (after its exit): no image bank
+# of their own (the cart is full) but pieces in the notices' spare rows (BLOCK_ROW ..), put
+# together by src/title.s: the title's brick above and below, plain between (the title
+# image's rows from BLOCK_ROW are blank), a block of 96 rows at BOARD_ROW (the card's from
+# NOTICE_LINK, the intermission's from NOTICE_ERASE), the level's name (NOTICE_INFO's, 3
+# times the font), and numbers in the HUD's digits (a cell 12 wide, 16 tall, its glyph 1
+# right and 3 down, as the blocks' text is drawn)
+BLOCK_ROW = 160             # an image's spare rows (its screen is rows 0-159)
+BOARD_ROW = 44              # the screen row a block's first goes to (to row 139)
+BOARD_H = 96
+NAME_STEP = 16              # level k's name at row BLOCK_ROW + NAME_STEP * k of NOTICE_INFO
+CARD_NUM_ROW = 53           # the card: "LEVEL n", n a digit's cell at this row,
+CARD_NAME_ROW = 74          #   the name's row
+HINT_ROW = 124              # "A:PLAY" (the card) and "A:GO ON" (the intermission)
+INTER_NAME_ROW = 24         # the intermission: the name's row,
+INTER_HEAD_ROW = 46         #   "COMPLETE"'s,
+STATS = ("KILLS", "ITEMS", "TIME")  # the counts: monsters killed of the map's, its pickups
+                            #   taken of them, the time (minutes:seconds), a row each
+STAT_ROW = 64               #   from this row (the digits' cells'),
+STAT_STEP = 18              #   this many apart,
+STAT_X = 32                 #   their labels' column,
+STAT_A = 116                #   the first number's two digits (right-aligned),
+STAT_SEP = 140              #   the / (the time's :) between,
+STAT_B = 152                #   and the second's (left-aligned; the seconds' two)
 
 # ---- the notices: before EXTRA RAM turns on, an image bank each (the screen, lines 0-199).
 # EXTRA RAM (docs/extended-ram.md) is the top of the BIOS's battery-backed store, past the
@@ -402,6 +463,7 @@ def tune_starts() -> list[int]:
 
 
 def tune_lines() -> list[str]:
+    assert sum(3 * len(music(t)) + 3 for t in TUNES) <= MAP_WINDOW + 0x2000 - MUSIC_AT, "the music outgrows a map's bank"
     out = []
     for t, start in zip(TUNES, tune_starts()):
         out.append(f"; music/{t}.txt")
@@ -666,10 +728,15 @@ def level_problem(name: str, m: Map) -> str | None:
     return None
 
 
+def map_paths() -> list[Path]:
+    """The maps: maps/*.txt but the level list (LEVELS_FILE)."""
+    return [p for p in sorted(MAPS.glob("*.txt")) if p != LEVELS_FILE]
+
+
 def load_maps() -> dict[str, Map]:
     """Every maps/*.txt (parse_map)."""
     maps = {}
-    for path in sorted(MAPS.glob("*.txt")):
+    for path in map_paths():
         try:
             maps[path.stem] = parse_map(path.name, path.read_text())
         except MapError as e:
@@ -678,11 +745,10 @@ def load_maps() -> dict[str, Map]:
         sys.exit("no maps in maps/")
     for name, *_ in LEVELS:
         if name not in maps:
-            sys.exit(f"LEVELS: no maps/{name}.txt")
+            sys.exit(f"levels.txt: no maps/{name}.txt")
         if level_problem(name, maps[name]):
             sys.exit(level_problem(name, maps[name]))
-    if TITLE_LIST_ROW + TITLE_LIST_STEP * (len(LEVELS) + len(TITLE_OPTIONS)) > SCREEN_H - TEX_H - 20:
-        sys.exit("LEVELS: more than the title screen lists")
+    assert TITLE_LIST_ROW + TITLE_LIST_STEP * (len(LEVELS) + len(TITLE_OPTIONS)) <= TITLE_HINT_ROW
     return maps
 
 
@@ -894,7 +960,11 @@ def title_image() -> bytes:
     ground, the text pen 0."""
     img = banded()
     text = lambda t, x, row, scale: draw_text(img, t, x, row, scale)
-    text(GAME_NAME, (SCREEN_W - text_width(GAME_NAME, 3)) // 2, 28, 3)
+    # the name 3 times the font, or twice when it doesn't fit so (COMPLETE FPS), centred on
+    # the rows the larger would take
+    scale = 3 if text_width(GAME_NAME, 3) <= SCREEN_W - 8 else 2
+    row = TITLE_NAME_ROW + (5 * 3 - 5 * scale) // 2
+    text(GAME_NAME, (SCREEN_W - text_width(GAME_NAME, scale)) // 2, row, scale)
     for k, (_, name, _) in enumerate(LEVELS):
         text(f"{k + 1} {name}", TITLE_LIST_X, TITLE_LIST_ROW + TITLE_LIST_STEP * k, 2)
     for k, name in enumerate(TITLE_OPTIONS):
@@ -902,7 +972,7 @@ def title_image() -> bytes:
     for k, word in enumerate(TITLE_WORDS):
         text(word, TITLE_WORD_LINE, 12 * k, 2)
     hint = "A:START"
-    text(hint, (SCREEN_W - text_width(hint, 2)) // 2, SCREEN_H - TEX_H - 20, 2)
+    text(hint, (SCREEN_W - text_width(hint, 2)) // 2, TITLE_HINT_ROW, 2)
     for x in range(TITLE_CURSOR_W):         # the cursor: an arrow pointing right
         reach = TITLE_CURSOR_H // 2 - abs(x - TITLE_CURSOR_W // 2) if x >= TITLE_CURSOR_W // 2 else TITLE_CURSOR_H // 2
         for y in range(TITLE_CURSOR_H):
@@ -952,15 +1022,66 @@ def packed(img: list[list[int]]) -> bytes:
     return bytes(out)
 
 
-def notice_image(lines: tuple[str, ...], head: str = "EXTRA RAM") -> bytes:
-    """A notice's image bank: `head` large, then `lines`, between the title's brick."""
+def notice_image(lines: tuple[str, ...], head: str = "EXTRA RAM", spare=None) -> bytes:
+    """A notice's image bank: `head` large, then `lines`, between the title's brick; and
+    `spare(img)` draws in its spare rows (BLOCK_ROW ..)."""
     img = banded()
     draw_text(img, head, (SCREEN_W - text_width(head, 2)) // 2, 22, 2)
     for k, ln in enumerate(lines):
         assert text_width(ln, 1) <= SCREEN_W - 8, ln
         draw_text(img, ln, 4, 42 + 9 * k, 1)
     assert 42 + 9 * len(lines) <= SCREEN_H - TEX_H
+    if spare:
+        spare(img)
     return packed(img)
+
+
+def centred(t: str, scale: int) -> int:
+    return (SCREEN_W - text_width(t, scale)) // 2
+
+
+def block(row: int) -> int:
+    """Where screen row `row` of a card's or intermission's block is in its image."""
+    assert BOARD_ROW <= row < BOARD_ROW + BOARD_H
+    return row - BOARD_ROW + BLOCK_ROW
+
+
+def card_num_x() -> int:
+    """The card's level number's digit cell's column: after "LEVEL ", centred with it."""
+    return centred("LEVEL 0", 2) + 6 * 2 * 6 - 1
+
+
+def names(img: list[list[int]]) -> None:
+    """NOTICE_INFO's spare rows: each level's name, 3 times the font, centred in the screen's
+    width, at rows BLOCK_ROW + NAME_STEP * k .."""
+    assert NAME_STEP * MAX_LEVELS <= LINE * 4 - BLOCK_ROW and 5 * 3 <= NAME_STEP
+    for k, (_, name, _) in enumerate(LEVELS):
+        draw_text(img, name, centred(name, 3), BLOCK_ROW + NAME_STEP * k, 3)
+
+
+def card_block(img: list[list[int]]) -> None:
+    """NOTICE_LINK's spare rows: the card's block, "LEVEL" (the number drawn after it) and
+    "A:PLAY"."""
+    draw_text(img, "LEVEL", centred("LEVEL 0", 2), block(CARD_NUM_ROW + 3), 2)
+    draw_text(img, "A:PLAY", centred("A:PLAY", 2), block(HINT_ROW), 2)
+
+
+def stats_block(img: list[list[int]]) -> None:
+    """NOTICE_ERASE's spare rows: the intermission's block, "COMPLETE", the counts' labels,
+    the / between their numbers (the time's :), and "A:GO ON"."""
+    draw_text(img, "COMPLETE", centred("COMPLETE", 2), block(INTER_HEAD_ROW), 2)
+    for k, label in enumerate(STATS):
+        row = block(STAT_ROW + STAT_STEP * k + 3)
+        draw_text(img, label, STAT_X, row, 2)
+        if label == "TIME":
+            draw_text(img, ":", STAT_SEP + 1, row, 2)
+        else:                       # a slash, 10 by 10, as the font's at twice its size
+            for y in range(10):
+                x = (9 - y) * 8 // 9
+                img[STAT_SEP + 1 + x][row + y] = img[STAT_SEP + 2 + x][row + y] = 0
+    assert STAT_X + text_width(max(STATS, key=len), 2) < STAT_A
+    assert STAT_A + 24 <= STAT_SEP and STAT_SEP + 12 <= STAT_B and STAT_B + 24 <= SCREEN_W
+    draw_text(img, "A:GO ON", centred("A:GO ON", 2), block(HINT_ROW), 2)
 
 
 def title_bank() -> int:
@@ -984,9 +1105,9 @@ def strip_banks() -> list[tuple[int, bytes]]:
     out.append((hud_bank(), hud_image()))
     out.append((ICON_BANK, icon_image()))
     out.append((title_bank(), title_image()))
-    out.append((title_bank() + 2, notice_image(NOTICE_INFO)))
-    out.append((title_bank() + 4, notice_image(NOTICE_ERASE)))
-    out.append((title_bank() + 6, notice_image(NOTICE_LINK, "2 PLAYERS")))
+    out.append((title_bank() + 2, notice_image(NOTICE_INFO, spare=names)))
+    out.append((title_bank() + 4, notice_image(NOTICE_ERASE, spare=stats_block)))
+    out.append((title_bank() + 6, notice_image(NOTICE_LINK, "2 PLAYERS", spare=card_block)))
     return out
 
 
@@ -1001,7 +1122,8 @@ def chip() -> str:
     for name, size in (("256K", 32), ("512K", 64), ("1M", 128), ("2M", 224)):
         if banks <= size:
             return name
-    sys.exit("the strips outgrow a 2M cart")
+    sys.exit(f"the strips outgrow a 2M cart by {banks - 224} banks: each map in maps/ takes a "
+             f"bank before them (test maps too), and each wall texture 8")
 
 
 def rows(values, per_line: int, directive: str, fmt) -> list[str]:
@@ -1033,6 +1155,7 @@ def generate() -> str:
         f"TURN = {TURN}                       ; turning speed, 1/256 turns a tick",
         f"RADIUS = ${RADIUS:02X}                   ; the player's distance from walls, 1/256 cells",
         f"TEX_W = {TEX_W}                      ; texel columns across a wall",
+        f"TEX_H = {TEX_H}                     ; texel rows up it (and the title's brick bands' rows)",
         f"TEXTURES = {types}                   ; textures: the wall types (art/wall1.txt ...),",
         f"DOOR_TYPE = {door_type()}                  ;   then the door's (art/door.txt)",
         f"FRAME_TYPE = {door_type() + 1}                 ;   and its frame's (art/frame.txt),",
@@ -1118,6 +1241,18 @@ def generate() -> str:
         f"NOTICE_INFO = ${(title_bank() + 2) // 2:02X}              ; DMBR of the notices: EXTRA RAM turns on,",
         f"NOTICE_ERASE = ${(title_bank() + 4) // 2:02X}             ;   or erasing the Phone Book first,",
         f"NOTICE_LINK = ${(title_bank() + 6) // 2:02X}              ;   and 2 PLAYERS waiting for the other",
+        f"BLOCK_ROW = {BLOCK_ROW}               ; the images' spare rows (NOTICE_INFO: the levels' names, a",
+        f"NAME_STEP = {NAME_STEP}                ;   level's rows; NOTICE_LINK: the card's block;",
+        f"BOARD_ROW = {BOARD_ROW}                ;   NOTICE_ERASE: the intermission's), the block's",
+        f"BOARD_H = {BOARD_H}                  ;   screen row and its rows",
+        f"CARD_NUM_X = {card_num_x()}              ; the card: the level's number's digit (column, row),",
+        f"CARD_NUM_ROW = {CARD_NUM_ROW}",
+        f"CARD_NAME_ROW = {CARD_NAME_ROW}             ;   the name's row",
+        f"INTER_NAME_ROW = {INTER_NAME_ROW}            ; the intermission: the name's row,",
+        f"STAT_ROW = {STAT_ROW}                 ;   the counts' digits' first row,",
+        f"STAT_STEP = {STAT_STEP}                ;   rows from one count to the next,",
+        f"STAT_A = {STAT_A}                  ;   the first number's two digits' column,",
+        f"STAT_B = {STAT_B}                  ;   the second's",
         f"XRAM_START = ${XRAM_START:04X}             ; EXTRA RAM: from here to the store's signature",
         f"HUD_EXIT_ROW = {HUD_EXIT_ROW}             ; the HUD image's \"A:EXIT\" (lines 0 .. PROMPT_W - 1)",
         f"HUD_KEY_LINE = {HUD_KEY_LINE}              ; the HUD's key icon (16 lines; 16 more: none)",
@@ -1201,11 +1336,8 @@ def generate() -> str:
         "wall_draw:",
         *rows(wall_draw(), 16, ".db", byte),
         "",
-        ";; ---- the music (music/<tune>.txt, src/music.s), the tunes one after another (TUNES): a",
-        ";; note is its length in ticks, then its time constant (high byte first; 0: a rest). A",
-        ";; length of 0: back to the tune's start, the offset after it (a word).",
-        "music:",
-        *tune_lines(),
+        ";; ---- the music (src/music.s) is in every map's bank, `music` (MUSIC_AT): a map's bank",
+        ";; is always at MMU4",
         "tunes:                          ; by tune: its first note's offset in `music`",
         *rows(tune_starts(), 8, ".dw", word),
         "music_wave:                     ; channel 1's: a triangle",
@@ -1243,7 +1375,14 @@ def generate() -> str:
                 "        .db {}, {}, ${:02X}".format(*(m.start or (0, 0, 0))),
                 ";; the things, scenery and pickups: a count, then x, y (cells) and type for each",
                 f"        .db {len(m.things)}",
-                *[f"        .db {x}, {y}, {t}" for x, y, t in m.things], ""]
+                *[f"        .db {x}, {y}, {t}" for x, y, t in m.things],
+                ";; the music (music/<tune>.txt, src/music.s), the tunes one after another (TUNES):",
+                ";; a note is its length in ticks, then its time constant (high byte first; 0: a",
+                ";; rest); a length of 0: back to the tune's start, the offset after it (a word). The",
+                ";; same in every map's bank (the first's has the label), so it plays whichever is at MMU4",
+                f"        .org ${MUSIC_AT:04X}",
+                *(["music:"] if k == 0 else []),
+                *tune_lines(), ""]
     out += [
         ";; The menu icon (with the view's ceiling and floor, ICON_BANK), the HUD's image and the",
         ";; textured strips are binary: out/strips.s, included by each entry file.",
@@ -1317,6 +1456,8 @@ def editor_rules() -> str:
         f"max_monsters {MAX_MONSTERS}",
         f"max_things {MAX_THINGS}",
         f"max_doors {MAX_DOORS}",
+        f"max_levels {MAX_LEVELS}",
+        f"name_max {NAME_MAX}",
         *[f"level {m} {t} {name}" for m, name, t in LEVELS],
         f"tunes {' '.join(TUNES)}",
     ]

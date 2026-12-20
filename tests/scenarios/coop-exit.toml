@@ -1,4 +1,4 @@
-# Co-op's exit (src/coop.s, `coop_next`) on the release cart, linked as in coop-link, the other
+# Co-op's exit (src/coop.s, `coop_next`) on tests/carts/coop.s (the game, no cards), linked as in coop-link, the other
 # console scripted; no monster seen (their wake masks 0). The other player turns east and walks
 # along row 14 to x $0D84, north over the key (13, 13) to y $0640 under the wall, west to x
 # $0580, north to y $037C, east to the locked door (11, 3): A unlocks it with the key (taken: thing 4, locks 0)
@@ -11,6 +11,7 @@
 # the key gone with the first level; still linked. The steps go on to the last of the other's
 # events ($518).
 description = "Co-op: one player at the exit takes both on to the next level"
+source = "tests/carts/coop.s"
 open_bios = true
 frames = 1550
 press = ["20:down:3", "35:down:3", "50:down:3", "65:a:3", "80:a:3", "95:down:3", "110:a:3"]

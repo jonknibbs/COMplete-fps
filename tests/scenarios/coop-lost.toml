@@ -3,6 +3,7 @@
 # after LINK_LOST (240) ticks of it, it goes back to the title, the link shut, with a rattle
 # (SFX_LOCKED).
 description = "Co-op: the other's events stop coming: back to the title after LINK_LOST ticks"
+source = "tests/carts/coop.s"
 open_bios = true
 frames = 420
 press = ["20:down:3", "35:down:3", "50:down:3", "65:a:3", "80:a:3", "95:down:3", "110:a:3"]

@@ -1,7 +1,7 @@
 ; The cart header, boot, the Timer1 tick, the main loop (logic per tick, one draw per frame,
 ; double buffered), input. The patterns are Starfall's (the studio's examples/asm/starfall).
 
-        .title "DARK KEEP"      ; the name on the BIOS menu (9 characters at most)
+        .title "COMPL FPS"      ; the name on the BIOS menu (9 characters at most: COMplete FPS)
         .program_id 0           ; no save record (yet)
         .icon ICON_BANK, 0, 0   ; the picture on the BIOS's cart chooser (art/icon.txt)
                                 ; (.chip is in tables.s: the strips decide the size)
@@ -38,6 +38,7 @@ start:  di
         .endif
         call sound_init         ; the BIOS leaves sound as it was (after MMU3: music_wave)
         .if MENU
+        mov MMU4, #bank(music)  ; a map's bank: the music is in each (src/music.s)
         call to_title           ; the title screen, the first level chosen
         .else
         mov MMU4, #GAME_BANK    ; the level's map at 8000-9FFF (GAME_MAP)

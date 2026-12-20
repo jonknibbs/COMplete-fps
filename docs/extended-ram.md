@@ -1,6 +1,6 @@
 # Extended RAM: the BIOS's store, and what using it risks
 
-Dark Keep has 1 KiB of RAM of its own, `F400-F7FF`, and 5 bytes of it are free. Co-op, and
+COMplete FPS has 1 KiB of RAM of its own, `F400-F7FF`, and 5 bytes of it are free. Co-op, and
 anything bigger later, needs more. The only other RAM is `E000-F3FB`, the BIOS's
 battery-backed store, which holds the Phone Book's entries. This note records what the
 Phone Book was measured to take, a plan to use the store in tiers that the player turns on,

@@ -95,7 +95,9 @@ gun:         .ds 1              ; ticks the gun's firing frame shows yet (GUN_FL
 gun_pg:      .ds 2              ; the gun's frame each VRAM page holds (0 held, 1 firing)
 
 mode:        .ds 1              ; 0: playing; 1: the title screen, choosing a level (src/title.s);
-                                ;   2: a notice before EXTRA RAM turns on (src/xram.s)
+                                ;   2: a notice before EXTRA RAM turns on (src/xram.s); 3: 2
+                                ;   PLAYERS, linking (src/coop.s); 4: a level's card, before it
+                                ;   starts; 5: the intermission after its exit (src/title.s)
 level:       .ds 1              ; the level played, or chosen on the title (an index in `levels`)
 quit:        .ds 1              ; not 0: Menu was pressed (tick_irq): back to the title
 start_x:     .ds 2              ; where the level starts the player (restart): x, y (8.8)
@@ -107,6 +109,9 @@ notice:      .ds 1              ; mode 2's notice: 0 turning it on, 1 erasing th
 power:       .ds 1              ; not 0: Power was pressed (tick_irq)
 bios_t1:     .ds 2              ; the BIOS's Timer1 vector, put back by power_off
 bios_t1_bank: .ds 1             ;   and its bank
+card_t:      .ds 1              ; ticks left of a level's card (co-op: steps)
+ltime:       .ds 2              ; the level's time (`clock`, src/title.s): seconds, at most 99:59,
+ltime_t:     .ds 1              ;   and ticks into the next
 
 ; --- scratch, overlaid: the render's cast (src/cast.s) and its sprites' projection
 ; (src/sprites.s, run after the cast), and the logic tick's (walking, the monsters), never

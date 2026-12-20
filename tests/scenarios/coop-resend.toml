@@ -4,6 +4,7 @@
 # at 220, long after it (more than RING steps back, its events no longer kept): the link has
 # failed (rx_err 1), back to the title with a rattle, the link shut.
 description = "Co-op: the other's NAK: this console's frames again from its step; too old: the link fails"
+source = "tests/carts/coop.s"
 open_bios = true
 frames = 260
 press = ["20:down:3", "35:down:3", "50:down:3", "65:a:3", "80:a:3", "95:down:3", "110:a:3"]

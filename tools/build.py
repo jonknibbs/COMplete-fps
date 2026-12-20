@@ -1,4 +1,4 @@
-"""Build the game's cart, out/raycaster.tgc, from the art and maps as they are now: the
+"""Build the game's cart, out/complete-fps.tgc, from the art and maps as they are now: the
 tables, the level creator's rules and the strips first (tools/tables.py), then gcs. The level
 creator's "Build the cart" runs this. Tests nothing: tools/check.py does that.
 

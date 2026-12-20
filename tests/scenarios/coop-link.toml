@@ -1,4 +1,4 @@
-# Co-op (src/coop.s) on the release cart, the other console scripted on the link cable. On the
+# Co-op (src/coop.s) on tests/carts/coop.s (the game, no cards), the other console scripted on the link cable. On the
 # title, EXTRA RAM on (the open BIOS's store isn't a chain: the erase notice, A), then 2
 # PLAYERS: linking (mode 3), HELLO and this console's number ($6B, the tick A was pressed on)
 # sent. The other's HELLO with 1: this console goes first (role 0), READY sent; the other's
@@ -15,6 +15,7 @@
 # 2 (after monsters 0 and 2: tools/model.py). (Hash blessed after looking, 2026-12-20: at 300
 # the soldier in a helmet filling the middle of the view, the gun below, the HUD N HP and 12.)
 description = "Co-op: link by HELLO and READY, then the other player's steps walk them on the view"
+source = "tests/carts/coop.s"
 open_bios = true
 frames = 300
 press = ["20:down:3", "35:down:3", "50:down:3", "65:a:3", "80:a:3", "95:down:3", "110:a:3"]
