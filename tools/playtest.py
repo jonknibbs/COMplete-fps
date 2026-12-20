@@ -12,7 +12,8 @@ Each console links from the title (2 PLAYERS, EXTRA RAM on; console B a few fram
 A), on a cart whose co-op starts on the level wanted (tests/carts/coop-*.s, COOP_LEVEL),
 then plays: runs of walking forward or back, turning, standing, with B and A pressed now
 and then, each console its own. At the end both must still be playing co-op (`coop`,
-`link_st` 3, `mode` 0, on the level wanted, no byte lost on the cable: `rx_err`), the main
+`link_st` 3, `mode` 0, on the level wanted, no frame failed or step lost on the cable:
+`rx_bad`, `rx_err`), the main
 loop keeping up (not hung), and the two games the same: each step's checksum of what they
 share (src/coop.s, `checksum`: both players, the sprites and monsters, the doors, the
 level) the same on both for the steps both have run; when not, what differs. The `exit`
@@ -138,7 +139,8 @@ def run(test: str, seed: int, bios: str, frames: int, sheet=None) -> list[str]:
     # loop that never ends leaves done_ticks behind).
     problems = [f"{s.upper()}: {label} {byte(s, label):02X} want {want:02X}"
                 for s in "ab" for label, want in (("mode", 0), ("coop", 1), ("link_st", 3),
-                                                  ("level", level), ("rx_err", 0))
+                                                  ("level", level), ("rx_err", 0),
+                                                  ("rx_bad", 0))
                 if byte(s, label) != want]
     problems += [f"{s.upper()}: the main loop is {(byte(s, 'ticks') - byte(s, 'done_ticks')) % 256}"
                  " ticks behind (hung)"

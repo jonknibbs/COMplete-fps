@@ -2,8 +2,13 @@
 ; run the same steps of the game (lockstep): each step every player's events (its buttons,
 ; the monsters its view shows, the monster its shot would hit: `events`) go in, player 1's
 ; first (`role` 0), and come out the same on both, so only the events cross the cable: a
-; packet of 4 bytes a player a step, the step's number first (a byte lost or added on the
-; way shows: the link has failed, back to the title; so does an error the UART reports).
+; frame of FRAME bytes a player a step (`tx_frame`: a tag, the step, the events, a check).
+; A byte lost, added or changed on the way fails the frame's check: the receiver slides
+; along a byte at a time until a whole frame checks again (`rx_events`). A frame missed
+; (one for a later step than the next comes, or none for NAK_WAIT ticks) is asked for again
+; (`nak`: a NAK frame and the step wanted, at most every NAK_EVERY ticks); the other sends
+; its frames again from that step (`resend`, from the RING steps' events it keeps), the
+; repeats of ones already in dropped. Only a step no longer kept fails the link (`rx_err`).
 ; Each console keeps a checksum of the game after each step (`sums`): play tests compare
 ; the two consoles' (tools/playtest.py). A console sends its player's events for step
 ; s + DELAY as it runs step s, and runs a step only once it has the other's for it: the
@@ -25,7 +30,11 @@
 ; (`link_irq`, src/engine.s) filling `rx_buf` and sending `tx_buf`. Nothing from the other
 ; for LINK_LOST ticks: the link is lost, back to the title.
 
-PACKET = 4                      ; a step's bytes on the cable: the step, then the events
+FRAME = 6                       ; a frame's bytes on the cable: tag, step, 3 events, check
+TAG_EV = $C3                    ; a frame's tag: a step's events,
+TAG_NAK = $3C                   ;   or asking for the other's again from the step (events 0)
+NAK_WAIT = 12                   ; ticks waiting for the other's frame before asking again,
+NAK_EVERY = 20                  ;   and ticks at least between asking
 LINK_HELLO = $A5
 LINK_READY = $5A
 HELLO_EVERY = 30                ; ticks between HELLOs
@@ -114,14 +123,18 @@ link_close:
         mov coop, r0
         ret
 
-; Byte r0 out: queued, and sent now if the UART is idle. Uses r0-r3.
+; Byte r0 out: queued, and sent now if the UART is idle; dropped if TX_N are waiting (the
+; frame fails its check: asked for again). Uses r0-r3.
 tx_put: di
         clr r2
         mov r3, tx_head
+        mov r1, r3
+        inc r1
+        and r1, #TX_N - 1
+        cmp r1, tx_tail
+        br z, .busy
         mov tx_buf(rr2), r0
-        inc r3
-        and r3, #TX_N - 1
-        mov tx_head, r3
+        mov tx_head, r1
         bbc URTS, #1, .busy     ; sending: its interrupt sends the rest
         mov r3, tx_tail
         mov r0, tx_buf(rr2)
@@ -269,9 +282,14 @@ coop_start:
 ; step + DELAY; the step run if the other's are here, else wait (LINK_LOST ticks of it: the
 ; link is lost, back to the title). Uses r0-r9.
 coop_update:
-        call rx_events
-        mov r0, rx_err          ; a byte lost on the cable (or a packet out of step): the
-        cmp r0, #0              ;   games can't stay the same: the link has failed
+        mov r0, nak_t           ; (ticks to the next NAK allowed)
+        cmp r0, #0
+        br z, .rx
+        dec r0
+        mov nak_t, r0
+.rx:    call rx_events
+        mov r0, rx_err          ; a step asked for no longer kept: the games can't stay the
+        cmp r0, #0              ;   same: the link has failed
         jmp nz, .lost
         mov r0, my_n            ; this console's for step + DELAY, once
         mov r1, step
@@ -288,7 +306,10 @@ coop_update:
         mov stall_t, r0
         cmp r0, #LINK_LOST
         br z, .lost
-        ret
+        cmp r0, #NAK_WAIT       ; long enough: it may be lost, ask again
+        br c, .wait
+        jmp nak
+.wait:  ret
 .lost:  call link_close
         mov r0, #SFX_LOCKED
         call play_sfx
@@ -297,41 +318,157 @@ coop_update:
         mov stall_t, r0
         jmp coop_step
 
-; The other's packets, as they come in (PACKET bytes: the step, then its events), the
-; events into their_in (3 bytes a step); a packet for another step than the next counts in
-; rx_err (the link has failed). Uses r0-r5.
+; The other's frames, as they come in (`rx_part`, FRAME bytes): one that fails its check
+; (`frame_ok`), a byte lost, added or changed, slides along a byte (counted in rx_bad). A
+; step's events, for the next step: into their_in (3 bytes a step); for a later one: one
+; before it missed, asked for again (`nak`); for an earlier one: a repeat, dropped. A NAK:
+; this console's again from its step (`resend`). Uses r0-r7.
 rx_events:
         call rx_get
-        br z, .done
+        jmp z, .done
         clr r4
         mov r5, rx_got
         mov rx_part(rr4), r0
         inc r5
         mov rx_got, r5
-        cmp r5, #PACKET
+        cmp r5, #FRAME
         br nz, rx_events
-        clr r0
+        call frame_ok
+        br z, .frame
+        clr r4                  ; not a frame: a byte on
+        mov r5, #1
+.slide: mov r0, rx_part(rr4)
+        mov rx_part - 1(rr4), r0
+        inc r5
+        cmp r5, #FRAME
+        br nz, .slide
+        mov r0, #FRAME - 1
         mov rx_got, r0
-        mov r0, rx_part         ; for the step expected? (a byte lost or added: no)
-        mov r1, their_n
-        cmp r0, r1
-        br z, .keep
-        mov r0, rx_err
+        mov r0, rx_bad
         inc r0
-        mov rx_err, r0
-.keep:  mov r5, their_n         ; rr4 = 3 * (their_n % RING)
+        mov rx_bad, r0
+        br rx_events
+.frame: clr r0
+        mov rx_got, r0
+        mov r0, rx_part
+        cmp r0, #TAG_NAK
+        br nz, .ev
+        call resend
+        br rx_events
+.ev:    mov r0, rx_part + 1     ; for the step expected?
+        mov r1, their_n
+        sub r0, r1
+        br z, .keep
+        bbs r0, #7, rx_events   ; an earlier step's: a repeat
+        call nak                ; a later's: the one expected missed
+        br rx_events
+.keep:  clr r4                  ; rr4 = 3 * (their_n % RING)
+        mov r5, their_n
         and r5, #RING - 1
         mult rr4, #3
-        mov r0, rx_part + 1
-        mov their_in(rr4), r0
         mov r0, rx_part + 2
-        mov their_in + 1(rr4), r0
+        mov their_in(rr4), r0
         mov r0, rx_part + 3
+        mov their_in + 1(rr4), r0
+        mov r0, rx_part + 4
         mov their_in + 2(rr4), r0
         mov r0, their_n
         inc r0
         mov their_n, r0
-        br rx_events
+        jmp rx_events
+.done:  ret
+
+; rx_part a frame? Z set if so: a tag known, the check right. Uses r0-r4.
+frame_ok:
+        mov r0, rx_part
+        cmp r0, #TAG_EV
+        br z, .sum
+        cmp r0, #TAG_NAK
+        br nz, .no
+.sum:   movw rr0, #rx_part
+        call fsum
+        mov r0, rx_part + FRAME - 1
+        cmp r0, r2
+.no:    ret
+
+; The check of the FRAME - 1 bytes at rr0, into r2: each rotated in, then added (as
+; tools/check.py's). Uses r0-r4.
+fsum:   clr r2
+        mov r3, #FRAME - 1
+.b:     rl r2
+        mov r4, (rr0)+
+        add r2, r4
+        dbnz r3, .b
+        ret
+
+; tx_part out, its check made (tx_part + FRAME - 1). Uses r0-r5.
+tx_frame:
+        movw rr0, #tx_part
+        call fsum
+        mov tx_part + FRAME - 1, r2
+        movw rr4, #tx_part
+.s:     mov r0, (rr4)+
+        call tx_put
+        cmpw rr4, #tx_part + FRAME
+        br nz, .s
+        ret
+
+; This console's frame for step r6, its events from my_in. Uses r0-r5.
+ev_out: mov r0, #TAG_EV
+        mov tx_part, r0
+        mov tx_part + 1, r6
+        clr r4                  ; rr4 = 3 * (r6 % RING)
+        mov r5, r6
+        and r5, #RING - 1
+        mult rr4, #3
+        mov r0, my_in(rr4)
+        mov tx_part + 2, r0
+        mov r0, my_in + 1(rr4)
+        mov tx_part + 3, r0
+        mov r0, my_in + 2(rr4)
+        mov tx_part + 4, r0
+        jmp tx_frame
+
+; The other's frame for step their_n asked for again (a NAK), unless asked within the last
+; NAK_EVERY ticks. Uses r0-r5.
+nak:    mov r0, nak_t
+        cmp r0, #0
+        br nz, .done
+        mov r0, #NAK_EVERY
+        mov nak_t, r0
+        mov r0, naks
+        inc r0
+        mov naks, r0
+        mov r0, #TAG_NAK
+        mov tx_part, r0
+        mov r0, their_n
+        mov tx_part + 1, r0
+        clr r0
+        mov tx_part + 2, r0
+        mov tx_part + 3, r0
+        mov tx_part + 4, r0
+        jmp tx_frame
+.done:  ret
+
+; The other's NAK (rx_part): this console's frames again, from its step to my_n; none if
+; none sent from it yet; one no longer kept (RING steps back): the link has failed. Uses
+; r0-r7.
+resend: mov r6, rx_part + 1
+        mov r7, my_n
+        sub r7, r6
+        br z, .done
+        cmp r7, #RING + 1
+        br c, .send
+        mov r0, rx_err
+        inc r0
+        mov rx_err, r0
+        ret
+.send:  mov r0, resent
+        add r0, r7
+        mov resent, r0
+.f:     call ev_out
+        inc r6
+        dbnz r7, .f
 .done:  ret
 
 ; This console's events for step my_n: the buttons held now, what the last frame shows
@@ -358,17 +495,14 @@ send_events:
         mov r5, my_n
         and r5, #RING - 1
         mult rr4, #3
-        mov r0, my_n            ; the packet: the step it is for,
-        call tx_put
-        mov r0, ev_pad          ;   then the events
+        mov r0, ev_pad
         mov my_in(rr4), r0
-        call tx_put
         mov r0, ev_wake
         mov my_in + 1(rr4), r0
-        call tx_put
         mov r0, ev_shot
         mov my_in + 2(rr4), r0
-        call tx_put
+        mov r6, my_n            ; and its frame
+        call ev_out
         mov r0, my_n
         inc r0
         mov my_n, r0

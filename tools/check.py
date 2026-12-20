@@ -15,8 +15,14 @@ additions, which this script turns into plain gc-cli keys in out/scenarios/:
     link_each = ["170:010008*30", "100004"]   # link bytes, one lot a frame: here 010008 at
                                        # frames 170-199, then 100004 at 200 (the frame
                                        # carries on from the last); added to `link_send`.
-                                       # "S010008": co-op's packet, the step first (from
-                                       # 2, DELAY, one more each S lot)
+                                       # "S010008": co-op's frame of those events (src/coop.s:
+                                       # its tag, the step (from 2, DELAY, one more each S
+                                       # lot), the events, its check); "S010008~3": its byte
+                                       # 3 changed (inverted), "S010008-3" lost, "S010008-"
+                                       # the whole frame lost (its frame sends nothing);
+                                       # "N05": a NAK frame for step 5; "=09": S lots go on
+                                       # from step 9 (nothing sent, no frame taken)
+    link_sent = ["A56B", "S000008*3"]  # the bytes sent, in the same lots (or a plain string)
 
 Then `coop-two`: two consoles, the release cart in each, joined by gc-cli's link cable, link
 from the title and play a little, on the open BIOS and on the console's; each must hold its
@@ -85,24 +91,62 @@ def prepare(path, built, errors) -> str | None:
     return link_each(text, path.stem)
 
 
+TAG_EV, TAG_NAK = 0xC3, 0x3C     # src/coop.s's frames
+
+
+def frame(tag: int, step: int, events: bytes) -> bytes:
+    """A co-op frame (src/coop.s, `tx_frame`): tag, step, 3 events, the check of them."""
+    body, check = bytes([tag, step % 256, *events]), 0
+    for b in body:
+        check = (((check << 1) | (check >> 7)) + b) & 0xFF
+    return body + bytes([check])
+
+
+def lots(items: list[str], where: str, timed: bool) -> list[tuple[int | None, str]]:
+    """Link lots (see the docstring) as (frame, hex): one a frame from the first's FRAME."""
+    out, at, step = [], None, 2
+    for item in items:
+        e = re.match(r"^(?:(\d+):)?(?:(=)([0-9A-Fa-f]{2})|(S|N)?([0-9A-Fa-f]*)(?:([~-])(\d)?)?)"
+                     r"(?:\*(\d+))?$", item.strip())
+        if not e or (timed and at is None and e.group(1) is None):
+            sys.exit(f"{where}: bad link lot {item!r}, want [FRAME:][S|N]HEX[~K|-K|-][*N] or =STEP"
+                     + (" (the first with FRAME)" if timed else ""))
+        if e.group(1) is not None:
+            at = int(e.group(1))
+        if e.group(2):
+            step = int(e.group(3), 16)
+            continue
+        kind, data, hurt, k = e.group(4), bytes.fromhex(e.group(5)), e.group(6), e.group(7)
+        for _ in range(int(e.group(8) or 1)):
+            if kind == "S":
+                if len(data) != 3:
+                    sys.exit(f"{where}: {item!r}: an S lot is 3 bytes of events")
+                lot, step = frame(TAG_EV, step, data), step + 1
+            elif kind == "N":
+                lot = frame(TAG_NAK, data[0], b"\0\0\0")
+            else:
+                lot = data
+            if hurt == "~":
+                lot = lot[:int(k)] + bytes([lot[int(k)] ^ 0xFF]) + lot[int(k) + 1:]
+            elif hurt == "-":
+                lot = b"" if k is None else lot[:int(k)] + lot[int(k) + 1:]
+            out.append((at, lot.hex().upper()))
+            if at is not None:
+                at += 1
+    return out
+
+
 def link_each(text: str, where: str) -> str:
-    """`link_each` made into `link_send` entries, one a frame (see the docstring)."""
+    """`link_each` made into `link_send` entries, one a frame, and a `link_sent` list into
+    its string (see the docstring)."""
+    def sent(m):
+        hexes = "".join(h for _, h in lots(re.findall(r'"([^"]*)"', m.group(1)), where, False))
+        return f'link_sent = "{hexes}"'
+    text = re.sub(r"^link_sent\s*=\s*\[(.*?)\]", sent, text, flags=re.M | re.S)
     m = re.search(r"^link_each\s*=\s*\[(.*?)\]\s*$", text, re.M | re.S)
     if not m:
         return text
-    sends, frame, step = [], None, 2
-    for item in re.findall(r'"([^"]*)"', m.group(1)):
-        e = re.match(r"^(?:(\d+):)?(S?)([0-9A-Fa-f]+)(?:\*(\d+))?$", item.strip())
-        if not e or (frame is None and e.group(1) is None):
-            sys.exit(f"{where}: bad link_each entry {item!r}, want [FRAME:][S]HEX[*N] (the first with FRAME)")
-        if e.group(1) is not None:
-            frame = int(e.group(1))
-        for _ in range(int(e.group(4) or 1)):
-            data = e.group(3).upper()
-            if e.group(2):
-                data, step = f"{step % 256:02X}{data}", step + 1
-            sends.append(f"{frame}:{data}")
-            frame += 1
+    sends = [f"{at}:{h}" for at, h in lots(re.findall(r'"([^"]*)"', m.group(1)), where, True) if h]
     text = text.replace(m.group(0), "")
     listed = ", ".join(f'"{x}"' for x in sends)
     old = re.search(r"^link_send\s*=\s*\[(.*?)\]", text, re.M | re.S)

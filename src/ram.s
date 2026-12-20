@@ -177,8 +177,9 @@ ram_end:
 ; only while EXTRA RAM is on (cleared when the link opens, and when EXTRA RAM goes off)
 OTHER_N = 16                    ; the other player's state: `swap_list`'s bytes
 RING = 8                        ; steps' events kept (a power of 2, more than DELAY + 1)
-RX_N = 32                       ; bytes the UART's interrupt keeps until the loop takes them
-TX_N = 32                       ;   and bytes waiting to be sent (powers of 2)
+RX_N = 64                       ; bytes the UART's interrupt keeps until the loop takes them
+TX_N = 64                       ;   and bytes waiting to be sent (powers of 2; a resend's 8
+                                ;   frames at most)
         .org XRAM_START
 other:       .ds OTHER_N        ; the other player, as `swap_list` lists the place's bytes:
                                 ;   x, y, angle, health, rounds, ... (src/coop.s)
@@ -198,9 +199,14 @@ sfx_quiet:   .ds 1              ; 1: the step is running the other player's part
                                 ;   aren't heard here (play_sfx)
 my_in:       .ds 3 * RING       ; this console's events by step % RING: buttons, monsters
 their_in:    .ds 3 * RING       ;   seen, the shot (bits 0-3, 8: none; bit 7: Menu); the other's
-rx_part:     .ds 4              ; the other's packet coming in (PACKET: the step, events),
-rx_got:      .ds 1              ;   bytes of it so far
-rx_err:      .ds 1              ; the UART's errors (a byte lost) and packets out of step
+rx_part:     .ds FRAME          ; the other's frame coming in (src/coop.s: tag, step, events,
+rx_got:      .ds 1              ;   check), bytes of it so far
+tx_part:     .ds FRAME          ; this console's going out
+rx_err:      .ds 1              ; a step asked for no longer kept: the link has failed
+rx_bad:      .ds 1              ; bytes slid past (not a frame) and the UART's errors, counted
+nak_t:       .ds 1              ; ticks till a NAK may be sent again
+naks:        .ds 1              ; NAKs sent, counted
+resent:      .ds 1              ; frames sent again, counted
 rx_buf:      .ds RX_N           ; bytes in (`link_irq`, the UART's interrupt)
 rx_head:     .ds 1              ;   the next the interrupt fills
 rx_tail:     .ds 1              ;   the next the loop takes

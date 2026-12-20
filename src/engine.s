@@ -168,9 +168,9 @@ uart_io:
         mov r1, r0
         and r1, #$1C
         br z, .send
-        mov r1, rx_err
+        mov r1, rx_bad
         inc r1
-        mov rx_err, r1
+        mov rx_bad, r1
 .send:  bbc r0, #1, .done
         mov r3, tx_tail
         mov r1, tx_head

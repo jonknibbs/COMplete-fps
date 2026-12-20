@@ -879,7 +879,7 @@ the store whole). Each part was tried broken (13 ways) and fails; the first brok
 
 Two players on one level, a console each, joined by the link cable (`src/coop.s`). The
 title's last row, 2 PLAYERS, links when EXTRA RAM is on (off: A only rattles); the state
-is EXTRA RAM's (`other`, the handshake, the event rings, the UART's buffers: `F300-F396`).
+is EXTRA RAM's (`other`, the handshake, the event rings, the UART's buffers: `F300-F3EC`).
 
 - **The tick in phases.** `update` is now what each player does (`phase_a`: C, turning,
   walking, pickups, B; `phase_b`: A, doors and the exit; `phase_c`: footsteps, health run
@@ -888,15 +888,16 @@ is EXTRA RAM's (`other`, the handshake, the event rings, the UART's buffers: `F3
   (`events`): the monsters it wakes (`ev_wake`, a bit each) and the one B would hit
   (`ev_shot`). The cast never feeds the game but through them.
 - **Lockstep.** Each console sends its events for step s + `DELAY` (2) as it runs step s,
-  4 bytes (the step's number, buttons, wake mask, shot with Menu in bit 7), and runs a step
+  a 6-byte frame (a tag, the step's number, buttons, wake mask, shot with Menu in bit 7, a
+  check: see Resending below), and runs a step
   only with the other's for it; the slower console sets the pace for both. Each step every player's
   events go in, player 1's first (`role` 0), so both consoles run the same steps and hold
   the same game. Each keeps its own player in the usual place (what the view and HUD
   show) and the other's in `other`; a step trades them (`trade`, the 16 bytes of
   `swap_list`) to run each phase for player 1 then player 2. Nothing in the game reads the
-  frame drawn but through the events. A packet whose number isn't the step's (a byte lost
-  or added on the cable), or an error the UART reports (overrun, framing: `rx_err`), ends
-  co-op as a lost link does: back to the title, not two games drifting apart. Each console
+  frame drawn but through the events. A frame damaged on the cable is asked for again
+  (Resending); one that can't be any more ends co-op as a lost link does: back to the
+  title, not two games drifting apart. Each console
   keeps a checksum of the shared game after each of the last 8 steps (`sums`: both
   players, the sprites and monsters, the doors, the level), for the play tests to compare.
 - **Linking.** Each sends HELLO (`A5`) and its number (the tick A was pressed on) every 30
@@ -904,7 +905,7 @@ is EXTRA RAM's (`other`, the handshake, the event rings, the UART's buffers: `F3
   number once; with both, the first level starts, both players at its start. The same
   number on both fails (back to the title, to try again); B goes back. The UART runs at
   22.3 kbaud from Timer0, its interrupt (through the RAM vector `0100` and bank `A5`)
-  filling a 32-byte ring and sending another; the DMA's waits now keep IE0 as it was
+  filling a 64-byte ring and sending another; the DMA's waits now keep IE0 as it was
   (`push IE0`) so its interrupt survives a frame. The BIOSes' UART stubs differ: the
   console's calls the handler (MMU2 pushed, the interrupted code's registers), so
   `link_irq_call` saves r0-r3 and returns; the open BIOS's jumps to it in register bank
@@ -933,7 +934,7 @@ on), `coop-menu`, `coop-their-menu`, `coop-lost`, `coop-tie` (and B, and 2 PLAYE
 EXTRA RAM off). `coop-two` in `tools/check.py` runs two consoles on `gc-cli link`, on the
 open BIOS and on the console's: each holds its own pose and the other's as the other holds
 it (the 4-byte packets moved A's turn: 30 ticks of it now, `FC`, where 28 were).
-`coop-garbled`: a packet with the wrong step number (rx_err, back to the title). Each rule
+`coop-garbled` and `coop-resend`: see Resending. Each rule
 was tried broken (20 ways) and fails a check. The first two-console run caught both consoles choosing the same
 number (`ticks` xor `draws` barely changes on the title): it is `ticks` alone now. The
 first co-op commit ended the UART handler as Timer1's on both BIOSes: under the console's
@@ -966,13 +967,40 @@ while walking and turning. Found by the user's hunch: switching the frame counte
 The play tests' own bug, found on the way: a save state can catch a console in the middle
 of a step, its sum written over the oldest kept; that slot is no longer compared.
 
+**Resending (done, 2026-12-20):** at first a byte lost, added or changed on the cable (or
+an error the UART reported) ended co-op. Now every message is a frame of 6 bytes: a tag
+(`C3` a step's events, `3C` a NAK), the step, 3 bytes of events, and a check (each byte
+rotated in, then added: `fsum`). The receiver keeps the last 6 bytes (`rx_part`); when they
+aren't a frame (an unknown tag, a wrong check) it slides along a byte (`rx_bad` counts them),
+so a frame lost in part costs only itself. A frame for the next step goes in; for an
+earlier one (a repeat) it's dropped; for a later one, the next was lost: a NAK asks for it
+(the step wanted). Waiting `NAK_WAIT` (12) ticks for the other's frame asks too (the last
+frame lost, or the NAK); NAKs at most every `NAK_EVERY` (20) ticks. On a NAK a console sends
+its frames again from that step (`resend`, from the events it keeps for 8 steps; one
+older, the link has failed: `rx_err`). `LINK_LOST` still ends it when nothing helps. The
+UART's rings went from 32 bytes to 64: a play test caught a resend overflowing the 32
+received while a slow frame was drawn (the frames still recovered: 6 bytes slid). `tx_put`
+drops a byte rather than overrun when its ring is full. EXTRA RAM: 15 bytes left (`F3ED`).
+
+The emulator's cable loses nothing, so the damage is scripted in single-console scenarios
+(`link_each` lots in `tools/check.py`: `S...` a step's frame, `~K` its byte K changed, `-K`
+lost, `-` the frame lost, `N..` a NAK, `=..` the next step's number; and `link_sent` in the
+same lots). `coop-garbled`: a frame with a changed byte, one with a lost byte, an added
+byte and a repeat, the other turning each step: all 39 steps run once each (the other's
+angle exact), 12 bytes slid past, 6 NAKs, the bytes sent exact. `coop-resend`: the other's
+NAK for step 8 (8 frames sent again), then one for a step 20 back (the link fails). The
+existing scenarios now show the NAKs a slow start and a stopped script make. The play tests
+also want `rx_bad` 0 (a perfect cable slides nothing). Tried broken 5 ways (repeats taken,
+no NAK on a gap, a window dropped whole instead of slid, the same frame resent, no age
+limit): each fails a check.
+
 **Not tried:** real hardware and a real cable; the link's speed against a real UART's
-timing; a resend of a lost byte (a lost byte ends co-op).
+timing; damage on a two-console run (the emulator's cable can't drop bytes).
 
 ## Later
 
 EXTRA RAM's larger tiers (HALF, ALL: `docs/extended-ram.md`), for what wants more RAM than
-co-op. Co-op on hardware with a real cable, and a resend when a byte is lost.
+co-op. Co-op on hardware with a real cable.
 
 Done: the menu icon, `art/icon.txt` (64x64 characters, one per pixel), packed by
 `tools/tables.py` into an image bank of its own (`$24`) and named by `.icon` in
