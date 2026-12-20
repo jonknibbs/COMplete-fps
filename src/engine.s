@@ -15,6 +15,8 @@ entry:  cmp r2, #0
         ret
 
 start:  di
+        movw rr4, TIMER1_VECTOR ; the BIOS's, for power_off
+        mov r6, TIMER1_BANK
         movw rr0, #tick_irq     ; take over Timer1: the vector, then the handler's bank
         movw TIMER1_VECTOR, rr0
         mov TIMER1_BANK, #bank(tick_irq)
@@ -27,6 +29,11 @@ start:  di
 .clr:   mov (rr0)+, r2
         cmpw rr0, #ram_end
         br nz, .clr
+        movw bios_t1, rr4
+        mov bios_t1_bank, r6
+        .if STORE_FILL | STORE_JUNK     ; test carts: the store as the test wants it
+        call store_test
+        .endif
         call clear_screen
         mov MMU3, #bank(tables_start)   ; the tables and walk steps at 6000-7FFF
         call sound_init         ; the BIOS leaves sound as it was (after MMU3: music_wave)
@@ -113,7 +120,10 @@ tick_irq:
 .nob:   bclr r0, #PAD_C         ; C in Pause's
         bbs r1, #1, .noc
         bset r0, #PAD_C
-.noc:
+.noc:   bbs P0, #0, .nop        ; Power (P0 bit 0 with P2 $FF, active low): src/xram.s
+        mov r1, #1
+        mov power, r1
+.nop:
         mov pads(rr2), r0
         jmp IRQ_TAIL
 

@@ -7,7 +7,10 @@
 ; A opens a door (src/doors.s), and the doors move; then the
 ; sound (src/sound.s). Health run out, the level starts again. C shows or hides the frame
 ; rate; Menu goes back to the title. On the title, its own tick (src/title.s).
-update: mov r0, mode
+update: mov r0, power           ; Power: the console off (src/xram.s)
+        cmp r0, #0
+        jmp nz, power_down
+        mov r0, mode
         cmp r0, #0
         jmp nz, title_tick
         call read_input
@@ -117,7 +120,7 @@ cell:   mov r9, r3
 ; ----------------------------------------------------------------- one frame
 render: mov r0, mode
         cmp r0, #0
-        jmp nz, title_draw
+        jmp nz, title_draw      ; (or the notice: src/xram.s)
         pushw rr10
         pushw rr12
         pushw rr14

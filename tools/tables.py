@@ -207,12 +207,46 @@ GAME_NAME = "DARK KEEP"     # the title screen's (and the cart's .title, src/eng
 
 # ---- the title screen: an image bank (TITLE_BANK), lines 0-199 the screen, the cursor after
 TITLE_LIST_X = 44           # the level list: its first screen column,
-TITLE_LIST_ROW = 64         #   the first level's row (the top of its text),
-TITLE_LIST_STEP = 20        #   and the rows from one level to the next
+TITLE_LIST_ROW = 52         #   the first level's row (the top of its text),
+TITLE_LIST_STEP = 14        #   and the rows from one to the next; after the levels,
+TITLE_OPTIONS = ("EXTRA RAM",)  # the options' rows: EXTRA RAM, its word (OFF, ON) after it
+TITLE_WORD_LINE = 212       # the words in the image: lines 212 .., OFF at rows 0-9, ON 12-21
+TITLE_WORDS = ("OFF", "ON")
 TITLE_CURSOR_X = 26         # the cursor's screen column (its row the level's)
 TITLE_CURSOR_LINE = 200     # the cursor in the image: lines 200 .., rows 0-9
 TITLE_CURSOR_W = 12
 TITLE_CURSOR_H = 10
+
+# ---- the notices: before EXTRA RAM turns on, an image bank each (the screen, lines 0-199).
+# EXTRA RAM (docs/extended-ram.md) is the top of the BIOS's battery-backed store, past the
+# Phone Book's entries: XRAM_START up to the store's signature.
+XRAM_START = 0xF300
+NOTICE_INFO = (             # the Phone Book's entries end below it: nothing of theirs is touched
+    "THE GAME USES SPARE SPACE IN",
+    "THE CONSOLE MEMORY BESIDE THE",
+    "PHONE BOOK: ENOUGH FOR TWO",
+    "PLAYERS: YOUR ENTRIES ARE",
+    "NOT TOUCHED",
+    "",
+    "IF THE CONSOLE LOSES POWER",
+    "WHILE IT IS ON THE PHONE BOOK",
+    "AND SAVES MIGHT BE LOST",
+    "",
+    "A:TURN IT ON      B:CANCEL",
+)
+NOTICE_ERASE = (            # they reach into it (or the store isn't as expected)
+    "YOUR PHONE BOOK FILLS THE",
+    "SPACE THE GAME NEEDS",
+    "",
+    "A:ERASES ALL ITS ENTRIES AND",
+    "TURNS EXTRA RAM ON",
+    "",
+    "IF THE CONSOLE LOSES POWER",
+    "WHILE IT IS ON SAVES MIGHT",
+    "BE LOST",
+    "",
+    "A:ERASE        B:KEEP IT",
+)
 
 
 def rnd(x: float) -> int:
@@ -556,7 +590,7 @@ def load_maps() -> dict[str, Map]:
             sys.exit(f"LEVELS: no maps/{name}.txt")
         if level_problem(name, maps[name]):
             sys.exit(level_problem(name, maps[name]))
-    if TITLE_LIST_ROW + TITLE_LIST_STEP * len(LEVELS) > SCREEN_H - TEX_H - 20:
+    if TITLE_LIST_ROW + TITLE_LIST_STEP * (len(LEVELS) + len(TITLE_OPTIONS)) > SCREEN_H - TEX_H - 20:
         sys.exit("LEVELS: more than the title screen lists")
     return maps
 
@@ -767,32 +801,17 @@ def title_image() -> bytes:
     (art/wall1.txt) above and below, GAME_NAME large, the levels (LEVELS) numbered, and how
     to start; the cursor, an arrow, at lines TITLE_CURSOR_LINE .., rows 0 ...; pen 3 the
     ground, the text pen 0."""
-    img = [[3] * (LINE * 4) for _ in range(IMAGE // LINE)]
-    font = read_font()
-    brick = walls()[0]
-
-    def text(t: str, x: int, row: int, scale: int) -> None:
-        for c in t:
-            if c != " ":
-                for gy, grow in enumerate(font[c]):
-                    for gx, g in enumerate(grow):
-                        if g == "#":
-                            for dy in range(scale):
-                                for dx in range(scale):
-                                    img[x + scale * gx + dx][row + scale * gy + dy] = 0
-            x += 6 * scale
-
-    def width(t: str, scale: int) -> int:
-        return 6 * scale * len(t) - scale
-
-    for x in range(SCREEN_W):
-        for y in range(TEX_H):
-            img[x][y] = img[x][SCREEN_H - TEX_H + y] = brick[y][x % TEX_W]
-    text(GAME_NAME, (SCREEN_W - width(GAME_NAME, 3)) // 2, 28, 3)
+    img = banded()
+    text = lambda t, x, row, scale: draw_text(img, t, x, row, scale)
+    text(GAME_NAME, (SCREEN_W - text_width(GAME_NAME, 3)) // 2, 28, 3)
     for k, (_, name, _) in enumerate(LEVELS):
         text(f"{k + 1} {name}", TITLE_LIST_X, TITLE_LIST_ROW + TITLE_LIST_STEP * k, 2)
+    for k, name in enumerate(TITLE_OPTIONS):
+        text(name, TITLE_LIST_X, TITLE_LIST_ROW + TITLE_LIST_STEP * (len(LEVELS) + k), 2)
+    for k, word in enumerate(TITLE_WORDS):
+        text(word, TITLE_WORD_LINE, 12 * k, 2)
     hint = "A:START"
-    text(hint, (SCREEN_W - width(hint, 2)) // 2, SCREEN_H - TEX_H - 20, 2)
+    text(hint, (SCREEN_W - text_width(hint, 2)) // 2, SCREEN_H - TEX_H - 20, 2)
     for x in range(TITLE_CURSOR_W):         # the cursor: an arrow pointing right
         reach = TITLE_CURSOR_H // 2 - abs(x - TITLE_CURSOR_W // 2) if x >= TITLE_CURSOR_W // 2 else TITLE_CURSOR_H // 2
         for y in range(TITLE_CURSOR_H):
@@ -801,11 +820,56 @@ def title_image() -> bytes:
                     img[TITLE_CURSOR_LINE + x][y] = 0
             elif abs(y - (TITLE_CURSOR_H - 1) / 2) <= reach:
                 img[TITLE_CURSOR_LINE + x][y] = 0
+    return packed(img)
+
+
+def banded() -> list[list[int]]:
+    """A screen's image, by [line][row]: pen 3, with a band of brick (art/wall1.txt) above
+    and below, as the title's."""
+    img = [[3] * (LINE * 4) for _ in range(IMAGE // LINE)]
+    brick = walls()[0]
+    for x in range(SCREEN_W):
+        for y in range(TEX_H):
+            img[x][y] = img[x][SCREEN_H - TEX_H + y] = brick[y][x % TEX_W]
+    return img
+
+
+def draw_text(img: list[list[int]], t: str, x: int, row: int, scale: int) -> None:
+    """Text in art/font.txt's glyphs into img at line x, row `row`, `scale` times their
+    size, in pen 0."""
+    font = read_font()
+    for c in t:
+        if c != " ":
+            for gy, grow in enumerate(font[c]):
+                for gx, g in enumerate(grow):
+                    if g == "#":
+                        for dy in range(scale):
+                            for dx in range(scale):
+                                img[x + scale * gx + dx][row + scale * gy + dy] = 0
+        x += 6 * scale
+
+
+def text_width(t: str, scale: int) -> int:
+    return 6 * scale * len(t) - scale
+
+
+def packed(img: list[list[int]]) -> bytes:
     out = bytearray()
     for line in img:
         out += pack(line)
     assert len(out) == IMAGE
     return bytes(out)
+
+
+def notice_image(lines: tuple[str, ...]) -> bytes:
+    """A notice's image bank: EXTRA RAM large, then `lines`, between the title's brick."""
+    img = banded()
+    draw_text(img, "EXTRA RAM", (SCREEN_W - text_width("EXTRA RAM", 2)) // 2, 22, 2)
+    for k, ln in enumerate(lines):
+        assert text_width(ln, 1) <= SCREEN_W - 8, ln
+        draw_text(img, ln, 4, 42 + 9 * k, 1)
+    assert 42 + 9 * len(lines) <= SCREEN_H - TEX_H
+    return packed(img)
 
 
 def title_bank() -> int:
@@ -829,12 +893,14 @@ def strip_banks() -> list[tuple[int, bytes]]:
     out.append((hud_bank(), hud_image()))
     out.append((ICON_BANK, icon_image()))
     out.append((title_bank(), title_image()))
+    out.append((title_bank() + 2, notice_image(NOTICE_INFO)))
+    out.append((title_bank() + 4, notice_image(NOTICE_ERASE)))
     return out
 
 
 def last_bank() -> int:
-    """The last cart bank: the title screen's."""
-    return title_bank() + 1
+    """The last cart bank: the second notice's."""
+    return title_bank() + 5
 
 
 def chip() -> str:
@@ -949,6 +1015,13 @@ def generate() -> str:
         f"TITLE_CURSOR_X = {TITLE_CURSOR_X}            ;   its screen column,",
         f"TITLE_LIST_ROW = {TITLE_LIST_ROW}            ;   and the first level's row,",
         f"TITLE_LIST_STEP = {TITLE_LIST_STEP}           ;   a level's rows",
+        f"TITLE_ROWS = {len(LEVELS) + len(TITLE_OPTIONS)}                 ;   rows to choose from: the levels, then EXTRA RAM",
+        f"TITLE_WORD_LINE = {TITLE_WORD_LINE}         ;   the words OFF (rows 0-9) and ON (12-21),",
+        f"TITLE_WORD_W = {text_width(max(TITLE_WORDS, key=len), 2)}             ;   as wide as the widest,",
+        f"TITLE_WORD_X = {TITLE_LIST_X + 6 * 2 * (len(TITLE_OPTIONS[0]) + 1)}            ;   at this screen column after EXTRA RAM",
+        f"NOTICE_INFO = ${(title_bank() + 2) // 2:02X}              ; DMBR of the notices: EXTRA RAM turns on,",
+        f"NOTICE_ERASE = ${(title_bank() + 4) // 2:02X}             ;   or erasing the Phone Book first",
+        f"XRAM_START = ${XRAM_START:04X}             ; EXTRA RAM: from here to the store's signature",
         f"HUD_EXIT_ROW = {HUD_EXIT_ROW}             ; the HUD image's \"A:EXIT\" (lines 0 .. PROMPT_W - 1)",
         f"HUD_KEY_LINE = {HUD_KEY_LINE}              ; the HUD's key icon (16 lines; 16 more: none)",
         f"KEY_X = {KEY_X}                    ;   and its screen column",

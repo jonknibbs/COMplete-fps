@@ -41,3 +41,6 @@ PAD_A = 7
 IRQ_TAIL = $2142                ; how a Timer1 handler returns (restores MMU2, iret)
 TIMER1_VECTOR = $0102           ; the RAM vector the BIOS's Timer1 stub calls through
 TIMER1_BANK = $A6               ; and the memory bank it maps at MMU2 first
+BIOS_POWER_OFF = $26C5          ; the console's BIOS's power-off, at MMU1 (src/xram.s)
+STORE = $E000                   ; the BIOS's battery-backed store (the Phone Book's),
+STORE_SIG = $F3FC               ;   and its signature (AA AA AA AA): docs/extended-ram.md

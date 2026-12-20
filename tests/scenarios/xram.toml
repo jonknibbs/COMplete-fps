@@ -1,0 +1,40 @@
+# EXTRA RAM on the title (the release cart, the store empty: the open BIOS writes it). Down
+# three times to its row, A: the notice that it fits (mode 2, notice 0), its picture; B goes
+# back, nothing changed. A and A again: on (xram 1), the title saying ON; A on the row once
+# more: off. The store (E000-E003, the signature) is never touched.
+# (Hashes blessed after looking, 2026-12-20: at 90 the notice, EXTRA RAM over its lines and
+# A:TURN IT ON B:CANCEL between the brick; at 170 the title with EXTRA RAM ON, the arrow at
+# its row.)
+description = "EXTRA RAM: the notice, B to cancel, A to turn it on, A again to turn it off"
+source = "tests/carts/xram-junk.s"
+open_bios = true
+frames = 200
+press = ["20:down:3", "35:down:3", "50:down:3", "70:a:3", "100:b:3", "130:a:3", "150:a:3",
+         "180:a:3"]
+
+[[check]]
+frame = 60
+ram = ["@mode=01", "@level=03", "@xram=00", "E000=F0", "E001=00", "E002=00", "E003=FF",
+       "F3FC=AAAAAAAA", "F300=5A"]
+
+[[check]]
+frame = 90
+ram = ["@mode=02", "@notice=00", "@xram=00"]
+hash = "CE9BBBC4"
+
+[[check]]
+frame = 120
+ram = ["@mode=01", "@xram=00", "@level=03", "F300=5A", "F3FB=5A"]
+
+[[check]]
+frame = 140
+ram = ["@mode=02", "@notice=00"]
+
+[[check]]
+frame = 170
+ram = ["@mode=01", "@xram=01", "F300=5A", "E000=F0", "E003=FF", "F3FC=AAAAAAAA"]
+hash = "4E30F65C"
+
+[[check]]
+frame = 200
+ram = ["@mode=01", "@xram=00", "F300=00", "F380=00", "F3FB=00", "F3FC=AAAAAAAA", "E003=FF"]

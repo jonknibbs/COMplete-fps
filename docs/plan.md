@@ -742,13 +742,96 @@ pickups; walls, sprites and shut doors stopping the walker, open doors not; a ra
 door (in the middle of its cell), its frame (dark), through it opened, and walls' heights by
 distance. Each was tried broken (7 ways: the reach's locked doors, the door's depth, shut doors walked through, the frame's side, heights; the cart's rules' limits and border) and fails.
 
+## More things a map (planned)
+
+A map holds at most 8 sprites, monsters and pickups together (`MAX_SPRITES`), and not for
+the art's sake: each one takes 22 bytes of RAM (`spx`, `spy`, `stype`, `mhp`, `mtime`,
+`sproj`, `sdepth`, `sorder` and its parts of `drawn0` and `drawn1`), 176 in all, with 5
+bytes free. Most of it needn't be by thing: scenery never changes, a pickup only goes, and
+only the things on the view need drawing state. So scenery and pickups stay in the map (in
+the cart), monsters keep their RAM, and the drawing state goes to 8 view slots: the 8
+nearest things seen.
+
+| | Now | Planned |
+|---|---|---|
+| By thing: `spx`, `spy`, `stype`, `mhp`, `mtime` | 8 x 7 = 56 | monsters only, and `mslot`: 8 x 8 = 64 |
+| `sproj`, `sdepth`, `sorder` | 8 x 7 = 56 | by slot, and its art: 8 x 8 = 64 |
+| The pages' sprite records | 8 x 8 = 64 | one record by slot (`sproj` and art): 8 x 5 = 40 |
+| Pickups taken | | a bit each, up to 32: 4 |
+| **All** | **176** | **172** (9 bytes free) |
+
+- **Maps:** two lists after `MAP_START`, in place of `MAP_SPRITES` (room for 8 only): the
+  monsters (`MAX_MONSTERS`, 8) and the things, scenery and pickups (`MAX_THINGS`, 32 to
+  start with), x and y cells and type each. `editor/rules.txt` gets both limits in place of
+  `max_sprites`; the editor counts each ("Monsters: n of 8. Things: n of 32.").
+- **Projection** (`project`): the monsters (RAM), then the things (the map; a pickup taken
+  passed over), each placed as now; the 8 nearest seen kept, the farthest kept giving way
+  when the slots are full. Each slot's `sproj`, depth and art, each monster's `mslot` (its
+  slot, $FF: not shown), then `sorder` over the slots as now.
+- **Drawing:** one record by slot, `sproj` and the art, instead of one by page: a slot that
+  changed marks its old and new columns not known on both pages. The other page still gets
+  every column it needs (it is two frames behind: the frame between marked its old place),
+  and a few more, only on the frame something changed. The art in the record also redraws a
+  monster that changes frame without moving (striking while the player stands still): its
+  `sproj` alone doesn't change, which looks like a bug now (check it first).
+- **Monsters:** `sees` and B's shot find a monster's place on the view by `mslot` instead
+  of `sproj` by its number; the rest is as it is. A far monster with no slot isn't seen, so
+  it doesn't wake by sight until it is among the 8 nearest.
+- **Pickups:** walked over from the map's list, taken by its bit (not `stype` 0);
+  `restart` clears the bits.
+- **Model:** `tools/model.py` chooses the slots the same way; the `sprites`, `occlude`,
+  `redraw`, `pickup*`, `monster*`, `brute` and `key` scenarios' bytes come from it again.
+
+**Risks:** `project` now visits every thing in the map whenever the player moves or turns,
+four multiplies each: profile a map of 32 barrels early (`MAX_THINGS` comes from what it
+costs). If it costs too much, a thing whose offsets are both behind the player for the
+view's quadrant can be passed over with no multiply. More than 8 things on the view at once
+lose the farthest; another slot costs 13 bytes.
+
+**Tests to add:** a map with about 30 barrels (placed against the model), more than 8
+on the view (the farthest left out), and a monster changing frame while it stands still
+(redrawn).
+
+## EXTRA RAM (done)
+
+The first tier of `docs/extended-ram.md`: the top of the BIOS's store, `XRAM_START`
+(`F300`) up to its signature, 252 bytes, for co-op. Nothing uses it yet.
+
+- **The title** has a row after the levels (`TITLE_ROWS`, the list closer: 14 rows apart
+  from 52): EXTRA RAM, with OFF or ON after it (`TITLE_WORDS`, in the title's image bank
+  after the cursor). A on it, off: `store_end` walks the store's chain from `E000` (each
+  entry `F0`, its length, the length's bytes, the length again) to its `FF`; then `mode` 2
+  shows a notice, an image bank each (`NOTICE_INFO`, `NOTICE_ERASE`): that it fits (the
+  chain ends below `F300`), or that the Phone Book is in the way (it doesn't, or the chain
+  isn't as expected). A turns it on (`xram` 1), erasing the store first for the second
+  (`F0 00 00 FF`, zeros to the signature, which stays); B goes back. A on the row, on: the
+  part cleared, off.
+- **Power** now turns the console off (`tick_irq` sets `power` from P0 bit 0): with EXTRA
+  RAM on its part is cleared first; then the BIOS's Timer1 vector and bank go back as
+  `start` found them and the game jumps to the BIOS's power-off (`power_off`, as Ants vs
+  Marbles does; the open BIOS has none, and the game goes on). Before this, Power did
+  nothing in the game.
+- **RAM:** the cast's, the projection's and the tick's scratch share 17 bytes (`scratch`
+  in `src/ram.s`: never live at once), from 5 bytes free to 26; EXTRA RAM's state takes 6
+  (`xram`, `notice`, `power`, `bios_t1`, `bios_t1_bank`): 20 free.
+- **Cart:** the notices take two image banks: it ends at bank `$ED`.
+
+**Tests:** `title` (the row reached and left again), `xram` (the notice that it fits, B,
+A: on and ON, A: off and the part cleared; the store untouched), `xram-fits` (20 entries of
+243 bytes end at `F2FF`: it fits), `xram-erase` (21 end at `F3F2`: the erase notice; B
+keeps every byte; A erases), `xram-broken` (an entry tagged `E0`: the erase notice),
+`xram-power` (Power clears the part when on, touches nothing when off), `power` (under the
+console's BIOS: the part cleared, the BIOS's vector back, the LCD off, then on again with
+the store whole). Each part was tried broken (13 ways) and fails; the first broken store
+(all zeros past its tag) let the tag's check go, so it is now an `E0` entry before an `FF`.
+
 ## Later
 
 Multiplayer co-op over the link cable. It needs about 60 bytes of RAM more than
 `F400-F7FF` has free: the plan is an EXTRA RAM option on the title that claims the top of
 the BIOS's store in tiers (END for co-op first, then HALF and ALL), with a warning when
 the Phone Book's entries are in the way. The measurements, the tiers and the risks are in
-`docs/extended-ram.md`; nothing of it is built yet.
+`docs/extended-ram.md`; END is built (above).
 
 Done: the menu icon, `art/icon.txt` (64x64 characters, one per pixel), packed by
 `tools/tables.py` into an image bank of its own (`$24`) and named by `.icon` in

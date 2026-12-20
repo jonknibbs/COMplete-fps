@@ -1,6 +1,6 @@
 ; The title screen and the levels. The release cart (MENU 1) starts on the title: the
 ; game's name and its levels (LEVELS in tools/tables.py), a cursor on the one chosen. Up and
-; Down choose, A plays it. A at a level's exit (an 'X' wall, src/doors.s) plays the next,
+; Down choose, A plays it. Below the levels, EXTRA RAM: A turns it on or off (src/xram.s). A at a level's exit (an 'X' wall, src/doors.s) plays the next,
 ; and after the last, the title again. Menu, while playing, goes back to the title. The
 ; title and each level have their own tune (LEVELS, music/).
 ;
@@ -10,6 +10,9 @@
 
 ; One tick on the title. Uses r0-r9.
 title_tick:
+        mov r0, mode
+        cmp r0, #2
+        jmp z, notice_tick
         call read_input
         clr r0                  ; Menu does nothing here
         mov quit, r0
@@ -20,7 +23,7 @@ title_tick:
         br z, .down             ; (the first stays chosen)
         dec r1
 .down:  bbc r0, #PAD_DOWN, .set
-        cmp r1, #LEVEL_N - 1
+        cmp r1, #TITLE_ROWS - 1
         br z, .set
         inc r1
 .set:   mov r2, level
@@ -32,12 +35,19 @@ title_tick:
         call play_sfx
         pop r0
 .a:     bbc r0, #PAD_A, .snd
+        cmp r1, #LEVEL_N        ; a level, or EXTRA RAM's row
+        br z, .xram
         call play_level
+        br .snd
+.xram:  call xram_toggle
 .snd:   jmp sound_tick
 
 ; Draw the title on the back page, all of it, then the cursor at the level chosen. Uses
 ; r0-r7.
 title_draw:
+        mov r0, mode
+        cmp r0, #2
+        jmp z, notice_draw
         mov DMBR, #TITLE_IMAGE
         clr r2                  ; the screen: lines 0-199, rows 0-159
         clr r3
@@ -57,6 +67,18 @@ title_draw:
         mov r4, #TITLE_CURSOR_W - 1
         mov r5, #TITLE_CURSOR_H - 1
         mov r6, #TITLE_CURSOR_X
+        call image
+        mov DMBR, #TITLE_IMAGE  ; EXTRA RAM's word: OFF, or ON
+        mov r2, #TITLE_WORD_LINE
+        clr r3
+        mov r0, xram
+        cmp r0, #0
+        br z, .word
+        mov r3, #12
+.word:  mov r4, #TITLE_WORD_W - 1
+        mov r5, #9
+        mov r6, #TITLE_WORD_X
+        mov r7, #TITLE_LIST_ROW + TITLE_LIST_STEP * LEVEL_N
         jmp image
 
 ; Play level `level`: map its bank at MMU4, play its tune, put the player at its start,

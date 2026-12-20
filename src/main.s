@@ -15,6 +15,8 @@ MENU = 1                        ; 1: start on the title, choosing a level (src/t
 DOOR_START = $00                ; how far open every door starts ($FF: open)
 MUSIC_ON = 1                    ; 1: the music plays (test carts: 0, so effects are heard alone)
 START_AMMO = 12                 ; rounds at the start (a shot takes one)
+STORE_FILL = 0                  ; test carts: Phone Book entries in the store (src/xram.s)
+STORE_JUNK = 0                  ;   and leftovers in EXTRA RAM's part
 
         .include "hw.s"
         .include "tables.s"
@@ -29,5 +31,6 @@ START_AMMO = 12                 ; rounds at the start (a shot takes one)
         .include "music.s"
         .include "monsters.s"
         .include "pickups.s"
+        .include "xram.s"
         .include "title.s"
         .include "../out/strips.s"     ; the wall and sprite strips (tools/tables.py)

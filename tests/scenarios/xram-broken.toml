@@ -1,0 +1,16 @@
+# A store not as expected (xram-broken.s: an entry tagged $E0, not $F0, at E003, then $FF):
+# the game can't tell where the Phone Book ends, so it treats it as in the way: the erase
+# notice.
+description = "EXTRA RAM: a store whose chain is broken counts as in the way"
+source = "tests/carts/xram-broken.s"
+open_bios = true
+frames = 120
+press = ["20:down:3", "35:down:3", "50:down:3", "70:a:3", "100:a:3"]
+
+[[check]]
+frame = 90
+ram = ["@mode=02", "@notice=01", "E003=E00000FF"]
+
+[[check]]
+frame = 120
+ram = ["@xram=01", "E000=F00000FF"]

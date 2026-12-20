@@ -1,0 +1,25 @@
+; The release cart's title (as src/main.s), with 20 Phone Book entries of 243 bytes: the
+; chain ends at F2FF, just below EXTRA RAM's part.
+MENU = 1                        ; start on the title
+DOOR_START = $00                ; how far open every door starts ($FF: open)
+MUSIC_ON = 0                    ; 1: the music plays (test carts: 0, so effects are heard alone)
+START_AMMO = 12                 ; rounds at the start (a shot takes one)
+STORE_FILL = 20                 ; test carts: Phone Book entries in the store (src/xram.s)
+STORE_JUNK = 0                  ;   and leftovers in EXTRA RAM's part
+
+        .include "../../src/hw.s"
+        .include "../../src/tables.s"
+        .include "../../src/ram.s"
+        .include "../../src/engine.s"
+        .include "../../src/view.s"
+        .include "../../src/cast.s"
+        .include "../../src/sprites.s"
+        .include "../../src/doors.s"
+        .include "../../src/hud.s"
+        .include "../../src/sound.s"
+        .include "../../src/music.s"
+        .include "../../src/monsters.s"
+        .include "../../src/pickups.s"
+        .include "../../src/xram.s"
+        .include "../../src/title.s"
+        .include "../../out/strips.s"     ; the wall and sprite strips (tools/tables.py)

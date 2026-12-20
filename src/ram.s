@@ -87,12 +87,18 @@ fps_d:       .ds 1              ;   when draws' low byte was fps_d
 gun:         .ds 1              ; ticks the gun's firing frame shows yet (GUN_FLASH a shot)
 gun_pg:      .ds 2              ; the gun's frame each VRAM page holds (0 held, 1 firing)
 
-mode:        .ds 1              ; 0: playing; 1: the title screen, choosing a level (src/title.s)
+mode:        .ds 1              ; 0: playing; 1: the title screen, choosing a level (src/title.s);
+                                ;   2: a notice before EXTRA RAM turns on (src/xram.s)
 level:       .ds 1              ; the level played, or chosen on the title (an index in `levels`)
 quit:        .ds 1              ; not 0: Menu was pressed (tick_irq): back to the title
 start_x:     .ds 2              ; where the level starts the player (restart): x, y (8.8)
 start_y:     .ds 2
 start_a:     .ds 1              ;   and angle
+xram:        .ds 1              ; 1: EXTRA RAM on (XRAM_START up to the store's signature: src/xram.s)
+notice:      .ds 1              ; mode 2's notice: 0 turning it on, 1 erasing the Phone Book first
+power:       .ds 1              ; not 0: Power was pressed (tick_irq)
+bios_t1:     .ds 2              ; the BIOS's Timer1 vector, put back by power_off
+bios_t1_bank: .ds 1             ;   and its bank
 
 ; --- scratch, overlaid: the render's cast (src/cast.s) and its sprites' projection
 ; (src/sprites.s, run after the cast), and the logic tick's (walking, the monsters), never

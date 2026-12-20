@@ -1,0 +1,24 @@
+# Power under the console's BIOS (tapping the cartridge at 700 launches the game; the title
+# by 1100). xram-junk.s: $5A left over in EXTRA RAM's part. EXTRA RAM on (Down three times,
+# A, A), then Power at 1220: the part cleared, the BIOS's Timer1 vector and bank put back
+# (0102-0103, 00A6, as at launch), the console off (LCDC, 0030, 00). Power at 1300 wakes it:
+# the BIOS starts again with its store whole (E000-E003, the signature), the part zeros.
+description = "Power: EXTRA RAM's part cleared, then the console's BIOS turns it off and on"
+source = "tests/carts/xram-junk.s"
+frames = 1600
+tap = ["700:30:40:30"]
+press = ["1120:down:3", "1135:down:3", "1150:down:3", "1170:a:3", "1190:a:3",
+         "1220:power:3", "1300:power:3"]
+
+[[check]]
+frame = 1210
+ram = ["@xram=01", "@mode=01", "F300=5A"]
+
+[[check]]
+frame = 1250
+ram = ["0030=00", "0102=35", "0103=FD", "00A6=02", "F300=00", "F3FB=00", "@xram=00",
+       "E000=F00000FF", "F3FC=AAAAAAAA"]
+
+[[check]]
+frame = 1600
+ram = ["0030=F0", "F300=00", "F3FB=00", "E000=F00000FF", "F3FC=AAAAAAAA"]

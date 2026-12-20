@@ -83,8 +83,15 @@ TITLE_CURSOR_LINE = 200       ;   the cursor's lines,
 TITLE_CURSOR_W = 12
 TITLE_CURSOR_H = 10
 TITLE_CURSOR_X = 26            ;   its screen column,
-TITLE_LIST_ROW = 64            ;   and the first level's row,
-TITLE_LIST_STEP = 20           ;   a level's rows
+TITLE_LIST_ROW = 52            ;   and the first level's row,
+TITLE_LIST_STEP = 14           ;   a level's rows
+TITLE_ROWS = 4                 ;   rows to choose from: the levels, then EXTRA RAM
+TITLE_WORD_LINE = 212         ;   the words OFF (rows 0-9) and ON (12-21),
+TITLE_WORD_W = 34             ;   as wide as the widest,
+TITLE_WORD_X = 164            ;   at this screen column after EXTRA RAM
+NOTICE_INFO = $75              ; DMBR of the notices: EXTRA RAM turns on,
+NOTICE_ERASE = $76             ;   or erasing the Phone Book first
+XRAM_START = $F300             ; EXTRA RAM: from here to the store's signature
 HUD_EXIT_ROW = 112             ; the HUD image's "A:EXIT" (lines 0 .. PROMPT_W - 1)
 HUD_KEY_LINE = 132              ; the HUD's key icon (16 lines; 16 more: none)
 KEY_X = 164                    ;   and its screen column
@@ -98,7 +105,7 @@ DOOR_CELL = $80               ; a door's cell value: DOOR_CELL + its number
 DOOR_STEP = 8                  ; how far a door slides a tick, 1/256 cells
 DOOR_WAIT = 180                ; ticks a door stays open
 
-        .chip 2M               ; banks $20-$E9
+        .chip 2M               ; banks $20-$ED
 
         .bank $21               ; mapped at MMU3 by `start`
         .org $6000

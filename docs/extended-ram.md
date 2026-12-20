@@ -4,7 +4,8 @@ Dark Keep has 1 KiB of RAM of its own, `F400-F7FF`, and 5 bytes of it are free. 
 anything bigger later, needs more. The only other RAM is `E000-F3FB`, the BIOS's
 battery-backed store, which holds the Phone Book's entries. This note records what the
 Phone Book was measured to take, a plan to use the store in tiers that the player turns on,
-and the risks. Nothing here is built yet.
+and the risks. The first tier, END, is built (`src/xram.s`; `docs/plan.md`, "EXTRA RAM");
+the others are plans.
 
 ## What the store holds (measured 2026-12-20)
 
@@ -17,19 +18,21 @@ saved, and battery RAM dumped. Only RAM was read; nothing of the BIOS is in this
   in every entry made, then the four fields, name, phone, address and note, each ending in
   `00`, then the length again (probably so the chain can be walked backwards). The chain
   ends with `FF`.
-  - "Jon Smith", "555-1234", no address, no note: **24 bytes** (`F0 16 20 ... 00 00 16`).
+  - "Jon Smith", "555-1234", no address, no note: **25 bytes** (`F0 16 20 ... 00 00 16`):
+    an entry takes its length and 3.
   - Every field full (name 18 characters, phone 18, address 36 over two lines, note 18):
     **98 bytes**, the most an entry can take.
   - An entry with a name only: about 8 bytes.
-- **Capacity:** `E003-F3FB` is 5,113 bytes: about 52 full entries, or about 210 like the
-  first one. Whether the Phone Book has its own limit on entries was not checked.
+- **Capacity:** `E003-F3FB` is 5,113 bytes: about 52 full entries, or about 200 like the
+  first one. (The header `F0 00 00` at `E000` reads as an entry of length 0.) Whether the Phone Book has its own limit on entries was not checked.
 
 So on most consoles the store is nearly empty, and its top is free unless the Phone Book is
 nearly full.
 
 ## The plan: tiers the player turns on
 
-An option on the title screen, **EXTRA RAM**, set to OFF until the player changes it. Each
+An option on the title screen, **EXTRA RAM**, set to OFF until the player changes it (OFF
+at every start). Each
 tier claims more of the store, counted down from just under the signature (`F3FB`), and
 unlocks more of the game. At launch, and when the option is changed, the game walks the
 chain to its `FF` and compares where it ends with the tier's lowest byte:
@@ -41,14 +44,16 @@ chain to its `FF` and compares where it ends with the tier's lowest byte:
 | HALF | `EA00-F3FB` | about 2.5 KiB | about 26 full entries or about 100 short ones | later: more monsters and sprites a level, bigger maps, ... |
 | ALL | `E004-F3FB` | about 5 KiB | the store must be empty | later: everything |
 
-- **The chain ends below the tier:** the tier turns on with no question. The game writes only
-  past the chain's end, so the Phone Book's entries are not touched.
+- **The chain ends below the tier:** a notice says what it means (the Phone Book is not
+  touched; the risk below if the console loses power), and A turns it on, B cancels. The
+  game writes only past the chain's end.
 - **It doesn't:** a warning screen says the Phone Book's entries reach the space this tier
   needs. A erases the Phone Book and turns the tier on; B keeps it and falls back to the
   largest tier that fits, or OFF. For ALL this always means erasing it, unless it's empty.
 - **While it runs**, the game keeps `E000-E003` and the signature as they were, writes only
-  its own part, and clears that part when it leaves (to the title with OFF chosen, or to the
-  BIOS), so that what remains past the chain's `FF` is zeros, as the BIOS leaves it.
+  its own part, and clears that part when it leaves (turned OFF, or Power, which now turns
+  the console off through the BIOS's own power-off), so that what remains past the chain's
+  `FF` is zeros.
 - The tier chosen is remembered in the game's own RAM only (it is lost when the console is
   turned off); it is never inferred from what is in the store.
 
@@ -67,8 +72,8 @@ chain to its `FF` and compares where it ends with the tier's lowest byte:
      `gc-cli` can't boot with battery RAM kept.
    - Ants vs Marbles fills all of `E004-F3FB` and its saves survive the Power button, which
      says nothing about a hard start either.
-   - Clearing the game's part on leaving narrows the risk to a console turned off or
-     crashing mid-game; it doesn't remove it.
+   - Clearing the game's part on leaving narrows the risk to a console that loses power or
+     crashes with EXTRA RAM on; it doesn't remove it. The notice says so.
 2. **Phone Book entries can be lost.** Only when the player chooses to: a tier that doesn't
    fit asks first, and B keeps them. But a player who presses A loses them for good. The
    warning must say so plainly, and there is no backup.
@@ -94,14 +99,9 @@ chain to its `FF` and compares where it ends with the tier's lowest byte:
    Studio games and Ants vs Marbles use `E004-F3FB` whole (with the same warning), so after
    playing one of them the store is either empty or the player's.
 
-## Testing it here, when it is built
+## Testing it here
 
-Scenarios, under the console's BIOS where it matters:
-- the walk finds the chain's end: empty, one entry, entries reaching into END;
-- each tier turns on silently when it fits;
-- the warning appears when it doesn't, B falls back without writing a byte of the store,
-  A erases the store and the tier turns on;
-- the game's part is cleared when it leaves;
-- the signature and `E000-E003` are whole throughout.
-
-The entries come from typing them into the Phone Book first, as above.
+The scenarios `xram`, `xram-fits`, `xram-erase`, `xram-broken`, `xram-power` and `power`
+(`docs/plan.md`, "EXTRA RAM"). Their stores are set up by the test carts (`STORE_FILL`,
+`STORE_JUNK`), not typed into the Phone Book: an entry is only its tag, its length and its
+bytes to the walk.

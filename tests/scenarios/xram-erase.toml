@@ -1,0 +1,30 @@
+# A Phone Book that reaches into EXTRA RAM's part: 21 entries of 243 bytes, the chain's $FF
+# at F3F2 (xram-full.s). Turning it on shows the erase notice (notice 1) and its picture; B
+# keeps the Phone Book, EXTRA RAM off, not a byte changed. Again, and A: the store erased
+# (empty, the rest zeros, the signature kept), EXTRA RAM on.
+# (Hash blessed after looking, 2026-12-20: at 90 the erase notice, YOUR PHONE BOOK FILLS
+# THE SPACE THE GAME NEEDS, A:ERASE B:KEEP IT.)
+description = "EXTRA RAM: a Phone Book in the way; B keeps it, A erases it and turns EXTRA RAM on"
+source = "tests/carts/xram-full.s"
+open_bios = true
+frames = 170
+press = ["20:down:3", "35:down:3", "50:down:3", "70:a:3", "100:b:3", "130:a:3", "150:a:3"]
+
+[[check]]
+frame = 90
+ram = ["@mode=02", "@notice=01", "@xram=00"]
+hash = "E02829CD"
+
+[[check]]
+frame = 120
+ram = ["@mode=01", "@xram=00", "E000=F00000F0F04141", "F3F1=F0FF", "F2FF=F0F041",
+       "F3FC=AAAAAAAA"]
+
+[[check]]
+frame = 140
+ram = ["@mode=02", "@notice=01"]
+
+[[check]]
+frame = 170
+ram = ["@mode=01", "@xram=01", "E000=F00000FF00000000", "E0F0=00", "F2FF=00", "F300=00",
+       "F3F2=00", "F3FB=00", "F3FC=AAAAAAAA"]

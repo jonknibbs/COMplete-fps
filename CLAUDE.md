@@ -14,9 +14,11 @@ and the milestones. `docs/extended-ram.md`: using the BIOS's store for more RAM,
   `sprites.s` (placing the sprites for the pose), `doors.s` (A and the doors' ticks),
   `hud.s` (the bar under the view), `sound.s` (the sound effects), `music.s` (the
   music), `monsters.s` (the level's start, the monsters, B's shot), `pickups.s` (health
-  packs and rounds), `title.s` (the title screen, choosing a level, the exit's end of a
+  packs and rounds), `xram.s` (EXTRA RAM: the BIOS's store, its notices, Power),
+  `title.s` (the title screen, choosing a level, the exit's end of a
   level) and `../out/strips.s`. Entry files set `MENU`, `DOOR_START`, `MUSIC_ON` (0 in test
-  carts) and `START_AMMO`; test carts (`MENU = 0`) also their map (`GAME_BANK`), start pose
+  carts), `START_AMMO`, `STORE_FILL` and `STORE_JUNK` (0 but in the `xram-*` test carts: the
+  store as a test wants it); test carts (`MENU = 0`) also their map (`GAME_BANK`), start pose
   (`START_X`, `START_Y`, `START_ANGLE`) and `LEVEL`. `tests/carts/play.s` is the first level
   played at once, for the game's own scenarios.
 - `music/*.txt`: the tunes (note names, lengths in eighths, `R` rests): `theme.txt` the
