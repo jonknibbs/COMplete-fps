@@ -134,6 +134,8 @@ door_ticks:
         mov r1, GAME_MAP + MAP_DOORS + 1(rr8)
         cmp r0, r1
         br z, .again
+        call other_in           ; or the other player (co-op: src/coop.s)
+        br nz, .again
         call mon_in             ; or a monster
         br z, .shut
 .again: mov r0, #1              ; then try again next tick

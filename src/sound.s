@@ -31,7 +31,13 @@ SFX_NOISE = $80
 ; every register but r0.
 play_sfx:
         push r1
-        mov r1, sfx_req
+        mov r1, coop            ; co-op: the other player's not heard (src/coop.s)
+        cmp r1, #0
+        br z, .heard
+        mov r1, sfx_quiet
+        cmp r1, #0
+        br nz, .keep
+.heard: mov r1, sfx_req
         cmp r0, r1
         br c, .keep
         mov sfx_req, r0

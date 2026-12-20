@@ -1,6 +1,7 @@
 ; The title screen and the levels. The release cart (MENU 1) starts on the title: the
 ; game's name and its levels (LEVELS in tools/tables.py), a cursor on the one chosen. Up and
-; Down choose, A plays it. Below the levels, EXTRA RAM: A turns it on or off (src/xram.s). A at a level's exit (an 'X' wall, src/doors.s) plays the next,
+; Down choose, A plays it. Below the levels, EXTRA RAM: A turns it on or off (src/xram.s);
+; then 2 PLAYERS: A links to another console (src/coop.s), with EXTRA RAM on. A at a level's exit (an 'X' wall, src/doors.s) plays the next,
 ; and after the last, the title again. Menu, while playing, goes back to the title. The
 ; title and each level have their own tune (LEVELS, music/).
 ;
@@ -13,6 +14,7 @@ title_tick:
         mov r0, mode
         cmp r0, #2
         jmp z, notice_tick
+        jmp nc, link_tick       ; mode 3: waiting for the other console (src/coop.s)
         call read_input
         clr r0                  ; Menu does nothing here
         mov quit, r0
@@ -35,11 +37,14 @@ title_tick:
         call play_sfx
         pop r0
 .a:     bbc r0, #PAD_A, .snd
-        cmp r1, #LEVEL_N        ; a level, or EXTRA RAM's row
+        cmp r1, #LEVEL_N        ; a level, EXTRA RAM's row, or 2 PLAYERS
         br z, .xram
+        br nc, .link
         call play_level
         br .snd
 .xram:  call xram_toggle
+        br .snd
+.link:  call link_start
 .snd:   jmp sound_tick
 
 ; Draw the title on the back page, all of it, then the cursor at the level chosen. Uses
@@ -48,6 +53,7 @@ title_draw:
         mov r0, mode
         cmp r0, #2
         jmp z, notice_draw
+        jmp nc, link_draw
         mov DMBR, #TITLE_IMAGE
         clr r2                  ; the screen: lines 0-199, rows 0-159
         clr r3
@@ -114,6 +120,12 @@ to_title:
 ; title with the first chosen. Uses r0-r7.
 finish: mov r0, #SFX_EXIT
         call play_sfx
+        mov r0, coop            ; co-op: both go on after the step (src/coop.s)
+        cmp r0, #0
+        br z, .next
+        mov next_lvl, r0
+        ret
+.next:
         mov r0, level
         inc r0
         cmp r0, #LEVEL_N

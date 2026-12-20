@@ -139,6 +139,7 @@ HP_MAX = 40                 # the player's health (the HUD's bar is as many pixe
 
 # ---- pickups: '+' a health pack, '*' a box of ammunition, taken by walking over them
 PICK_ART = ("health", "ammo", "key")    # art/<name>.txt: sprite types after the monster's
+PLAYER_ART = "player"       # the other player, in co-op: the last sprite type
 PICK_REACH = 0xA0           # taken within this of the player on both axes, 1/256 cells
 HEAL = 15                   # a health pack's health, up to HP_MAX (taken only when hurt)
 AMMO_BOX = 8                # a box's rounds, up to AMMO_MAX (taken only when not full)
@@ -209,7 +210,8 @@ GAME_NAME = "DARK KEEP"     # the title screen's (and the cart's .title, src/eng
 TITLE_LIST_X = 44           # the level list: its first screen column,
 TITLE_LIST_ROW = 52         #   the first level's row (the top of its text),
 TITLE_LIST_STEP = 14        #   and the rows from one to the next; after the levels,
-TITLE_OPTIONS = ("EXTRA RAM",)  # the options' rows: EXTRA RAM, its word (OFF, ON) after it
+TITLE_OPTIONS = ("EXTRA RAM", "2 PLAYERS")  # the options' rows: EXTRA RAM, its word (OFF,
+                            #   ON) after it; 2 PLAYERS (co-op over the link cable: src/coop.s)
 TITLE_WORD_LINE = 212       # the words in the image: lines 212 .., OFF at rows 0-9, ON 12-21
 TITLE_WORDS = ("OFF", "ON")
 TITLE_CURSOR_X = 26         # the cursor's screen column (its row the level's)
@@ -233,6 +235,19 @@ NOTICE_INFO = (             # the Phone Book's entries end below it: nothing of 
     "AND SAVES MIGHT BE LOST",
     "",
     "A:TURN IT ON      B:CANCEL",
+)
+NOTICE_LINK = (             # 2 PLAYERS: waiting for the other console
+    "JOIN THE TWO CONSOLES WITH THE",
+    "LINK CABLE AND CHOOSE 2 PLAYERS",
+    "ON BOTH: EACH NEEDS EXTRA RAM",
+    "",
+    "WAITING FOR THE OTHER PLAYER",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "B:CANCEL",
 )
 NOTICE_ERASE = (            # they reach into it (or the store isn't as expected)
     "YOUR PHONE BOOK FILLS THE",
@@ -458,7 +473,8 @@ class Map:
 
 def sprite_art() -> list[list[list[int]]]:
     """art/sprite1.txt, sprite2.txt ...: by sprite type, from 1, until one is missing; then
-    the monster's frames, art/monster1.txt .. (types mon_type() ..)."""
+    the monster's frames, art/monster1.txt .. (types mon_type() ..), the pickups, and the
+    other player (co-op)."""
     out = []
     while (ART / f"sprite{len(out) + 1}.txt").exists():
         out.append(read_art(ART / f"sprite{len(out) + 1}.txt", SPR_W, SPR_H))
@@ -467,12 +483,14 @@ def sprite_art() -> list[list[list[int]]]:
             out.append(read_art(ART / f"{name}{f}.txt", SPR_W, SPR_H))
     for name in PICK_ART:
         out.append(read_art(ART / f"{name}.txt", SPR_W, SPR_H))
+    out.append(read_art(ART / f"{PLAYER_ART}.txt", SPR_W, SPR_H))
     return out
 
 
 def mon_type() -> int:
-    """The monster's first frame's sprite type: after the sprite<n>.txt types."""
-    return len(sprite_art()) - MON_FRAMES * len(MON_KINDS) - len(PICK_ART) + 1
+    """The monster's first frame's sprite type: after the sprite<n>.txt types (then the
+    monsters' frames, the pickups and the player)."""
+    return len(sprite_art()) - (MON_FRAMES * len(MON_KINDS) + len(PICK_ART) + 1) + 1
 
 
 def pick_type() -> int:
@@ -861,10 +879,10 @@ def packed(img: list[list[int]]) -> bytes:
     return bytes(out)
 
 
-def notice_image(lines: tuple[str, ...]) -> bytes:
-    """A notice's image bank: EXTRA RAM large, then `lines`, between the title's brick."""
+def notice_image(lines: tuple[str, ...], head: str = "EXTRA RAM") -> bytes:
+    """A notice's image bank: `head` large, then `lines`, between the title's brick."""
     img = banded()
-    draw_text(img, "EXTRA RAM", (SCREEN_W - text_width("EXTRA RAM", 2)) // 2, 22, 2)
+    draw_text(img, head, (SCREEN_W - text_width(head, 2)) // 2, 22, 2)
     for k, ln in enumerate(lines):
         assert text_width(ln, 1) <= SCREEN_W - 8, ln
         draw_text(img, ln, 4, 42 + 9 * k, 1)
@@ -895,12 +913,13 @@ def strip_banks() -> list[tuple[int, bytes]]:
     out.append((title_bank(), title_image()))
     out.append((title_bank() + 2, notice_image(NOTICE_INFO)))
     out.append((title_bank() + 4, notice_image(NOTICE_ERASE)))
+    out.append((title_bank() + 6, notice_image(NOTICE_LINK, "2 PLAYERS")))
     return out
 
 
 def last_bank() -> int:
-    """The last cart bank: the second notice's."""
-    return title_bank() + 5
+    """The last cart bank: the last notice's."""
+    return title_bank() + 7
 
 
 def chip() -> str:
@@ -1003,6 +1022,7 @@ def generate() -> str:
         f"PICK_TYPE = {pick_type()}                  ; the pickups' sprite types: a health pack,",
         f"PICK_AMMO = {pick_type() + 1}                  ;   a box of ammunition",
         f"PICK_KEY = {pick_type() + 2}                   ;   a key",
+        f"PLAYER_TYPE = {pick_type() + len(PICK_ART)}                ; the other player, in co-op (art/{PLAYER_ART}.txt)",
         f"PICK_REACH = ${PICK_REACH:02X}              ; taken this near on both axes",
         f"MAP_LOCKS = {MAP_LOCKS}               ; a map's locked doors (bit n: door n)",
         f"MAP_START = {MAP_START}               ; a map's start: x and y cells, angle",
@@ -1015,12 +1035,13 @@ def generate() -> str:
         f"TITLE_CURSOR_X = {TITLE_CURSOR_X}            ;   its screen column,",
         f"TITLE_LIST_ROW = {TITLE_LIST_ROW}            ;   and the first level's row,",
         f"TITLE_LIST_STEP = {TITLE_LIST_STEP}           ;   a level's rows",
-        f"TITLE_ROWS = {len(LEVELS) + len(TITLE_OPTIONS)}                 ;   rows to choose from: the levels, then EXTRA RAM",
+        f"TITLE_ROWS = {len(LEVELS) + len(TITLE_OPTIONS)}                 ;   rows to choose from: the levels, EXTRA RAM, 2 PLAYERS",
         f"TITLE_WORD_LINE = {TITLE_WORD_LINE}         ;   the words OFF (rows 0-9) and ON (12-21),",
         f"TITLE_WORD_W = {text_width(max(TITLE_WORDS, key=len), 2)}             ;   as wide as the widest,",
         f"TITLE_WORD_X = {TITLE_LIST_X + 6 * 2 * (len(TITLE_OPTIONS[0]) + 1)}            ;   at this screen column after EXTRA RAM",
         f"NOTICE_INFO = ${(title_bank() + 2) // 2:02X}              ; DMBR of the notices: EXTRA RAM turns on,",
-        f"NOTICE_ERASE = ${(title_bank() + 4) // 2:02X}             ;   or erasing the Phone Book first",
+        f"NOTICE_ERASE = ${(title_bank() + 4) // 2:02X}             ;   or erasing the Phone Book first,",
+        f"NOTICE_LINK = ${(title_bank() + 6) // 2:02X}              ;   and 2 PLAYERS waiting for the other",
         f"XRAM_START = ${XRAM_START:04X}             ; EXTRA RAM: from here to the store's signature",
         f"HUD_EXIT_ROW = {HUD_EXIT_ROW}             ; the HUD image's \"A:EXIT\" (lines 0 .. PROMPT_W - 1)",
         f"HUD_KEY_LINE = {HUD_KEY_LINE}              ; the HUD's key icon (16 lines; 16 more: none)",

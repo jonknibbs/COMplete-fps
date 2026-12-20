@@ -31,11 +31,11 @@ start:  di
         br nz, .clr
         movw bios_t1, rr4
         mov bios_t1_bank, r6
+        call clear_screen
+        mov MMU3, #bank(tables_start)   ; the tables, walk steps and more code at 6000-7FFF
         .if STORE_FILL | STORE_JUNK     ; test carts: the store as the test wants it
         call store_test
         .endif
-        call clear_screen
-        mov MMU3, #bank(tables_start)   ; the tables and walk steps at 6000-7FFF
         call sound_init         ; the BIOS leaves sound as it was (after MMU3: music_wave)
         .if MENU
         call to_title           ; the title screen, the first level chosen
@@ -126,6 +126,34 @@ tick_irq:
 .nop:
         mov pads(rr2), r0
         jmp IRQ_TAIL
+
+; The UART's interrupt (the link cable: src/coop.s), through the BIOS's stub as Timer1's: a
+; byte in goes into rx_buf (dropped when it is full); the last byte out gone, the next from
+; tx_buf.
+link_irq:
+        clr r2
+        bbc URTS, #0, .tx
+        mov r0, URTR
+        mov r3, rx_head
+        mov rx_buf(rr2), r0
+        inc r3
+        and r3, #RX_N - 1
+        mov r1, rx_tail
+        cmp r3, r1
+        br z, .tx               ; full: dropped
+        mov rx_head, r3
+.tx:    mov r0, URTS            ; (errors cleared by reading it)
+        bbc r0, #1, .done
+        mov r3, tx_tail
+        mov r1, tx_head
+        cmp r3, r1
+        br z, .done
+        mov r0, tx_buf(rr2)
+        mov URTT, r0
+        inc r3
+        and r3, #TX_N - 1
+        mov tx_tail, r3
+.done:  jmp IRQ_TAIL
 
 ; Neither VRAM page's view nor HUD is known: draw them whole (a sprite's record may be
 ; stale, which only marks columns not known again). Uses r0-r2.

@@ -4,8 +4,8 @@ Dark Keep has 1 KiB of RAM of its own, `F400-F7FF`, and 5 bytes of it are free. 
 anything bigger later, needs more. The only other RAM is `E000-F3FB`, the BIOS's
 battery-backed store, which holds the Phone Book's entries. This note records what the
 Phone Book was measured to take, a plan to use the store in tiers that the player turns on,
-and the risks. The first tier, END, is built (`src/xram.s`; `docs/plan.md`, "EXTRA RAM");
-the others are plans.
+and the risks. The first tier, END, is built (`src/xram.s`; `docs/plan.md`, "EXTRA RAM"),
+and co-op uses 151 of its 252 bytes (`src/coop.s`); the others are plans.
 
 ## What the store holds (measured 2026-12-20)
 

@@ -795,7 +795,7 @@ on the view (the farthest left out), and a monster changing frame while it stand
 ## EXTRA RAM (done)
 
 The first tier of `docs/extended-ram.md`: the top of the BIOS's store, `XRAM_START`
-(`F300`) up to its signature, 252 bytes, for co-op. Nothing uses it yet.
+(`F300`) up to its signature, 252 bytes, for co-op (below: it uses 151).
 
 - **The title** has a row after the levels (`TITLE_ROWS`, the list closer: 14 rows apart
   from 52): EXTRA RAM, with OFF or ON after it (`TITLE_WORDS`, in the title's image bank
@@ -825,13 +825,65 @@ console's BIOS: the part cleared, the BIOS's vector back, the LCD off, then on a
 the store whole). Each part was tried broken (13 ways) and fails; the first broken store
 (all zeros past its tag) let the tag's check go, so it is now an `E0` entry before an `FF`.
 
+## Co-op over the link cable (done)
+
+Two players on one level, a console each, joined by the link cable (`src/coop.s`). The
+title's last row, 2 PLAYERS, links when EXTRA RAM is on (off: A only rattles); the state
+is EXTRA RAM's (`other`, the handshake, the event rings, the UART's buffers: `F300-F396`).
+
+- **The tick in phases.** `update` is now what each player does (`phase_a`: C, turning,
+  walking, pickups, B; `phase_b`: A, doors and the exit; `phase_c`: footsteps, health run
+  out) with what the world does between them (`monsters`, `door_ticks`). What a player
+  sees comes in as events, worked out from the last frame drawn before the tick
+  (`events`): the monsters it wakes (`ev_wake`, a bit each) and the one B would hit
+  (`ev_shot`). The cast never feeds the game but through them.
+- **Lockstep.** Each console sends its events for step s + `DELAY` (2) as it runs step s,
+  3 bytes (buttons, wake mask, shot with Menu in bit 7), and runs a step only with the
+  other's for it; the slower console sets the pace for both. Each step every player's
+  events go in, player 1's first (`role` 0), so both consoles run the same steps and hold
+  the same game. Each keeps its own player in the usual place (what the view and HUD
+  show) and the other's in `other`; a step trades them (`trade`, the 16 bytes of
+  `swap_list`) to run each phase for player 1 then player 2. Nothing in the game reads the
+  frame drawn but through the events.
+- **Linking.** Each sends HELLO (`A5`) and its number (the tick A was pressed on) every 30
+  ticks; on the other's it knows its role (the higher first), sends READY (`5A`) and its
+  number once; with both, the first level starts, both players at its start. The same
+  number on both fails (back to the title, to try again); B goes back. The UART runs at
+  22.3 kbaud from Timer0, its interrupt (`link_irq`, through the BIOS's stub at `0100`
+  and bank `A5`, as Timer1's) filling a 32-byte ring and sending another; the DMA's waits
+  now keep IE0 as it was (`push IE0`) so its interrupt survives a frame.
+- **The game for two.** A monster goes for the nearer player (the larger axis distance,
+  player 1 on a tie: `mon_one`), its blows heard only on that player's console (effects of
+  the other player's part are quiet: `sfx_quiet`); a door doesn't shut on either player.
+  A player whose health runs out starts again at the level's start (`respawn`), the level
+  going on; one at the exit takes both to the next (`next_lvl`, after the step); after the
+  last, the title. The other player is drawn as a sprite after the map's (`PLAYER_TYPE`,
+  `art/player.txt`; the sprite slots have one more). Menu on either console takes both to
+  the title; no events for `LINK_LOST` (240) ticks: the link is lost, back to the title.
+  Power shuts the link first.
+- **Cart:** the code's bank was full: EXTRA RAM's, the title's and co-op's code moved to
+  the tables' bank (`$21`, always at MMU3), from `tables_end` to `$7DBE` (578 bytes free
+  there; 648 in `$20`). The link's notice is an image bank more.
+
+**Tests:** single-console scenarios script the other console's bytes on the cable
+(`link_send`, and `link_each` in `tools/check.py`: a packet a frame): `coop-link` (the
+handshake, the bytes sent, the other walking 30 steps where the model puts them, drawn on
+the view, its wake mask), `coop-monster` (the nearer player chased, the other killed and
+starting again, the level going on, blows heard only by their console), `coop-exit` (the
+key, the locked door, a door held open by the other standing in it, the exit taking both
+on), `coop-menu`, `coop-their-menu`, `coop-lost`, `coop-tie` (and B, and 2 PLAYERS with
+EXTRA RAM off). `coop-two` in `tools/check.py` runs two consoles on `gc-cli link`: each
+holds its own pose and the other's as the other holds it. Each rule was tried broken (20
+ways) and fails a check. The first two-console run caught both consoles choosing the same
+number (`ticks` xor `draws` barely changes on the title): it is `ticks` alone now.
+
+**Not tried:** real hardware and a real cable; the link's speed against a real UART's
+timing; a byte lost on the cable (nothing resends: the consoles drift apart).
+
 ## Later
 
-Multiplayer co-op over the link cable. It needs about 60 bytes of RAM more than
-`F400-F7FF` has free: the plan is an EXTRA RAM option on the title that claims the top of
-the BIOS's store in tiers (END for co-op first, then HALF and ALL), with a warning when
-the Phone Book's entries are in the way. The measurements, the tiers and the risks are in
-`docs/extended-ram.md`; END is built (above).
+EXTRA RAM's larger tiers (HALF, ALL: `docs/extended-ram.md`), for what wants more RAM than
+co-op. Co-op on hardware with a real cable, and a resend when a byte is lost.
 
 Done: the menu icon, `art/icon.txt` (64x64 characters, one per pixel), packed by
 `tools/tables.py` into an image bank of its own (`$24`) and named by `.icon` in

@@ -1,0 +1,18 @@
+# The link lost (src/coop.s): linked as in coop-link, but the other console's events never
+# come. Steps 0 and 1 run (their events are none on both), then this console waits at step 2;
+# after LINK_LOST (240) ticks of it, it goes back to the title, the link shut, with a rattle
+# (SFX_LOCKED).
+description = "Co-op: the other's events stop coming: back to the title after LINK_LOST ticks"
+open_bios = true
+frames = 420
+press = ["20:down:3", "35:down:3", "50:down:3", "65:a:3", "80:a:3", "95:down:3", "110:a:3"]
+link_send = ["130:A501", "150:5A01"]
+
+[[check]]
+frame = 380
+ram = ["@mode=00", "@coop=01", "@step=02", "@link_st=03", "@sfx_played=07"]
+
+[[check]]
+frame = 420
+ram = ["@mode=01", "@coop=00", "@link_st=00", "@step=02", "@stall_t=F0", "@sfx_played=08",
+       "002E=00", "0010=00"]

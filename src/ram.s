@@ -161,3 +161,42 @@ ram_end:
         .if ram_end > $F800
         .error "out of the game's RAM (F400-F7FF)"
         .endif
+
+; --- EXTRA RAM (src/xram.s), XRAM_START up to the store's signature: co-op's (src/coop.s),
+; only while EXTRA RAM is on (cleared when the link opens, and when EXTRA RAM goes off)
+OTHER_N = 16                    ; the other player's state: `swap_list`'s bytes
+RING = 8                        ; steps' events kept (a power of 2, more than DELAY + 1)
+RX_N = 32                       ; bytes the UART's interrupt keeps until the loop takes them
+TX_N = 32                       ;   and bytes waiting to be sent (powers of 2)
+        .org XRAM_START
+other:       .ds OTHER_N        ; the other player, as `swap_list` lists the place's bytes:
+                                ;   x, y, angle, health, rounds, ... (src/coop.s)
+role:        .ds 1              ; 0: this console's player goes first in each step; 1: second
+nonce:       .ds 1              ; this console's number, sent while linking: the higher first
+link_st:     .ds 1              ; 0 shut; 1 seeking (HELLO sent); 2 READY sent; 3 linked
+hello_t:     .ds 1              ;   ticks to the next HELLO
+hs_tag:      .ds 1              ;   the handshake's tag just received (0: none yet)
+got_ready:   .ds 1              ;   1: the other's READY came
+step:        .ds 1              ; the step co-op runs next (mod 256; `tick_now` while it runs)
+my_n:        .ds 1              ; steps this console's events are known for (sent)
+their_n:     .ds 1              ;   and the other's (received)
+stall_t:     .ds 1              ; ticks waiting for the other's events (LINK_LOST: lost)
+next_lvl:    .ds 1              ; 1: a player was at the exit: the next level after the step
+sfx_quiet:   .ds 1              ; 1: the step is running the other player's part: its effects
+                                ;   aren't heard here (play_sfx)
+my_in:       .ds 3 * RING       ; this console's events by step % RING: buttons, monsters
+their_in:    .ds 3 * RING       ;   seen, the shot (bits 0-3, 8: none; bit 7: Menu); the other's
+rx_part:     .ds 3              ; the other's events coming in,
+rx_got:      .ds 1              ;   bytes of them so far
+rx_buf:      .ds RX_N           ; bytes in (`link_irq`, the UART's interrupt)
+rx_head:     .ds 1              ;   the next the interrupt fills
+rx_tail:     .ds 1              ;   the next the loop takes
+tx_buf:      .ds TX_N           ; bytes out
+tx_head:     .ds 1
+tx_tail:     .ds 1
+uart_vec:    .ds 2              ; the BIOS's UART vector and bank, put back when the link shuts
+uart_bank:   .ds 1
+xram_end:
+        .if xram_end > STORE_SIG
+        .error "out of EXTRA RAM"
+        .endif

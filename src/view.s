@@ -19,6 +19,9 @@ update: mov r0, power           ; Power: the console off (src/xram.s)
         mov r0, mode
         cmp r0, #0
         jmp nz, title_tick
+        mov r0, coop            ; co-op: in steps, with the other console (src/coop.s)
+        cmp r0, #0
+        jmp nz, coop_update
         call read_input
         mov r0, quit            ; (the title's tick clears it)
         cmp r0, #0
@@ -38,7 +41,13 @@ update: mov r0, power           ; Power: the console off (src/xram.s)
 phase_a:
         mov r0, pad_new
         bbc r0, #PAD_C, .pose
-        mov r0, fps_on
+        mov r0, coop            ; (only this console's player's C)
+        cmp r0, #0
+        br z, .fps
+        mov r0, sfx_quiet
+        cmp r0, #0
+        br nz, .pose
+.fps:   mov r0, fps_on
         xor r0, #1
         mov fps_on, r0
 .pose:
@@ -76,7 +85,7 @@ phase_c:
         mov r0, hp
         cmp r0, #0
         br nz, .alive
-        jmp restart
+        jmp dead                ; (src/coop.s)
 .alive: ret
 
 ; Move the player one step towards angle r1: x by move_cos[r1], y by move_cos[r1 - 64].
@@ -150,8 +159,10 @@ render: mov r0, mode
         pushw rr12
         pushw rr14
         call hud_state
+        call coop_place         ; the other player, in co-op (src/coop.s)
         call cast
         call draw
+        call coop_unplace
         call hud
         popw rr14
         popw rr12
@@ -306,13 +317,14 @@ draw:   movw rr12, #drawn0
         bbc r0, #7, .light
         mov DMPL, #PEN_DARK     ; the dark side: each pen one darker
 .light: di                      ; (as dma_go)
+        push IE0
         mov IE0, #IE0_DMA
         clr IE1
         mov DMC, #DMC_OPAQUE
         halt
         bclr IR0, #7
         mov IE1, #IE1_RUN
-        mov IE0, #IE0_RUN
+        pop IE0
         ei
 .next:  incw rr12
         inc r11
@@ -549,12 +561,13 @@ copy:   mov DMPL, #PEN_LIGHT
 ; Start a transfer with DMC = r7 and wait for it. The CPU halts until the DMA's request,
 ; with every other interrupt masked meanwhile (Timer1's request waits, and is taken after).
 dma_go: di
+        push IE0                ; (the UART's interrupt, while linked: src/coop.s)
         mov IE0, #IE0_DMA
         clr IE1
         mov DMC, r7
         halt
         bclr IR0, #7
         mov IE1, #IE1_RUN
-        mov IE0, #IE0_RUN
+        pop IE0
         ei
         ret

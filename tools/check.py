@@ -4,7 +4,7 @@
     python tools/check.py walk       # the named scenarios (file stems)
     python tools/check.py -v           # also print passing lines
 
-A scenario is a gc-cli scenario (see the emulator's tests/scenarios/README.md) with two
+A scenario is a gc-cli scenario (see the emulator's tests/scenarios/README.md) with three
 additions, which this script turns into plain gc-cli keys in out/scenarios/:
 
     source = "tests/carts/x.s"         # the cart to build and run (default: src/main.s)
@@ -12,6 +12,13 @@ additions, which this script turns into plain gc-cli keys in out/scenarios/:
     ram = ["0103=lo(tick_irq)"]        # and a value may be a label's address, hi() or lo()
     ram = ["@px=0480"]                 # or several bytes, from the address on (big-endian
                                        # words read as written)
+    link_each = ["170:010008*30", "100004"]   # link bytes, one lot a frame: here 010008 at
+                                       # frames 170-199, then 100004 at 200 (the frame
+                                       # carries on from the last); added to `link_send`
+
+Then `coop-two`: two consoles, the release cart in each, joined by gc-cli's link cable, link
+from the title and play a little; each must hold its own player and the other's as the other
+holds them (`link_check`).
 
 It first checks that src/tables.s and editor/rules.txt are what tools/tables.py makes. With
 every scenario, once the level creator is built (editor/target/release), it also checks that
@@ -26,7 +33,7 @@ import sys
 
 import editor_check
 import tables
-from common import GAME_SOURCE, OUT, ROOT, GC_CLI, address, build, source_path, symbols, tools_ok
+from common import EMULATOR, GAME_SOURCE, OUT, ROOT, GC_CLI, address, build, source_path, symbols, tools_ok
 
 SCENARIOS = ROOT / "tests" / "scenarios"
 
@@ -68,7 +75,89 @@ def prepare(path, built, errors) -> str | None:
         entries = [e for i in items for e in ram_entries(i, syms, path.stem)]
         return "ram = [" + ", ".join(f'"{e}"' for e in entries) + "]"
 
-    return re.sub(r"^ram\s*=\s*\[(.*?)\]", ram_list, text, flags=re.M | re.S)
+    text = re.sub(r"^ram\s*=\s*\[(.*?)\]", ram_list, text, flags=re.M | re.S)
+    return link_each(text, path.stem)
+
+
+def link_each(text: str, where: str) -> str:
+    """`link_each` made into `link_send` entries, one a frame (see the docstring)."""
+    m = re.search(r"^link_each\s*=\s*\[(.*?)\]\s*$", text, re.M | re.S)
+    if not m:
+        return text
+    sends, frame = [], None
+    for item in re.findall(r'"([^"]*)"', m.group(1)):
+        e = re.match(r"^(?:(\d+):)?([0-9A-Fa-f]+)(?:\*(\d+))?$", item.strip())
+        if not e or (frame is None and e.group(1) is None):
+            sys.exit(f"{where}: bad link_each entry {item!r}, want [FRAME:]HEX[*N] (the first with FRAME)")
+        if e.group(1) is not None:
+            frame = int(e.group(1))
+        for _ in range(int(e.group(3) or 1)):
+            sends.append(f"{frame}:{e.group(2).upper()}")
+            frame += 1
+    text = text.replace(m.group(0), "")
+    listed = ", ".join(f'"{x}"' for x in sends)
+    old = re.search(r"^link_send\s*=\s*\[(.*?)\]", text, re.M | re.S)
+    if old:
+        items = re.findall(r'"([^"]*)"', old.group(1))
+        both = ", ".join(f'"{x}"' for x in items) + ", " + listed
+        return text.replace(old.group(0), f"link_send = [{both}]")
+    head, sep, rest = text.partition("[[check]]")
+    return f"{head}link_send = [{listed}]\n{sep}{rest}"
+
+
+# Two consoles linked (`coop-two`): A and B choose EXTRA RAM (the erase notice, A) and 2
+# PLAYERS, B 7 frames after A (so their numbers differ: B, the later, goes first); then A
+# turns right 30 frames, B walks north 60 (stopped by the sprite at 2, 12 after 30 steps:
+# tools/model.py start 0280 0E80 C0 --walk 30). Each holds its pose, and the other's as the
+# other holds it; both still linked, playing.
+LINK_PRESS = ["20:down:3", "35:down:3", "50:down:3", "65:a:3", "80:a:3", "95:down:3", "110:a:3"]
+LINK_A = ["200:right:30"]
+LINK_B = ["200:up:60"]
+LINK_FRAMES = 400
+LINK_POSE = {"a": "02800E80F8", "b": "02800D48C0"}
+
+
+def link_check() -> str | None:
+    """Run the two consoles (see above); a failure's description, or None."""
+    cart, err = build(GAME_SOURCE)
+    if err:
+        return err
+    syms = symbols(cart)
+    roms = EMULATOR / "demo"
+    shift = lambda p: (lambda f, *r: ":".join([str(int(f) + 7), *r]))(*p.split(":"))
+    cmd = [GC_CLI, "link", "--cart", cart, "--roms", roms, "--frames", str(LINK_FRAMES)]
+    for p in LINK_PRESS + LINK_A:
+        cmd += ["--press-a", p]
+    for p in [shift(p) for p in LINK_PRESS] + LINK_B:
+        cmd += ["--press-b", p]
+    states = {s: OUT / f"coop-two-{s}.state" for s in "ab"}
+    cmd += ["--save-state", states["a"], "--save-state-b", states["b"]]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode:
+        return f"gc-cli link failed: {r.stderr.strip()[-300:]}"
+    ram = {}
+    for s, state in states.items():
+        raw = OUT / f"coop-two-{s}.bin"
+        r = subprocess.run([GC_CLI, "dump", "--roms", roms, "--cart", cart, "--load-state", state,
+                            "--region", "ext", "--offset", "0", "--count", "8192", "-o", raw],
+                           capture_output=True, text=True)
+        if r.returncode:
+            return f"gc-cli dump failed: {r.stderr.strip()[-300:]}"
+        ram[s] = raw.read_bytes()
+
+    def read(s, label, n):
+        at = address(label, syms) - 0xE000
+        return ram[s][at:at + n].hex().upper()
+
+    bad = []
+    for s, o in (("a", "b"), ("b", "a")):
+        want = {"px": LINK_POSE[s], "other": LINK_POSE[o], "coop": "01", "mode": "00",
+                "link_st": "03", "role": "01" if s == "a" else "00"}
+        for label, value in want.items():
+            got = read(s, label, len(value) // 2)
+            if got != value:
+                bad.append(f"{s.upper()} {label}={got} want {value}")
+    return ", ".join(bad) or None
 
 
 def main() -> int:
@@ -82,12 +171,14 @@ def main() -> int:
         print("STALE editor/rules.txt: run python tools/tables.py")
         return 1
     paths = sorted(SCENARIOS.glob("*.toml"))
+    two = not args or "coop-two" in args       # the two-console check (link_check)
+    named = [a for a in args if a != "coop-two"]
     if args:
-        paths = [p for p in paths if p.stem in args]
-        missing = set(args) - {p.stem for p in paths}
+        paths = [p for p in paths if p.stem in named]
+        missing = set(named) - {p.stem for p in paths}
         if missing:
             sys.exit(f"no such scenario: {', '.join(sorted(missing))}")
-    if not paths:
+    if not paths and not two:
         print("no scenarios")
         return 1
     gen = OUT / "scenarios"
@@ -114,7 +205,16 @@ def main() -> int:
                   and not re.match(r"all \d+ passed", line)):
                 print(line)
                 failed += line.startswith(("FAIL", "ERR"))
-    print(f"{len(paths) - failed}/{len(paths)} passed")
+    total = len(paths)
+    if two:
+        total += 1
+        err = link_check()
+        if err:
+            print(f"FAIL coop-two  {err}")
+            failed += 1
+        elif verbose:
+            print("PASS coop-two")
+    print(f"{total - failed}/{total} passed")
     if not args and editor_check.EDITOR.exists():     # the level creator, when it is built
         bad = editor_check.compare()
         for b in bad[:10]:

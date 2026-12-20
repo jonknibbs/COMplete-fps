@@ -9,6 +9,12 @@
 ;
 ; `xram` is 1 while it is on (the game's RAM only: off at every start); `mode` 2 shows the
 ; notice, `notice` which one (0 info, 1 erase).
+;
+; This file, src/title.s and src/coop.s are in the tables' bank ($21, always mapped at MMU3),
+; after them: the code's bank is full. src/coop.s goes back to the code's bank at its end.
+code20_end:
+        .bank $21
+        .org tables_end
 
 ; A on the title's EXTRA RAM row: off clears it; on shows the notice. Uses r0-r7.
 xram_toggle:
@@ -123,6 +129,7 @@ power_down:
         mov r0, xram
         cmp r0, #0
         br z, power_off
+        call link_close         ; the link shut first (src/coop.s)
         call xram_clear
         clr r0
         mov xram, r0

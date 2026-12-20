@@ -26,4 +26,5 @@ STORE_JUNK = 0                  ;   and leftovers in EXTRA RAM's part
         .include "../../src/pickups.s"
         .include "../../src/xram.s"
         .include "../../src/title.s"
+        .include "../../src/coop.s"
         .include "../../out/strips.s"     ; the wall and sprite strips (tools/tables.py)

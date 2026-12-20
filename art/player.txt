@@ -1,0 +1,18 @@
+; The other player, in co-op (src/coop.s): a soldier in a helmet with a visor, facing you.
+; 8 columns by 16 rows over one cell, like a sprite; '.' is clear.
+..####..
+.#++++#.
+.#----#.
+.#-##-#.
+..#--#..
+.######.
+#++++++#
+#+#++#+#
+#+#++#+#
+#+####+#
+.#++++#.
+.#+##+#.
+.#+..+#.
+.#+..+#.
+.##..##.
+###..###

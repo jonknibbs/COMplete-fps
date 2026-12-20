@@ -26,16 +26,7 @@
 ; the pickups back; the map's locked doors locked; every door DOOR_START open, still. At boot,
 ; and when the player's health runs out. Uses r0-r7.
 restart:
-        movw rr0, start_x
-        movw px, rr0
-        movw rr0, start_y
-        movw py, rr0
-        mov r0, start_a
-        mov pa, r0
-        mov r0, #HP_MAX
-        mov hp, r0
-        mov r0, #START_AMMO
-        mov ammo, r0
+        call respawn            ; the player (src/coop.s)
         clr r0                  ; no keys; the map's doors locked
         mov keys, r0
         mov r0, GAME_MAP + MAP_LOCKS
@@ -151,7 +142,7 @@ monsters:
 .each:  mov r0, nspr
         cmp r15, r0
         br z, .done
-        call monster
+        call mon_one            ; (in co-op, at the nearer player: src/coop.s)
         inc r15
         add r13, #2
         br .each

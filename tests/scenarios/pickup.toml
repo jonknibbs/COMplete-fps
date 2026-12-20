@@ -3,8 +3,8 @@
 # tools/model.py lair 0280 0880 40 places them. The player starts with START_AMMO (12)
 # rounds, shown in the HUD (both pages' records). Thirteen presses of B: twelve shots
 # (SFX_SHOT) use them up and the thirteenth only clicks (SFX_CLICK 10): sfx_played 13. Then
-# walking south: near, the pack is drawn as tall as the model says, 0.53 cells off (the
-# tallest, $7F: tools/model.py lair 0280 0BF8 40); at full health the player walks over it and it
+# walking south: near, the pack is drawn as tall as the model says, 0.63 cells off (the
+# tallest, $7F: tools/model.py lair 0280 0BE0 40); at full health the player walks over it and it
 # stays; the box is taken (SFX_PICKUP 9, type 0: no longer placed) for 8 rounds. 101 ticks
 # of walking end at y $0D3C (tools/model.py lair 0280 0880 40 --walk 101).
 description = "Pickups: rounds used up and a click; a box taken for rounds; health left at full"
@@ -23,15 +23,15 @@ frame = 118
 ram = ["@ammo=00", "@sfx=0A", "@sfx_played=0D", "@hud0=0200822800", "@hud1=0200822800"]
 
 [[check]]
-frame = 205
-ram = ["@py=0BF8", "@sproj=00000000000000007F00640D39164F00", "@stype=05050D0E"]
+frame = 203
+ram = ["@py=0BE0", "@sproj=00000000000000007F00640D36174D00", "@stype=05050D0E"]
 
 [[check]]
 frame = 215
 ram = ["@py=0C70", "@stype=05050D0E", "@hp=28", "@ammo=00"]
 
 [[check]]
-frame = 225
+frame = 227
 ram = ["@sfx=09", "@stype=05050D00", "@ammo=08"]
 
 [[check]]
