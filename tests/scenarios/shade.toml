@@ -1,0 +1,17 @@
+# Shades (tests/carts/shade.s): walls with no strips of their own, a pen on each side through
+# wall_draw's pen maps. In maps/shade.txt from (6.8, 9.5) facing north: the slate block (wall
+# file 6, type 9: texcols $40-) and the pitch (7, type 10: $48-) with brick between them,
+# each shade's light side (an east or west face) and dark side (south). heights and texcols
+# from tools/model.py shade 06CC 0980 C0.
+# (Hash blessed after looking, 2026-12-20: the slate block close on the left, its dark side
+# black and its east face pen 2, brick far behind, the pitch block black on the right.)
+description = "Shades: plain walls through a pen map, both sides"
+source = "tests/carts/shade.s"
+open_bios = true
+frames = 21
+
+[[check]]
+frame = 20
+ram = ["@heights=939393939393939393939393939393931312111010100F0E0E0E8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A8A0E0E0E0F0F0F0F",
+       "@texcols=414242434343444445454646464747404142434446474143454603040506070700010203030405060607000102020304050506070001010203040505060700010102030405050607070401020304040506070700010202030405060707494A4B4C4D4E4F"]
+hash = "02845DF0"

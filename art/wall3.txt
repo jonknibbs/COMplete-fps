@@ -1,0 +1,18 @@
+; Wall type 3: rough stone blocks, lit from the top left. 16 rows of 8, as wall1.txt. Stone
+; pen 2, its lit edges pen 1, the joints pen 3.
+-----#--
+-++++#-+
+-++++#-+
+-+++##-+
+#####+##
+--#-----
+++#-++++
+++#-++++
+++#-+++#
+########
+----#---
+-+++#-++
+-+++#-++
+-++##-++
+-+#+#-++
+########

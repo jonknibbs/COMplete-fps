@@ -6,24 +6,40 @@ RAYS = 100                      ; rays a frame
 RAY_W = 2                      ; screen columns a ray covers
 HORIZON = 72                   ; the screen row walls are centred on
 VIEW_H = 144                   ; screen rows the view takes; the HUD the rest
-ROW_SHIFT = 8                   ; a strip's row for a screen row: + ROW_SHIFT
 MAX_HALF = 72                  ; the tallest half-wall the screen shows
 WALK = 12                      ; walking speed, 1/256 cells a tick
 TURN = 2                       ; turning speed, 1/256 turns a tick
 RADIUS = $40                   ; the player's distance from walls, 1/256 cells
 TEX_W = 8                      ; texel columns across a wall
-TEXTURES = 3                   ; textures: the wall types (art/wall1.txt ...),
-DOOR_TYPE = 3                  ;   then the door's (art/door.txt)
-TEX_IMAGE = $13                ; DMBR of the first strips: type 1's light side;
-SET_BANKS = 8                  ;   each side takes SET_BANKS image banks, 16 heights each
+TEX_H = 16                     ; texel rows up it (and the title's brick bands' rows)
+TEXTURES = 8                   ; textures: the wall types (art/wall1.txt ...),
+DOOR_TYPE = 6                  ;   then the door's (art/door.txt)
+FRAME_TYPE = 7                 ;   and its frame's (art/frame.txt),
+EXIT_TYPE = 8                  ;   and the exit's, a wall (art/exit.txt)
+TEX_IMAGE = $19                ; DMBR of the first strips: type 1's;
+SET_BANKS = 4                  ;   each type takes SET_BANKS image banks, 16 pairs each
+PAIRS = 64                     ; half-heights h and 2 * PAIRS - h share a strip line
+BG_IMAGE = $12                ; the ceiling and floor: image bank BG_IMAGE,
+BG_ROW = 64                    ;   lines 0-199, rows BG_ROW + screen row
 ICON_BANK = $24               ; the menu icon (art/icon.txt): its cart bank
-SPR_IMAGE = $3B                ; DMBR of the first sprite strips (type 1),
+GUN_RAY = 42                   ; the gun: the first ray it covers,
+GUN_RAYS = 16                  ;   the rays it covers,
+GUN_ROW = 96                  ;   its top screen row, GUN_H rows,
+GUN_H = 48
+GUN_LINE = 64                  ;   its frames from this line of BG_IMAGE,
+GUN_W = 32                     ;   GUN_W lines each
+GUN_FLASH = 6                  ; ticks the firing frame shows after a shot
+SPR_IMAGE = $39                ; DMBR of the first sprite strips (type 1),
                                 ;   SET_BANKS image banks a type
 SPR_W = 8                      ; sprite art columns
-MAX_SPRITES = 8                ; sprites in a map, at most
+MAX_MONSTERS = 8               ; monsters in a map, at most
+MAX_THINGS = 32                ; things (scenery, pickups) in a map, at most
+VIEW_SLOTS = 8                 ; things and monsters on the view at once
 MIN_DEPTH = $40                ; a sprite nearer than this isn't drawn
+GAME_MAP = $8000              ; the level's map, its bank at MMU4 (GAME_BANK)
 MAP_SOLID = 256                 ; a map's cells walking sees, after the rays' cells
-MAP_SPRITES = 512               ; and its sprites: a count, then x, y cells and type
+MAP_MONS = 512                ; and its monsters: a count, then x, y cells and type
+MAP_THINGS = 556              ; and its things: a count, then x, y cells and type
 MAP_DOORS = 544               ; and its doors: a count, then each one's cell
 MAP_MINI = 543                ; and which minimap is its (a line of the HUD image)
 HUD_IMAGE = $11                ; DMBR of the HUD image (see tools/tables.py)
@@ -42,9 +58,9 @@ HUD_DOT_ROW = 64
 HUD_HP_ROW = 80
 HP_X = 80                     ;   and the health bar
 HP_MAX = 40                    ; the player's health
-MON_TYPE = 3                   ; the monster's sprite types: walking (2),
-MON_ATTACK = 5                 ;   attacking,
-MON_DEAD = 6                   ;   dead
+MON_TYPE = 5                   ; the monster's sprite types: walking (2),
+MON_ATTACK = 7                 ;   attacking,
+MON_DEAD = 8                   ;   dead
 MON_STEP = 6                   ; its step a tick on each axis, 1/256 cells
 MON_REACH = $C0               ; how near it comes, on one axis or the other
 MON_RANGE = $D0               ; nearer than this on both, it attacks
@@ -52,13 +68,49 @@ MON_HP = 3                     ; shots it takes
 MON_WINDUP = 20                ; ticks to its first blow,
 MON_RATE = 45                  ;   between blows,
 MON_SHOW = 8                    ;   and showing a blow
-MON_DAMAGE = 6                  ; a blow's damage
-PICK_TYPE = 7                  ; the pickups' sprite types: a health pack,
-PICK_AMMO = 8                  ;   a box of ammunition
-PICK_H = 95                    ; their half-heights' largest (drawn no nearer)
-PICK_KEY = 9                   ;   a key
+MON_DAMAGE = 6                  ; a blow's damage (the first kind's)
+MON_FRAMES = 4                  ; a monster kind's frames (sprite types),
+MON_KIND_N = 2                  ; monster kinds: mon_kinds holds each one's
+MK_HP = 0                       ;   health,
+MK_STEP = 1                     ;   step,
+MK_DAMAGE = 2                   ;   and blow's damage
+PICK_TYPE = 13                  ; the pickups' sprite types: a health pack,
+PICK_AMMO = 14                  ;   a box of ammunition
+PICK_KEY = 15                   ;   a key
+PLAYER_TYPE = 16                ; the other player, in co-op (art/player.txt)
 PICK_REACH = $A0              ; taken this near on both axes
 MAP_LOCKS = 542               ; a map's locked doors (bit n: door n)
+MAP_START = 553               ; a map's start: x and y cells, angle
+LEVEL_N = 3                    ; the levels (`levels`: each one's map's bank, tune)
+TITLE_TUNE = 1                 ; the title's tune (`tunes`)
+TITLE_IMAGE = $79              ; DMBR of the title screen: lines 0-199,
+TITLE_CURSOR_LINE = 200       ;   the cursor's lines,
+TITLE_CURSOR_W = 12
+TITLE_CURSOR_H = 10
+TITLE_CURSOR_X = 26            ;   its screen column,
+TITLE_LIST_ROW = 52            ;   and the first level's row,
+TITLE_LIST_STEP = 14           ;   a level's rows
+TITLE_ROWS = 5                 ;   rows to choose from: the levels, EXTRA RAM, 2 PLAYERS
+TITLE_WORD_LINE = 212         ;   the words OFF (rows 0-9) and ON (12-21),
+TITLE_WORD_W = 34             ;   as wide as the widest,
+TITLE_WORD_X = 164            ;   at this screen column after EXTRA RAM
+NOTICE_INFO = $7A              ; DMBR of the notices: EXTRA RAM turns on,
+NOTICE_ERASE = $7B             ;   or erasing the Phone Book first,
+NOTICE_LINK = $7C              ;   and 2 PLAYERS waiting for the other
+BLOCK_ROW = 160               ; the images' spare rows (NOTICE_INFO: the levels' names, a
+NAME_STEP = 16                ;   level's rows; NOTICE_LINK: the card's block;
+BOARD_ROW = 44                ;   NOTICE_ERASE: the intermission's), the block's
+BOARD_H = 96                  ;   screen row and its rows
+CARD_NUM_X = 130              ; the card: the level's number's digit (column, row),
+CARD_NUM_ROW = 53
+CARD_NAME_ROW = 74             ;   the name's row
+INTER_NAME_ROW = 24            ; the intermission: the name's row,
+STAT_ROW = 64                 ;   the counts' digits' first row,
+STAT_STEP = 18                ;   rows from one count to the next,
+STAT_A = 116                  ;   the first number's two digits' column,
+STAT_B = 152                  ;   the second's
+XRAM_START = $F300             ; EXTRA RAM: from here to the store's signature
+HUD_EXIT_ROW = 112             ; the HUD image's "A:EXIT" (lines 0 .. PROMPT_W - 1)
 HUD_KEY_LINE = 132              ; the HUD's key icon (16 lines; 16 more: none)
 KEY_X = 164                    ;   and its screen column
 HEAL = 15                       ; a health pack's health
@@ -217,17 +269,17 @@ sin_table:
 ;; each ray's angle from the centre of the view, 2048ths of a turn (signed): high bytes,
 ;; then low bytes
 ray_ofs_hi:
-        .db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+        .db $FE, $FE, $FE, $FE, $FE, $FE, $FE, $FE, $FE, $FE, $FE, $FE, $FE, $FE, $FF, $FF, $FF, $FF, $FF, $FF
         .db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
         .db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
         .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+        .db $00, $00, $00, $00, $00, $00, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
 ray_ofs_lo:
-        .db $57, $5A, $5C, $5F, $62, $65, $68, $6B, $6E, $71, $75, $78, $7B, $7E, $81, $84, $88, $8B, $8E, $92
-        .db $95, $98, $9C, $9F, $A3, $A6, $AA, $AD, $B1, $B4, $B8, $BB, $BF, $C3, $C6, $CA, $CE, $D1, $D5, $D9
-        .db $DC, $E0, $E4, $E8, $EB, $EF, $F3, $F7, $FA, $FE, $02, $06, $09, $0D, $11, $15, $18, $1C, $20, $24
-        .db $27, $2B, $2F, $32, $36, $3A, $3D, $41, $45, $48, $4C, $4F, $53, $56, $5A, $5D, $61, $64, $68, $6B
-        .db $6E, $72, $75, $78, $7C, $7F, $82, $85, $88, $8B, $8F, $92, $95, $98, $9B, $9E, $A1, $A4, $A6, $A9
+        .db $AE, $B4, $B8, $BE, $C4, $CA, $D0, $D6, $DC, $E2, $EA, $F0, $F6, $FC, $02, $08, $10, $16, $1C, $24
+        .db $2A, $30, $38, $3E, $46, $4C, $54, $5A, $62, $68, $70, $76, $7E, $86, $8C, $94, $9C, $A2, $AA, $B2
+        .db $B8, $C0, $C8, $D0, $D6, $DE, $E6, $EE, $F4, $FC, $04, $0C, $12, $1A, $22, $2A, $30, $38, $40, $48
+        .db $4E, $56, $5E, $64, $6C, $74, $7A, $82, $8A, $90, $98, $9E, $A6, $AC, $B4, $BA, $C2, $C8, $D0, $D6
+        .db $DC, $E4, $EA, $F0, $F8, $FE, $04, $0A, $10, $16, $1E, $24, $2A, $30, $36, $3C, $42, $48, $4C, $52
 
 ;; the fisheye fix by ray: perp = d - d * k / 256
 ray_k:
@@ -425,7 +477,47 @@ sc_far2:
         .dw $0171, $016F, $016E, $016C, $016B, $0169, $0168, $0166
         .dw $0165, $0163, $0162, $0161, $015F, $015E, $015C, $015B
 
+;; ---- by monster kind (MON_KINDS: its frames MON_TYPE + 4 * kind ..): its health, its
+;; step a tick (1/256 cells, each axis), its blow's damage, and a byte unused
+mon_kinds:
+        .db 3, 6, 6, 0
+        .db 6, 4, 10, 0
+
+;; ---- by sprite type from 1: the DMBR of its first strips (each type's strips take
+;; SET_BANKS image banks)
+spr_base:
+        .db $39, $3D, $41, $45, $49, $4D, $51, $55, $59, $5D, $61, $65, $69, $6D, $71, $75
+
+;; ---- by wall type from 1 (textures, door, frame, exit, then the shades), 4 bytes: the
+;; DMBR of its strips' first image bank, its light side's pen map, its dark side's, 0. A
+;; shade copies type 1's strips through a pen map that makes every pen its own.
+wall_draw:
+        .db $19, $E4, $F8, $00, $1D, $E4, $F8, $00, $21, $E4, $F8, $00, $25, $E4, $F8, $00
+        .db $29, $E4, $F8, $00, $2D, $E4, $F8, $00, $31, $E4, $F8, $00, $35, $E4, $F8, $00
+        .db $19, $AA, $FF, $00, $19, $FF, $FF, $00
+
+;; ---- the music (src/music.s) is in every map's bank, `music` (MUSIC_AT): a map's bank
+;; is always at MMU4
+tunes:                          ; by tune: its first note's offset in `music`
+        .dw $0000, $0069, $00C0, $0150
+music_wave:                     ; channel 1's: a triangle
+        .db $98, $BA, $DC, $FE, $10, $32, $54, $76, $67, $45, $23, $01, $EF, $CD, $AB, $89
+
+;; ---- the levels (LEVELS), in order: each one's map's bank and its tune (`tunes`)
+levels:                         ; (its bank, its tune)
+        .db bank(map_start), 0
+        .db bank(map_halls), 2
+        .db bank(map_depths), 3
+
+tables_end:
+        .if tables_end > $8000
+        .error "the tables outgrow bank $21"
+        .endif
+
+;; ---- the maps, a bank each, all at MAP_WINDOW (GAME_MAP): MMU4 maps the level's
 ;; maps/box.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
+        .bank $26
+        .org $8000
 map_box:
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
         .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
@@ -460,216 +552,27 @@ map_box:
         .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
         .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
-;; the sprites: a count, then x, y (cells) and type for each
-        .db 2
-        .db 8, 6, 1
-        .db 10, 7, 2
-        .ds 23, 0
+;; the monsters: a count, then x, y (cells) and type for each
+        .db 0
+        .ds 29, 0
         .db $00                  ; its locked doors (bit n: door n)
         .db 0                   ; its minimap's line in the HUD image
 ;; the doors: a count, then each one's cell (y * 16 + x)
         .db 0
-
-;; maps/hall.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
-map_hall:
-        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $80, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
-;; the cells walking sees: walls and sprites solid
-        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $80, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
-;; the sprites: a count, then x, y (cells) and type for each
-        .db 0
-        .ds 29, 0
-        .db $00                  ; its locked doors (bit n: door n)
-        .db 16                   ; its minimap's line in the HUD image
-;; the doors: a count, then each one's cell (y * 16 + x)
-        .db 1
-        .db $37
-
-;; maps/lair.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
-map_lair:
-        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
-;; the cells walking sees: walls and sprites solid
-        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
-;; the sprites: a count, then x, y (cells) and type for each
-        .db 4
-        .db 2, 2, 3
-        .db 8, 8, 3
-        .db 2, 12, 7
-        .db 2, 13, 8
-        .ds 17, 0
-        .db $00                  ; its locked doors (bit n: door n)
-        .db 32                   ; its minimap's line in the HUD image
-;; the doors: a count, then each one's cell (y * 16 + x)
-        .db 0
-
-;; maps/pack.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
-map_pack:
-        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $80, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $01, $01, $81, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
-;; the cells walking sees: walls and sprites solid
-        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $80, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $01, $01, $81, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
-;; the sprites: a count, then x, y (cells) and type for each
-        .db 4
-        .db 12, 3, 3
-        .db 8, 8, 3
-        .db 11, 8, 3
-        .db 3, 9, 9
-        .ds 17, 0
-        .db $02                  ; its locked doors (bit n: door n)
-        .db 48                   ; its minimap's line in the HUD image
-;; the doors: a count, then each one's cell (y * 16 + x)
+        .ds 8, 0
+;; where the player starts: x and y cells, angle (0 0 0: none, the test carts' own)
+        .db 0, 0, $00
+;; the things, scenery and pickups: a count, then x, y (cells) and type for each
         .db 2
-        .db $37
-        .db $53
-
-;; maps/start.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
-map_start:
-        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $01
-        .db $01, $00, $00, $02, $02, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $01
-        .db $01, $00, $00, $02, $02, $00, $00, $00, $00, $00, $00, $80, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $01, $01, $01, $01, $01, $01, $01, $01, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $01, $00, $00, $00, $00, $01, $01, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $01, $00, $00, $00, $00, $01, $01, $00, $00, $01, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01, $00, $00, $01
-        .db $01, $01, $01, $01, $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $01, $00, $00, $00, $00, $01, $01, $01, $01, $01, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
-;; the cells walking sees: walls and sprites solid
-        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $01
-        .db $01, $00, $00, $02, $02, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $01
-        .db $01, $00, $00, $02, $02, $00, $00, $00, $00, $00, $00, $80, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $01, $01, $01, $01, $01, $01, $01, $01, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $01, $00, $00, $00, $00, $01, $01, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $01, $00, $00, $00, $00, $01, $01, $00, $00, $01, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01, $00, $00, $01
-        .db $01, $01, $01, $01, $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $01, $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $00, $00, $01, $00, $00, $00, $00, $01, $01, $01, $01, $01, $00, $00, $01
-        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
-        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
-;; the sprites: a count, then x, y (cells) and type for each
-        .db 8
-        .db 14, 1, 7
-        .db 9, 2, 3
-        .db 13, 3, 3
-        .db 1, 6, 8
-        .db 6, 7, 3
-        .db 1, 12, 1
-        .db 2, 12, 2
-        .db 13, 13, 9
-        .ds 5, 0
-        .db $01                  ; its locked doors (bit n: door n)
-        .db 64                   ; its minimap's line in the HUD image
-;; the doors: a count, then each one's cell (y * 16 + x)
-        .db 1
-        .db $3B
-
-;; ---- by sprite type from 1: the DMBR of its first strips (each type's strips take
-;; SET_BANKS image banks, a pickup's PICK_H / 16 + 1)
-spr_base:
-        .db $3B, $43, $4B, $53, $5B, $63, $6B, $71, $77
-
-;; ---- the music (music/theme.txt, src/music.s): a note is its length in ticks, then
-;; its time constant (high byte first; 0: a rest). A length of 0: back to the start.
+        .db 8, 6, 1
+        .db 10, 7, 2
+;; the music (music/<tune>.txt, src/music.s), the tunes one after another (TUNES):
+;; a note is its length in ticks, then its time constant (high byte first; 0: a
+;; rest); a length of 0: back to the tune's start, the offset after it (a word). The
+;; same in every map's bank (the first's has the label), so it plays whichever is at MMU4
+        .org $9000
 music:
+; music/theme.txt
         .db 16, $01, $64
         .db 8, $01, $2C
         .db 8, $00, $EE
@@ -704,273 +607,2185 @@ music:
         .db 8, $01, $3D
         .db 48, $01, $64
         .db 16, $00, $00
+        .db 0, $00, $00
+; music/title.txt
+        .db 20, $02, $15
+        .db 20, $01, $64
+        .db 20, $01, $C0
+        .db 20, $01, $0B
+        .db 30, $01, $2C
+        .db 10, $01, $64
+        .db 20, $01, $90
+        .db 20, $01, $C0
+        .db 20, $01, $DB
+        .db 20, $01, $90
+        .db 20, $01, $50
+        .db 20, $01, $0B
+        .db 60, $01, $1B
+        .db 20, $00, $00
+        .db 20, $01, $0B
+        .db 20, $00, $E1
+        .db 20, $00, $EE
+        .db 20, $01, $0B
+        .db 30, $01, $2C
+        .db 10, $01, $50
+        .db 20, $01, $64
+        .db 20, $01, $90
+        .db 20, $01, $C0
+        .db 20, $01, $DB
+        .db 20, $01, $90
+        .db 20, $01, $1B
+        .db 60, $01, $0B
+        .db 20, $00, $00
+        .db 0, $00, $69
+; music/halls.txt
+        .db 6, $01, $DB
+        .db 6, $01, $DB
+        .db 6, $01, $90
+        .db 6, $01, $DB
+        .db 6, $01, $64
+        .db 6, $01, $DB
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 6, $01, $DB
+        .db 6, $01, $DB
+        .db 6, $01, $90
+        .db 6, $01, $DB
+        .db 12, $01, $0B
+        .db 12, $01, $3D
+        .db 6, $01, $DB
+        .db 6, $01, $DB
+        .db 6, $01, $90
+        .db 6, $01, $DB
+        .db 6, $01, $64
+        .db 6, $01, $DB
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 12, $01, $90
+        .db 12, $01, $A7
+        .db 24, $01, $DB
+        .db 6, $01, $2C
+        .db 6, $01, $2C
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 12, $01, $3D
+        .db 12, $01, $90
+        .db 6, $01, $64
+        .db 6, $01, $64
+        .db 6, $01, $90
+        .db 6, $01, $A7
+        .db 12, $01, $90
+        .db 12, $01, $DB
+        .db 6, $01, $A7
+        .db 6, $01, $90
+        .db 6, $01, $64
+        .db 6, $01, $3D
+        .db 6, $01, $2C
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 6, $01, $A7
+        .db 36, $01, $DB
+        .db 12, $00, $00
+        .db 0, $00, $C0
+; music/depths.txt
+        .db 27, $02, $56
+        .db 9, $01, $F7
+        .db 18, $01, $90
+        .db 18, $01, $A7
+        .db 27, $01, $C0
+        .db 9, $01, $F7
+        .db 36, $02, $15
+        .db 27, $02, $56
+        .db 9, $01, $F7
+        .db 18, $01, $90
+        .db 18, $01, $50
+        .db 54, $01, $79
+        .db 18, $00, $00
+        .db 18, $01, $90
+        .db 18, $01, $79
+        .db 18, $01, $90
+        .db 18, $01, $C0
+        .db 27, $01, $F7
+        .db 9, $02, $15
+        .db 36, $02, $56
+        .db 18, $02, $7A
+        .db 18, $02, $15
+        .db 18, $01, $C0
+        .db 18, $02, $15
+        .db 54, $02, $56
+        .db 18, $00, $00
+        .db 0, $01, $50
+
+;; maps/depths.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
+        .bank $27
+        .org $8000
+map_depths:
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $80, $00, $00, $00, $00, $00, $00, $00, $08
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $81, $01, $01, $01, $01, $01, $01, $01, $82, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $83, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $84, $01, $01, $01, $01, $01, $01, $01, $85, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $86, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+;; the cells walking sees: walls and sprites solid
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $80, $00, $00, $00, $00, $00, $00, $00, $08
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $81, $01, $01, $01, $01, $01, $01, $01, $82, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $83, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $84, $01, $01, $01, $01, $01, $01, $01, $85, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $86, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $01, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+;; the monsters: a count, then x, y (cells) and type for each
+        .db 4
+        .db 13, 2, 9
+        .db 2, 3, 5
+        .db 12, 7, 5
+        .db 3, 11, 9
+        .ds 17, 0
+        .db $05                  ; its locked doors (bit n: door n)
+        .db 16                   ; its minimap's line in the HUD image
+;; the doors: a count, then each one's cell (y * 16 + x)
+        .db 7
+        .db $27
+        .db $43
+        .db $4B
+        .db $77
+        .db $93
+        .db $9B
+        .db $C7
+        .ds 1, 0
+;; where the player starts: x and y cells, angle (0 0 0: none, the test carts' own)
+        .db 11, 13, $C0
+;; the things, scenery and pickups: a count, then x, y (cells) and type for each
+        .db 4
+        .db 4, 2, 15
+        .db 2, 6, 13
+        .db 11, 6, 14
+        .db 13, 13, 3
+;; the music (music/<tune>.txt, src/music.s), the tunes one after another (TUNES):
+;; a note is its length in ticks, then its time constant (high byte first; 0: a
+;; rest); a length of 0: back to the tune's start, the offset after it (a word). The
+;; same in every map's bank (the first's has the label), so it plays whichever is at MMU4
+        .org $9000
+; music/theme.txt
+        .db 16, $01, $64
+        .db 8, $01, $2C
+        .db 8, $00, $EE
+        .db 16, $01, $0B
+        .db 8, $01, $2C
+        .db 8, $01, $3D
+        .db 24, $01, $64
+        .db 8, $01, $DB
+        .db 32, $01, $64
+        .db 16, $01, $90
+        .db 8, $01, $3D
+        .db 8, $01, $0B
+        .db 16, $01, $2C
+        .db 8, $01, $3D
+        .db 8, $01, $90
+        .db 48, $01, $64
+        .db 16, $00, $00
+        .db 16, $00, $EE
+        .db 8, $00, $E1
+        .db 8, $00, $EE
+        .db 16, $01, $0B
+        .db 8, $01, $2C
+        .db 8, $01, $0B
+        .db 24, $00, $EE
+        .db 8, $01, $2C
+        .db 32, $01, $64
+        .db 16, $01, $C0
+        .db 8, $01, $64
+        .db 8, $01, $2C
+        .db 16, $01, $3D
+        .db 8, $01, $79
+        .db 8, $01, $3D
+        .db 48, $01, $64
+        .db 16, $00, $00
+        .db 0, $00, $00
+; music/title.txt
+        .db 20, $02, $15
+        .db 20, $01, $64
+        .db 20, $01, $C0
+        .db 20, $01, $0B
+        .db 30, $01, $2C
+        .db 10, $01, $64
+        .db 20, $01, $90
+        .db 20, $01, $C0
+        .db 20, $01, $DB
+        .db 20, $01, $90
+        .db 20, $01, $50
+        .db 20, $01, $0B
+        .db 60, $01, $1B
+        .db 20, $00, $00
+        .db 20, $01, $0B
+        .db 20, $00, $E1
+        .db 20, $00, $EE
+        .db 20, $01, $0B
+        .db 30, $01, $2C
+        .db 10, $01, $50
+        .db 20, $01, $64
+        .db 20, $01, $90
+        .db 20, $01, $C0
+        .db 20, $01, $DB
+        .db 20, $01, $90
+        .db 20, $01, $1B
+        .db 60, $01, $0B
+        .db 20, $00, $00
+        .db 0, $00, $69
+; music/halls.txt
+        .db 6, $01, $DB
+        .db 6, $01, $DB
+        .db 6, $01, $90
+        .db 6, $01, $DB
+        .db 6, $01, $64
+        .db 6, $01, $DB
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 6, $01, $DB
+        .db 6, $01, $DB
+        .db 6, $01, $90
+        .db 6, $01, $DB
+        .db 12, $01, $0B
+        .db 12, $01, $3D
+        .db 6, $01, $DB
+        .db 6, $01, $DB
+        .db 6, $01, $90
+        .db 6, $01, $DB
+        .db 6, $01, $64
+        .db 6, $01, $DB
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 12, $01, $90
+        .db 12, $01, $A7
+        .db 24, $01, $DB
+        .db 6, $01, $2C
+        .db 6, $01, $2C
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 12, $01, $3D
+        .db 12, $01, $90
+        .db 6, $01, $64
+        .db 6, $01, $64
+        .db 6, $01, $90
+        .db 6, $01, $A7
+        .db 12, $01, $90
+        .db 12, $01, $DB
+        .db 6, $01, $A7
+        .db 6, $01, $90
+        .db 6, $01, $64
+        .db 6, $01, $3D
+        .db 6, $01, $2C
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 6, $01, $A7
+        .db 36, $01, $DB
+        .db 12, $00, $00
+        .db 0, $00, $C0
+; music/depths.txt
+        .db 27, $02, $56
+        .db 9, $01, $F7
+        .db 18, $01, $90
+        .db 18, $01, $A7
+        .db 27, $01, $C0
+        .db 9, $01, $F7
+        .db 36, $02, $15
+        .db 27, $02, $56
+        .db 9, $01, $F7
+        .db 18, $01, $90
+        .db 18, $01, $50
+        .db 54, $01, $79
+        .db 18, $00, $00
+        .db 18, $01, $90
+        .db 18, $01, $79
+        .db 18, $01, $90
+        .db 18, $01, $C0
+        .db 27, $01, $F7
+        .db 9, $02, $15
+        .db 36, $02, $56
+        .db 18, $02, $7A
+        .db 18, $02, $15
+        .db 18, $01, $C0
+        .db 18, $02, $15
+        .db 54, $02, $56
+        .db 18, $00, $00
+        .db 0, $01, $50
+
+;; maps/hall.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
+        .bank $28
+        .org $8000
+map_hall:
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $80, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+;; the cells walking sees: walls and sprites solid
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $80, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+;; the monsters: a count, then x, y (cells) and type for each
         .db 0
-music_wave:                     ; channel 1's: a triangle
-        .db $98, $BA, $DC, $FE, $10, $32, $54, $76, $67, $45, $23, $01, $EF, $CD, $AB, $89
+        .ds 29, 0
+        .db $00                  ; its locked doors (bit n: door n)
+        .db 32                   ; its minimap's line in the HUD image
+;; the doors: a count, then each one's cell (y * 16 + x)
+        .db 1
+        .db $37
+        .ds 7, 0
+;; where the player starts: x and y cells, angle (0 0 0: none, the test carts' own)
+        .db 0, 0, $00
+;; the things, scenery and pickups: a count, then x, y (cells) and type for each
+        .db 0
+;; the music (music/<tune>.txt, src/music.s), the tunes one after another (TUNES):
+;; a note is its length in ticks, then its time constant (high byte first; 0: a
+;; rest); a length of 0: back to the tune's start, the offset after it (a word). The
+;; same in every map's bank (the first's has the label), so it plays whichever is at MMU4
+        .org $9000
+; music/theme.txt
+        .db 16, $01, $64
+        .db 8, $01, $2C
+        .db 8, $00, $EE
+        .db 16, $01, $0B
+        .db 8, $01, $2C
+        .db 8, $01, $3D
+        .db 24, $01, $64
+        .db 8, $01, $DB
+        .db 32, $01, $64
+        .db 16, $01, $90
+        .db 8, $01, $3D
+        .db 8, $01, $0B
+        .db 16, $01, $2C
+        .db 8, $01, $3D
+        .db 8, $01, $90
+        .db 48, $01, $64
+        .db 16, $00, $00
+        .db 16, $00, $EE
+        .db 8, $00, $E1
+        .db 8, $00, $EE
+        .db 16, $01, $0B
+        .db 8, $01, $2C
+        .db 8, $01, $0B
+        .db 24, $00, $EE
+        .db 8, $01, $2C
+        .db 32, $01, $64
+        .db 16, $01, $C0
+        .db 8, $01, $64
+        .db 8, $01, $2C
+        .db 16, $01, $3D
+        .db 8, $01, $79
+        .db 8, $01, $3D
+        .db 48, $01, $64
+        .db 16, $00, $00
+        .db 0, $00, $00
+; music/title.txt
+        .db 20, $02, $15
+        .db 20, $01, $64
+        .db 20, $01, $C0
+        .db 20, $01, $0B
+        .db 30, $01, $2C
+        .db 10, $01, $64
+        .db 20, $01, $90
+        .db 20, $01, $C0
+        .db 20, $01, $DB
+        .db 20, $01, $90
+        .db 20, $01, $50
+        .db 20, $01, $0B
+        .db 60, $01, $1B
+        .db 20, $00, $00
+        .db 20, $01, $0B
+        .db 20, $00, $E1
+        .db 20, $00, $EE
+        .db 20, $01, $0B
+        .db 30, $01, $2C
+        .db 10, $01, $50
+        .db 20, $01, $64
+        .db 20, $01, $90
+        .db 20, $01, $C0
+        .db 20, $01, $DB
+        .db 20, $01, $90
+        .db 20, $01, $1B
+        .db 60, $01, $0B
+        .db 20, $00, $00
+        .db 0, $00, $69
+; music/halls.txt
+        .db 6, $01, $DB
+        .db 6, $01, $DB
+        .db 6, $01, $90
+        .db 6, $01, $DB
+        .db 6, $01, $64
+        .db 6, $01, $DB
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 6, $01, $DB
+        .db 6, $01, $DB
+        .db 6, $01, $90
+        .db 6, $01, $DB
+        .db 12, $01, $0B
+        .db 12, $01, $3D
+        .db 6, $01, $DB
+        .db 6, $01, $DB
+        .db 6, $01, $90
+        .db 6, $01, $DB
+        .db 6, $01, $64
+        .db 6, $01, $DB
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 12, $01, $90
+        .db 12, $01, $A7
+        .db 24, $01, $DB
+        .db 6, $01, $2C
+        .db 6, $01, $2C
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 12, $01, $3D
+        .db 12, $01, $90
+        .db 6, $01, $64
+        .db 6, $01, $64
+        .db 6, $01, $90
+        .db 6, $01, $A7
+        .db 12, $01, $90
+        .db 12, $01, $DB
+        .db 6, $01, $A7
+        .db 6, $01, $90
+        .db 6, $01, $64
+        .db 6, $01, $3D
+        .db 6, $01, $2C
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 6, $01, $A7
+        .db 36, $01, $DB
+        .db 12, $00, $00
+        .db 0, $00, $C0
+; music/depths.txt
+        .db 27, $02, $56
+        .db 9, $01, $F7
+        .db 18, $01, $90
+        .db 18, $01, $A7
+        .db 27, $01, $C0
+        .db 9, $01, $F7
+        .db 36, $02, $15
+        .db 27, $02, $56
+        .db 9, $01, $F7
+        .db 18, $01, $90
+        .db 18, $01, $50
+        .db 54, $01, $79
+        .db 18, $00, $00
+        .db 18, $01, $90
+        .db 18, $01, $79
+        .db 18, $01, $90
+        .db 18, $01, $C0
+        .db 27, $01, $F7
+        .db 9, $02, $15
+        .db 36, $02, $56
+        .db 18, $02, $7A
+        .db 18, $02, $15
+        .db 18, $01, $C0
+        .db 18, $02, $15
+        .db 54, $02, $56
+        .db 18, $00, $00
+        .db 0, $01, $50
 
-tables_end:
-        .if tables_end > $8000
-        .error "the tables outgrow bank $21"
-        .endif
+;; maps/halls.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
+        .bank $29
+        .org $8000
+map_halls:
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $80, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $01, $01, $01, $01, $81, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $82, $01, $01, $01, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $83, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $01, $01, $01, $01, $01, $84, $01, $01
+        .db $01, $01, $01, $01, $85, $01, $01, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $08
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+;; the cells walking sees: walls and sprites solid
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $80, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $01, $00, $00, $00, $01, $01, $01, $01, $01, $81, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $82, $01, $01, $01, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $83, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $01, $01, $01, $01, $01, $84, $01, $01
+        .db $01, $01, $01, $01, $85, $01, $01, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $01, $00, $00, $00, $08
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+;; the monsters: a count, then x, y (cells) and type for each
+        .db 3
+        .db 11, 2, 9
+        .db 3, 8, 5
+        .db 11, 8, 5
+        .ds 20, 0
+        .db $10                  ; its locked doors (bit n: door n)
+        .db 48                   ; its minimap's line in the HUD image
+;; the doors: a count, then each one's cell (y * 16 + x)
+        .db 6
+        .db $27
+        .db $4C
+        .db $63
+        .db $87
+        .db $AD
+        .db $B4
+        .ds 2, 0
+;; where the player starts: x and y cells, angle (0 0 0: none, the test carts' own)
+        .db 1, 2, $00
+;; the things, scenery and pickups: a count, then x, y (cells) and type for each
+        .db 5
+        .db 3, 4, 1
+        .db 10, 6, 13
+        .db 1, 10, 14
+        .db 3, 13, 15
+        .db 11, 13, 2
+;; the music (music/<tune>.txt, src/music.s), the tunes one after another (TUNES):
+;; a note is its length in ticks, then its time constant (high byte first; 0: a
+;; rest); a length of 0: back to the tune's start, the offset after it (a word). The
+;; same in every map's bank (the first's has the label), so it plays whichever is at MMU4
+        .org $9000
+; music/theme.txt
+        .db 16, $01, $64
+        .db 8, $01, $2C
+        .db 8, $00, $EE
+        .db 16, $01, $0B
+        .db 8, $01, $2C
+        .db 8, $01, $3D
+        .db 24, $01, $64
+        .db 8, $01, $DB
+        .db 32, $01, $64
+        .db 16, $01, $90
+        .db 8, $01, $3D
+        .db 8, $01, $0B
+        .db 16, $01, $2C
+        .db 8, $01, $3D
+        .db 8, $01, $90
+        .db 48, $01, $64
+        .db 16, $00, $00
+        .db 16, $00, $EE
+        .db 8, $00, $E1
+        .db 8, $00, $EE
+        .db 16, $01, $0B
+        .db 8, $01, $2C
+        .db 8, $01, $0B
+        .db 24, $00, $EE
+        .db 8, $01, $2C
+        .db 32, $01, $64
+        .db 16, $01, $C0
+        .db 8, $01, $64
+        .db 8, $01, $2C
+        .db 16, $01, $3D
+        .db 8, $01, $79
+        .db 8, $01, $3D
+        .db 48, $01, $64
+        .db 16, $00, $00
+        .db 0, $00, $00
+; music/title.txt
+        .db 20, $02, $15
+        .db 20, $01, $64
+        .db 20, $01, $C0
+        .db 20, $01, $0B
+        .db 30, $01, $2C
+        .db 10, $01, $64
+        .db 20, $01, $90
+        .db 20, $01, $C0
+        .db 20, $01, $DB
+        .db 20, $01, $90
+        .db 20, $01, $50
+        .db 20, $01, $0B
+        .db 60, $01, $1B
+        .db 20, $00, $00
+        .db 20, $01, $0B
+        .db 20, $00, $E1
+        .db 20, $00, $EE
+        .db 20, $01, $0B
+        .db 30, $01, $2C
+        .db 10, $01, $50
+        .db 20, $01, $64
+        .db 20, $01, $90
+        .db 20, $01, $C0
+        .db 20, $01, $DB
+        .db 20, $01, $90
+        .db 20, $01, $1B
+        .db 60, $01, $0B
+        .db 20, $00, $00
+        .db 0, $00, $69
+; music/halls.txt
+        .db 6, $01, $DB
+        .db 6, $01, $DB
+        .db 6, $01, $90
+        .db 6, $01, $DB
+        .db 6, $01, $64
+        .db 6, $01, $DB
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 6, $01, $DB
+        .db 6, $01, $DB
+        .db 6, $01, $90
+        .db 6, $01, $DB
+        .db 12, $01, $0B
+        .db 12, $01, $3D
+        .db 6, $01, $DB
+        .db 6, $01, $DB
+        .db 6, $01, $90
+        .db 6, $01, $DB
+        .db 6, $01, $64
+        .db 6, $01, $DB
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 12, $01, $90
+        .db 12, $01, $A7
+        .db 24, $01, $DB
+        .db 6, $01, $2C
+        .db 6, $01, $2C
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 12, $01, $3D
+        .db 12, $01, $90
+        .db 6, $01, $64
+        .db 6, $01, $64
+        .db 6, $01, $90
+        .db 6, $01, $A7
+        .db 12, $01, $90
+        .db 12, $01, $DB
+        .db 6, $01, $A7
+        .db 6, $01, $90
+        .db 6, $01, $64
+        .db 6, $01, $3D
+        .db 6, $01, $2C
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 6, $01, $A7
+        .db 36, $01, $DB
+        .db 12, $00, $00
+        .db 0, $00, $C0
+; music/depths.txt
+        .db 27, $02, $56
+        .db 9, $01, $F7
+        .db 18, $01, $90
+        .db 18, $01, $A7
+        .db 27, $01, $C0
+        .db 9, $01, $F7
+        .db 36, $02, $15
+        .db 27, $02, $56
+        .db 9, $01, $F7
+        .db 18, $01, $90
+        .db 18, $01, $50
+        .db 54, $01, $79
+        .db 18, $00, $00
+        .db 18, $01, $90
+        .db 18, $01, $79
+        .db 18, $01, $90
+        .db 18, $01, $C0
+        .db 27, $01, $F7
+        .db 9, $02, $15
+        .db 36, $02, $56
+        .db 18, $02, $7A
+        .db 18, $02, $15
+        .db 18, $01, $C0
+        .db 18, $02, $15
+        .db 54, $02, $56
+        .db 18, $00, $00
+        .db 0, $01, $50
 
-;; ---- the menu icon (art/icon.txt): an image bank's lines 0-63, one per picture column.
-;; The textured wall strips follow from bank $26: out/strips.s, included by each entry file.
-        .bank $24
-        .org $6000
-icon:
-        .db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $FA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AF
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F2, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $9F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $2A, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $A9, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $0A, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $A5, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $02, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $95, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $2A, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $A9, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $0F, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $F5, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $02, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $95, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $2A, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $A9, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $0A, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $A5, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $02, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $95, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $00, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $55, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $00, $3F, $FF, $FF, $FF, $FF, $FF, $FF, $FD, $55, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $00, $0A, $AA, $AA, $AA, $AA, $AA, $AA, $A5, $55, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $00, $02, $AA, $AA, $AA, $AA, $AA, $AA, $95, $55, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $00, $00, $AA, $AA, $AA, $AA, $AA, $AA, $55, $55, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $00, $00, $3F, $FF, $FF, $FF, $FF, $FD, $55, $55, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $00, $00, $0A, $AA, $AA, $AA, $AA, $A5, $55, $55, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $00, $00, $02, $AA, $AA, $AA, $AA, $95, $55, $55, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $00, $00, $00, $AA, $AA, $AA, $AA, $55, $55, $55, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $00, $00, $00, $3F, $FF, $FF, $FD, $55, $55, $55, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $00, $00, $00, $3F, $FF, $FF, $FD, $55, $55, $55, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $00, $00, $00, $3F, $FF, $FF, $FD, $55, $55, $55, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $00, $00, $00, $3F, $FF, $FF, $FD, $55, $55, $55, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $00, $00, $00, $3F, $D5, $55, $55, $55, $55, $55, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $00, $00, $00, $3F, $D5, $55, $55, $55, $55, $55, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $00, $00, $00, $3F, $D5, $55, $55, $55, $55, $55, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $00, $00, $00, $3F, $D5, $55, $55, $55, $55, $55, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $00, $00, $00, $3F, $D5, $55, $55, $55, $55, $55, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $00, $00, $00, $3F, $D5, $55, $55, $55, $55, $55, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $00, $00, $00, $3F, $FF, $FF, $FD, $55, $55, $55, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $00, $00, $00, $3F, $FF, $FF, $FD, $55, $55, $55, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $00, $00, $00, $3F, $FF, $FF, $FD, $55, $55, $55, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $00, $00, $00, $3F, $FF, $FF, $FD, $55, $55, $55, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $00, $00, $00, $3F, $FF, $FF, $FD, $55, $55, $55, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $00, $00, $00, $FF, $FF, $FF, $FF, $55, $55, $55, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $00, $00, $03, $FF, $FF, $FF, $FF, $D5, $55, $55, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $00, $00, $0A, $AA, $AA, $AA, $AA, $A5, $55, $55, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $00, $00, $3F, $FF, $FF, $FF, $FF, $FD, $55, $55, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $00, $00, $FF, $FF, $FF, $FF, $FF, $FF, $55, $55, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $00, $03, $FF, $FF, $FF, $FF, $FF, $FF, $D5, $55, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $00, $0A, $AA, $AA, $AA, $AA, $AA, $AA, $A5, $55, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $00, $3F, $FF, $FF, $FF, $FF, $FF, $FF, $FD, $55, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $00, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $55, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $03, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $D5, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $0F, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $F5, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $00, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $55, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $03, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $D5, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $0A, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $A5, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $3F, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FD, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $00, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $55, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $03, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $D5, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $0F, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $F5, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $3F, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FD, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F0, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $5F
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $F3, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $DF
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-        .db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+;; maps/lair.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
+        .bank $2A
+        .org $8000
+map_lair:
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+;; the cells walking sees: walls and sprites solid
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+;; the monsters: a count, then x, y (cells) and type for each
+        .db 2
+        .db 2, 2, 5
+        .db 8, 8, 5
+        .ds 23, 0
+        .db $00                  ; its locked doors (bit n: door n)
+        .db 64                   ; its minimap's line in the HUD image
+;; the doors: a count, then each one's cell (y * 16 + x)
+        .db 0
+        .ds 8, 0
+;; where the player starts: x and y cells, angle (0 0 0: none, the test carts' own)
+        .db 0, 0, $00
+;; the things, scenery and pickups: a count, then x, y (cells) and type for each
+        .db 2
+        .db 2, 12, 13
+        .db 2, 13, 14
+;; the music (music/<tune>.txt, src/music.s), the tunes one after another (TUNES):
+;; a note is its length in ticks, then its time constant (high byte first; 0: a
+;; rest); a length of 0: back to the tune's start, the offset after it (a word). The
+;; same in every map's bank (the first's has the label), so it plays whichever is at MMU4
+        .org $9000
+; music/theme.txt
+        .db 16, $01, $64
+        .db 8, $01, $2C
+        .db 8, $00, $EE
+        .db 16, $01, $0B
+        .db 8, $01, $2C
+        .db 8, $01, $3D
+        .db 24, $01, $64
+        .db 8, $01, $DB
+        .db 32, $01, $64
+        .db 16, $01, $90
+        .db 8, $01, $3D
+        .db 8, $01, $0B
+        .db 16, $01, $2C
+        .db 8, $01, $3D
+        .db 8, $01, $90
+        .db 48, $01, $64
+        .db 16, $00, $00
+        .db 16, $00, $EE
+        .db 8, $00, $E1
+        .db 8, $00, $EE
+        .db 16, $01, $0B
+        .db 8, $01, $2C
+        .db 8, $01, $0B
+        .db 24, $00, $EE
+        .db 8, $01, $2C
+        .db 32, $01, $64
+        .db 16, $01, $C0
+        .db 8, $01, $64
+        .db 8, $01, $2C
+        .db 16, $01, $3D
+        .db 8, $01, $79
+        .db 8, $01, $3D
+        .db 48, $01, $64
+        .db 16, $00, $00
+        .db 0, $00, $00
+; music/title.txt
+        .db 20, $02, $15
+        .db 20, $01, $64
+        .db 20, $01, $C0
+        .db 20, $01, $0B
+        .db 30, $01, $2C
+        .db 10, $01, $64
+        .db 20, $01, $90
+        .db 20, $01, $C0
+        .db 20, $01, $DB
+        .db 20, $01, $90
+        .db 20, $01, $50
+        .db 20, $01, $0B
+        .db 60, $01, $1B
+        .db 20, $00, $00
+        .db 20, $01, $0B
+        .db 20, $00, $E1
+        .db 20, $00, $EE
+        .db 20, $01, $0B
+        .db 30, $01, $2C
+        .db 10, $01, $50
+        .db 20, $01, $64
+        .db 20, $01, $90
+        .db 20, $01, $C0
+        .db 20, $01, $DB
+        .db 20, $01, $90
+        .db 20, $01, $1B
+        .db 60, $01, $0B
+        .db 20, $00, $00
+        .db 0, $00, $69
+; music/halls.txt
+        .db 6, $01, $DB
+        .db 6, $01, $DB
+        .db 6, $01, $90
+        .db 6, $01, $DB
+        .db 6, $01, $64
+        .db 6, $01, $DB
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 6, $01, $DB
+        .db 6, $01, $DB
+        .db 6, $01, $90
+        .db 6, $01, $DB
+        .db 12, $01, $0B
+        .db 12, $01, $3D
+        .db 6, $01, $DB
+        .db 6, $01, $DB
+        .db 6, $01, $90
+        .db 6, $01, $DB
+        .db 6, $01, $64
+        .db 6, $01, $DB
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 12, $01, $90
+        .db 12, $01, $A7
+        .db 24, $01, $DB
+        .db 6, $01, $2C
+        .db 6, $01, $2C
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 12, $01, $3D
+        .db 12, $01, $90
+        .db 6, $01, $64
+        .db 6, $01, $64
+        .db 6, $01, $90
+        .db 6, $01, $A7
+        .db 12, $01, $90
+        .db 12, $01, $DB
+        .db 6, $01, $A7
+        .db 6, $01, $90
+        .db 6, $01, $64
+        .db 6, $01, $3D
+        .db 6, $01, $2C
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 6, $01, $A7
+        .db 36, $01, $DB
+        .db 12, $00, $00
+        .db 0, $00, $C0
+; music/depths.txt
+        .db 27, $02, $56
+        .db 9, $01, $F7
+        .db 18, $01, $90
+        .db 18, $01, $A7
+        .db 27, $01, $C0
+        .db 9, $01, $F7
+        .db 36, $02, $15
+        .db 27, $02, $56
+        .db 9, $01, $F7
+        .db 18, $01, $90
+        .db 18, $01, $50
+        .db 54, $01, $79
+        .db 18, $00, $00
+        .db 18, $01, $90
+        .db 18, $01, $79
+        .db 18, $01, $90
+        .db 18, $01, $C0
+        .db 27, $01, $F7
+        .db 9, $02, $15
+        .db 36, $02, $56
+        .db 18, $02, $7A
+        .db 18, $02, $15
+        .db 18, $01, $C0
+        .db 18, $02, $15
+        .db 54, $02, $56
+        .db 18, $00, $00
+        .db 0, $01, $50
+
+;; maps/lobby.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
+        .bank $2B
+        .org $8000
+map_lobby:
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $80, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+;; the cells walking sees: walls and sprites solid
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $80, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+;; the monsters: a count, then x, y (cells) and type for each
+        .db 2
+        .db 14, 3, 5
+        .db 8, 10, 9
+        .ds 23, 0
+        .db $00                  ; its locked doors (bit n: door n)
+        .db 80                   ; its minimap's line in the HUD image
+;; the doors: a count, then each one's cell (y * 16 + x)
+        .db 1
+        .db $37
+        .ds 7, 0
+;; where the player starts: x and y cells, angle (0 0 0: none, the test carts' own)
+        .db 0, 0, $00
+;; the things, scenery and pickups: a count, then x, y (cells) and type for each
+        .db 4
+        .db 2, 7, 3
+        .db 13, 7, 4
+        .db 2, 13, 4
+        .db 13, 13, 3
+;; the music (music/<tune>.txt, src/music.s), the tunes one after another (TUNES):
+;; a note is its length in ticks, then its time constant (high byte first; 0: a
+;; rest); a length of 0: back to the tune's start, the offset after it (a word). The
+;; same in every map's bank (the first's has the label), so it plays whichever is at MMU4
+        .org $9000
+; music/theme.txt
+        .db 16, $01, $64
+        .db 8, $01, $2C
+        .db 8, $00, $EE
+        .db 16, $01, $0B
+        .db 8, $01, $2C
+        .db 8, $01, $3D
+        .db 24, $01, $64
+        .db 8, $01, $DB
+        .db 32, $01, $64
+        .db 16, $01, $90
+        .db 8, $01, $3D
+        .db 8, $01, $0B
+        .db 16, $01, $2C
+        .db 8, $01, $3D
+        .db 8, $01, $90
+        .db 48, $01, $64
+        .db 16, $00, $00
+        .db 16, $00, $EE
+        .db 8, $00, $E1
+        .db 8, $00, $EE
+        .db 16, $01, $0B
+        .db 8, $01, $2C
+        .db 8, $01, $0B
+        .db 24, $00, $EE
+        .db 8, $01, $2C
+        .db 32, $01, $64
+        .db 16, $01, $C0
+        .db 8, $01, $64
+        .db 8, $01, $2C
+        .db 16, $01, $3D
+        .db 8, $01, $79
+        .db 8, $01, $3D
+        .db 48, $01, $64
+        .db 16, $00, $00
+        .db 0, $00, $00
+; music/title.txt
+        .db 20, $02, $15
+        .db 20, $01, $64
+        .db 20, $01, $C0
+        .db 20, $01, $0B
+        .db 30, $01, $2C
+        .db 10, $01, $64
+        .db 20, $01, $90
+        .db 20, $01, $C0
+        .db 20, $01, $DB
+        .db 20, $01, $90
+        .db 20, $01, $50
+        .db 20, $01, $0B
+        .db 60, $01, $1B
+        .db 20, $00, $00
+        .db 20, $01, $0B
+        .db 20, $00, $E1
+        .db 20, $00, $EE
+        .db 20, $01, $0B
+        .db 30, $01, $2C
+        .db 10, $01, $50
+        .db 20, $01, $64
+        .db 20, $01, $90
+        .db 20, $01, $C0
+        .db 20, $01, $DB
+        .db 20, $01, $90
+        .db 20, $01, $1B
+        .db 60, $01, $0B
+        .db 20, $00, $00
+        .db 0, $00, $69
+; music/halls.txt
+        .db 6, $01, $DB
+        .db 6, $01, $DB
+        .db 6, $01, $90
+        .db 6, $01, $DB
+        .db 6, $01, $64
+        .db 6, $01, $DB
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 6, $01, $DB
+        .db 6, $01, $DB
+        .db 6, $01, $90
+        .db 6, $01, $DB
+        .db 12, $01, $0B
+        .db 12, $01, $3D
+        .db 6, $01, $DB
+        .db 6, $01, $DB
+        .db 6, $01, $90
+        .db 6, $01, $DB
+        .db 6, $01, $64
+        .db 6, $01, $DB
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 12, $01, $90
+        .db 12, $01, $A7
+        .db 24, $01, $DB
+        .db 6, $01, $2C
+        .db 6, $01, $2C
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 12, $01, $3D
+        .db 12, $01, $90
+        .db 6, $01, $64
+        .db 6, $01, $64
+        .db 6, $01, $90
+        .db 6, $01, $A7
+        .db 12, $01, $90
+        .db 12, $01, $DB
+        .db 6, $01, $A7
+        .db 6, $01, $90
+        .db 6, $01, $64
+        .db 6, $01, $3D
+        .db 6, $01, $2C
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 6, $01, $A7
+        .db 36, $01, $DB
+        .db 12, $00, $00
+        .db 0, $00, $C0
+; music/depths.txt
+        .db 27, $02, $56
+        .db 9, $01, $F7
+        .db 18, $01, $90
+        .db 18, $01, $A7
+        .db 27, $01, $C0
+        .db 9, $01, $F7
+        .db 36, $02, $15
+        .db 27, $02, $56
+        .db 9, $01, $F7
+        .db 18, $01, $90
+        .db 18, $01, $50
+        .db 54, $01, $79
+        .db 18, $00, $00
+        .db 18, $01, $90
+        .db 18, $01, $79
+        .db 18, $01, $90
+        .db 18, $01, $C0
+        .db 27, $01, $F7
+        .db 9, $02, $15
+        .db 36, $02, $56
+        .db 18, $02, $7A
+        .db 18, $02, $15
+        .db 18, $01, $C0
+        .db 18, $02, $15
+        .db 54, $02, $56
+        .db 18, $00, $00
+        .db 0, $01, $50
+
+;; maps/pack.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
+        .bank $2C
+        .org $8000
+map_pack:
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $80, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $81, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+;; the cells walking sees: walls and sprites solid
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $80, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $81, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+;; the monsters: a count, then x, y (cells) and type for each
+        .db 3
+        .db 12, 3, 5
+        .db 8, 8, 5
+        .db 11, 8, 5
+        .ds 20, 0
+        .db $02                  ; its locked doors (bit n: door n)
+        .db 96                   ; its minimap's line in the HUD image
+;; the doors: a count, then each one's cell (y * 16 + x)
+        .db 2
+        .db $37
+        .db $53
+        .ds 6, 0
+;; where the player starts: x and y cells, angle (0 0 0: none, the test carts' own)
+        .db 0, 0, $00
+;; the things, scenery and pickups: a count, then x, y (cells) and type for each
+        .db 1
+        .db 3, 9, 15
+;; the music (music/<tune>.txt, src/music.s), the tunes one after another (TUNES):
+;; a note is its length in ticks, then its time constant (high byte first; 0: a
+;; rest); a length of 0: back to the tune's start, the offset after it (a word). The
+;; same in every map's bank (the first's has the label), so it plays whichever is at MMU4
+        .org $9000
+; music/theme.txt
+        .db 16, $01, $64
+        .db 8, $01, $2C
+        .db 8, $00, $EE
+        .db 16, $01, $0B
+        .db 8, $01, $2C
+        .db 8, $01, $3D
+        .db 24, $01, $64
+        .db 8, $01, $DB
+        .db 32, $01, $64
+        .db 16, $01, $90
+        .db 8, $01, $3D
+        .db 8, $01, $0B
+        .db 16, $01, $2C
+        .db 8, $01, $3D
+        .db 8, $01, $90
+        .db 48, $01, $64
+        .db 16, $00, $00
+        .db 16, $00, $EE
+        .db 8, $00, $E1
+        .db 8, $00, $EE
+        .db 16, $01, $0B
+        .db 8, $01, $2C
+        .db 8, $01, $0B
+        .db 24, $00, $EE
+        .db 8, $01, $2C
+        .db 32, $01, $64
+        .db 16, $01, $C0
+        .db 8, $01, $64
+        .db 8, $01, $2C
+        .db 16, $01, $3D
+        .db 8, $01, $79
+        .db 8, $01, $3D
+        .db 48, $01, $64
+        .db 16, $00, $00
+        .db 0, $00, $00
+; music/title.txt
+        .db 20, $02, $15
+        .db 20, $01, $64
+        .db 20, $01, $C0
+        .db 20, $01, $0B
+        .db 30, $01, $2C
+        .db 10, $01, $64
+        .db 20, $01, $90
+        .db 20, $01, $C0
+        .db 20, $01, $DB
+        .db 20, $01, $90
+        .db 20, $01, $50
+        .db 20, $01, $0B
+        .db 60, $01, $1B
+        .db 20, $00, $00
+        .db 20, $01, $0B
+        .db 20, $00, $E1
+        .db 20, $00, $EE
+        .db 20, $01, $0B
+        .db 30, $01, $2C
+        .db 10, $01, $50
+        .db 20, $01, $64
+        .db 20, $01, $90
+        .db 20, $01, $C0
+        .db 20, $01, $DB
+        .db 20, $01, $90
+        .db 20, $01, $1B
+        .db 60, $01, $0B
+        .db 20, $00, $00
+        .db 0, $00, $69
+; music/halls.txt
+        .db 6, $01, $DB
+        .db 6, $01, $DB
+        .db 6, $01, $90
+        .db 6, $01, $DB
+        .db 6, $01, $64
+        .db 6, $01, $DB
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 6, $01, $DB
+        .db 6, $01, $DB
+        .db 6, $01, $90
+        .db 6, $01, $DB
+        .db 12, $01, $0B
+        .db 12, $01, $3D
+        .db 6, $01, $DB
+        .db 6, $01, $DB
+        .db 6, $01, $90
+        .db 6, $01, $DB
+        .db 6, $01, $64
+        .db 6, $01, $DB
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 12, $01, $90
+        .db 12, $01, $A7
+        .db 24, $01, $DB
+        .db 6, $01, $2C
+        .db 6, $01, $2C
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 12, $01, $3D
+        .db 12, $01, $90
+        .db 6, $01, $64
+        .db 6, $01, $64
+        .db 6, $01, $90
+        .db 6, $01, $A7
+        .db 12, $01, $90
+        .db 12, $01, $DB
+        .db 6, $01, $A7
+        .db 6, $01, $90
+        .db 6, $01, $64
+        .db 6, $01, $3D
+        .db 6, $01, $2C
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 6, $01, $A7
+        .db 36, $01, $DB
+        .db 12, $00, $00
+        .db 0, $00, $C0
+; music/depths.txt
+        .db 27, $02, $56
+        .db 9, $01, $F7
+        .db 18, $01, $90
+        .db 18, $01, $A7
+        .db 27, $01, $C0
+        .db 9, $01, $F7
+        .db 36, $02, $15
+        .db 27, $02, $56
+        .db 9, $01, $F7
+        .db 18, $01, $90
+        .db 18, $01, $50
+        .db 54, $01, $79
+        .db 18, $00, $00
+        .db 18, $01, $90
+        .db 18, $01, $79
+        .db 18, $01, $90
+        .db 18, $01, $C0
+        .db 27, $01, $F7
+        .db 9, $02, $15
+        .db 36, $02, $56
+        .db 18, $02, $7A
+        .db 18, $02, $15
+        .db 18, $01, $C0
+        .db 18, $02, $15
+        .db 54, $02, $56
+        .db 18, $00, $00
+        .db 0, $01, $50
+
+;; maps/shade.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
+        .bank $2D
+        .org $8000
+map_shade:
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $09, $09, $00, $00, $00, $00, $00, $0A, $0A, $00, $00, $00, $01
+        .db $01, $00, $00, $09, $09, $00, $00, $00, $00, $00, $0A, $0A, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+;; the cells walking sees: walls and sprites solid
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $09, $09, $00, $00, $00, $00, $00, $0A, $0A, $00, $00, $00, $01
+        .db $01, $00, $00, $09, $09, $00, $00, $00, $00, $00, $0A, $0A, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+;; the monsters: a count, then x, y (cells) and type for each
+        .db 0
+        .ds 29, 0
+        .db $00                  ; its locked doors (bit n: door n)
+        .db 112                   ; its minimap's line in the HUD image
+;; the doors: a count, then each one's cell (y * 16 + x)
+        .db 0
+        .ds 8, 0
+;; where the player starts: x and y cells, angle (0 0 0: none, the test carts' own)
+        .db 0, 0, $00
+;; the things, scenery and pickups: a count, then x, y (cells) and type for each
+        .db 0
+;; the music (music/<tune>.txt, src/music.s), the tunes one after another (TUNES):
+;; a note is its length in ticks, then its time constant (high byte first; 0: a
+;; rest); a length of 0: back to the tune's start, the offset after it (a word). The
+;; same in every map's bank (the first's has the label), so it plays whichever is at MMU4
+        .org $9000
+; music/theme.txt
+        .db 16, $01, $64
+        .db 8, $01, $2C
+        .db 8, $00, $EE
+        .db 16, $01, $0B
+        .db 8, $01, $2C
+        .db 8, $01, $3D
+        .db 24, $01, $64
+        .db 8, $01, $DB
+        .db 32, $01, $64
+        .db 16, $01, $90
+        .db 8, $01, $3D
+        .db 8, $01, $0B
+        .db 16, $01, $2C
+        .db 8, $01, $3D
+        .db 8, $01, $90
+        .db 48, $01, $64
+        .db 16, $00, $00
+        .db 16, $00, $EE
+        .db 8, $00, $E1
+        .db 8, $00, $EE
+        .db 16, $01, $0B
+        .db 8, $01, $2C
+        .db 8, $01, $0B
+        .db 24, $00, $EE
+        .db 8, $01, $2C
+        .db 32, $01, $64
+        .db 16, $01, $C0
+        .db 8, $01, $64
+        .db 8, $01, $2C
+        .db 16, $01, $3D
+        .db 8, $01, $79
+        .db 8, $01, $3D
+        .db 48, $01, $64
+        .db 16, $00, $00
+        .db 0, $00, $00
+; music/title.txt
+        .db 20, $02, $15
+        .db 20, $01, $64
+        .db 20, $01, $C0
+        .db 20, $01, $0B
+        .db 30, $01, $2C
+        .db 10, $01, $64
+        .db 20, $01, $90
+        .db 20, $01, $C0
+        .db 20, $01, $DB
+        .db 20, $01, $90
+        .db 20, $01, $50
+        .db 20, $01, $0B
+        .db 60, $01, $1B
+        .db 20, $00, $00
+        .db 20, $01, $0B
+        .db 20, $00, $E1
+        .db 20, $00, $EE
+        .db 20, $01, $0B
+        .db 30, $01, $2C
+        .db 10, $01, $50
+        .db 20, $01, $64
+        .db 20, $01, $90
+        .db 20, $01, $C0
+        .db 20, $01, $DB
+        .db 20, $01, $90
+        .db 20, $01, $1B
+        .db 60, $01, $0B
+        .db 20, $00, $00
+        .db 0, $00, $69
+; music/halls.txt
+        .db 6, $01, $DB
+        .db 6, $01, $DB
+        .db 6, $01, $90
+        .db 6, $01, $DB
+        .db 6, $01, $64
+        .db 6, $01, $DB
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 6, $01, $DB
+        .db 6, $01, $DB
+        .db 6, $01, $90
+        .db 6, $01, $DB
+        .db 12, $01, $0B
+        .db 12, $01, $3D
+        .db 6, $01, $DB
+        .db 6, $01, $DB
+        .db 6, $01, $90
+        .db 6, $01, $DB
+        .db 6, $01, $64
+        .db 6, $01, $DB
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 12, $01, $90
+        .db 12, $01, $A7
+        .db 24, $01, $DB
+        .db 6, $01, $2C
+        .db 6, $01, $2C
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 12, $01, $3D
+        .db 12, $01, $90
+        .db 6, $01, $64
+        .db 6, $01, $64
+        .db 6, $01, $90
+        .db 6, $01, $A7
+        .db 12, $01, $90
+        .db 12, $01, $DB
+        .db 6, $01, $A7
+        .db 6, $01, $90
+        .db 6, $01, $64
+        .db 6, $01, $3D
+        .db 6, $01, $2C
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 6, $01, $A7
+        .db 36, $01, $DB
+        .db 12, $00, $00
+        .db 0, $00, $C0
+; music/depths.txt
+        .db 27, $02, $56
+        .db 9, $01, $F7
+        .db 18, $01, $90
+        .db 18, $01, $A7
+        .db 27, $01, $C0
+        .db 9, $01, $F7
+        .db 36, $02, $15
+        .db 27, $02, $56
+        .db 9, $01, $F7
+        .db 18, $01, $90
+        .db 18, $01, $50
+        .db 54, $01, $79
+        .db 18, $00, $00
+        .db 18, $01, $90
+        .db 18, $01, $79
+        .db 18, $01, $90
+        .db 18, $01, $C0
+        .db 27, $01, $F7
+        .db 9, $02, $15
+        .db 36, $02, $56
+        .db 18, $02, $7A
+        .db 18, $02, $15
+        .db 18, $01, $C0
+        .db 18, $02, $15
+        .db 54, $02, $56
+        .db 18, $00, $00
+        .db 0, $01, $50
+
+;; maps/start.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
+        .bank $2E
+        .org $8000
+map_start:
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $03, $00, $00, $00, $01
+        .db $01, $00, $00, $02, $02, $00, $00, $00, $00, $00, $00, $03, $00, $00, $00, $01
+        .db $01, $00, $00, $02, $02, $00, $00, $00, $00, $00, $00, $80, $00, $00, $00, $08
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $03, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $03, $03, $03, $03, $03, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $04, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $04, $00, $00, $00, $00, $05, $05, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $04, $00, $00, $00, $00, $05, $05, $00, $00, $03, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $03, $00, $00, $01
+        .db $01, $04, $04, $04, $04, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $04, $00, $00, $00, $00, $03, $03, $03, $03, $03, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+;; the cells walking sees: walls and sprites solid
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $03, $00, $00, $00, $01
+        .db $01, $00, $00, $02, $02, $00, $00, $00, $00, $00, $00, $03, $00, $00, $00, $01
+        .db $01, $00, $00, $02, $02, $00, $00, $00, $00, $00, $00, $80, $00, $00, $00, $08
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $03, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $03, $03, $03, $03, $03, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $04, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $04, $00, $00, $00, $00, $05, $05, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $04, $00, $00, $00, $00, $05, $05, $00, $00, $03, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $03, $00, $00, $01
+        .db $01, $04, $04, $04, $04, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $04, $00, $00, $00, $00, $03, $03, $03, $03, $03, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+;; the monsters: a count, then x, y (cells) and type for each
+        .db 3
+        .db 9, 2, 5
+        .db 13, 3, 5
+        .db 6, 7, 5
+        .ds 20, 0
+        .db $01                  ; its locked doors (bit n: door n)
+        .db 128                   ; its minimap's line in the HUD image
+;; the doors: a count, then each one's cell (y * 16 + x)
+        .db 1
+        .db $3B
+        .ds 7, 0
+;; where the player starts: x and y cells, angle (0 0 0: none, the test carts' own)
+        .db 2, 14, $C0
+;; the things, scenery and pickups: a count, then x, y (cells) and type for each
+        .db 5
+        .db 14, 1, 13
+        .db 1, 6, 14
+        .db 1, 12, 1
+        .db 2, 12, 2
+        .db 13, 13, 15
+;; the music (music/<tune>.txt, src/music.s), the tunes one after another (TUNES):
+;; a note is its length in ticks, then its time constant (high byte first; 0: a
+;; rest); a length of 0: back to the tune's start, the offset after it (a word). The
+;; same in every map's bank (the first's has the label), so it plays whichever is at MMU4
+        .org $9000
+; music/theme.txt
+        .db 16, $01, $64
+        .db 8, $01, $2C
+        .db 8, $00, $EE
+        .db 16, $01, $0B
+        .db 8, $01, $2C
+        .db 8, $01, $3D
+        .db 24, $01, $64
+        .db 8, $01, $DB
+        .db 32, $01, $64
+        .db 16, $01, $90
+        .db 8, $01, $3D
+        .db 8, $01, $0B
+        .db 16, $01, $2C
+        .db 8, $01, $3D
+        .db 8, $01, $90
+        .db 48, $01, $64
+        .db 16, $00, $00
+        .db 16, $00, $EE
+        .db 8, $00, $E1
+        .db 8, $00, $EE
+        .db 16, $01, $0B
+        .db 8, $01, $2C
+        .db 8, $01, $0B
+        .db 24, $00, $EE
+        .db 8, $01, $2C
+        .db 32, $01, $64
+        .db 16, $01, $C0
+        .db 8, $01, $64
+        .db 8, $01, $2C
+        .db 16, $01, $3D
+        .db 8, $01, $79
+        .db 8, $01, $3D
+        .db 48, $01, $64
+        .db 16, $00, $00
+        .db 0, $00, $00
+; music/title.txt
+        .db 20, $02, $15
+        .db 20, $01, $64
+        .db 20, $01, $C0
+        .db 20, $01, $0B
+        .db 30, $01, $2C
+        .db 10, $01, $64
+        .db 20, $01, $90
+        .db 20, $01, $C0
+        .db 20, $01, $DB
+        .db 20, $01, $90
+        .db 20, $01, $50
+        .db 20, $01, $0B
+        .db 60, $01, $1B
+        .db 20, $00, $00
+        .db 20, $01, $0B
+        .db 20, $00, $E1
+        .db 20, $00, $EE
+        .db 20, $01, $0B
+        .db 30, $01, $2C
+        .db 10, $01, $50
+        .db 20, $01, $64
+        .db 20, $01, $90
+        .db 20, $01, $C0
+        .db 20, $01, $DB
+        .db 20, $01, $90
+        .db 20, $01, $1B
+        .db 60, $01, $0B
+        .db 20, $00, $00
+        .db 0, $00, $69
+; music/halls.txt
+        .db 6, $01, $DB
+        .db 6, $01, $DB
+        .db 6, $01, $90
+        .db 6, $01, $DB
+        .db 6, $01, $64
+        .db 6, $01, $DB
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 6, $01, $DB
+        .db 6, $01, $DB
+        .db 6, $01, $90
+        .db 6, $01, $DB
+        .db 12, $01, $0B
+        .db 12, $01, $3D
+        .db 6, $01, $DB
+        .db 6, $01, $DB
+        .db 6, $01, $90
+        .db 6, $01, $DB
+        .db 6, $01, $64
+        .db 6, $01, $DB
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 12, $01, $90
+        .db 12, $01, $A7
+        .db 24, $01, $DB
+        .db 6, $01, $2C
+        .db 6, $01, $2C
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 12, $01, $3D
+        .db 12, $01, $90
+        .db 6, $01, $64
+        .db 6, $01, $64
+        .db 6, $01, $90
+        .db 6, $01, $A7
+        .db 12, $01, $90
+        .db 12, $01, $DB
+        .db 6, $01, $A7
+        .db 6, $01, $90
+        .db 6, $01, $64
+        .db 6, $01, $3D
+        .db 6, $01, $2C
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 6, $01, $A7
+        .db 36, $01, $DB
+        .db 12, $00, $00
+        .db 0, $00, $C0
+; music/depths.txt
+        .db 27, $02, $56
+        .db 9, $01, $F7
+        .db 18, $01, $90
+        .db 18, $01, $A7
+        .db 27, $01, $C0
+        .db 9, $01, $F7
+        .db 36, $02, $15
+        .db 27, $02, $56
+        .db 9, $01, $F7
+        .db 18, $01, $90
+        .db 18, $01, $50
+        .db 54, $01, $79
+        .db 18, $00, $00
+        .db 18, $01, $90
+        .db 18, $01, $79
+        .db 18, $01, $90
+        .db 18, $01, $C0
+        .db 27, $01, $F7
+        .db 9, $02, $15
+        .db 36, $02, $56
+        .db 18, $02, $7A
+        .db 18, $02, $15
+        .db 18, $01, $C0
+        .db 18, $02, $15
+        .db 54, $02, $56
+        .db 18, $00, $00
+        .db 0, $01, $50
+
+;; maps/vault.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
+        .bank $2F
+        .org $8000
+map_vault:
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $80, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+;; the cells walking sees: walls and sprites solid
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $80, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+;; the monsters: a count, then x, y (cells) and type for each
+        .db 1
+        .db 14, 4, 5
+        .ds 26, 0
+        .db $01                  ; its locked doors (bit n: door n)
+        .db 144                   ; its minimap's line in the HUD image
+;; the doors: a count, then each one's cell (y * 16 + x)
+        .db 1
+        .db $26
+        .ds 7, 0
+;; where the player starts: x and y cells, angle (0 0 0: none, the test carts' own)
+        .db 0, 0, $00
+;; the things, scenery and pickups: a count, then x, y (cells) and type for each
+        .db 0
+;; the music (music/<tune>.txt, src/music.s), the tunes one after another (TUNES):
+;; a note is its length in ticks, then its time constant (high byte first; 0: a
+;; rest); a length of 0: back to the tune's start, the offset after it (a word). The
+;; same in every map's bank (the first's has the label), so it plays whichever is at MMU4
+        .org $9000
+; music/theme.txt
+        .db 16, $01, $64
+        .db 8, $01, $2C
+        .db 8, $00, $EE
+        .db 16, $01, $0B
+        .db 8, $01, $2C
+        .db 8, $01, $3D
+        .db 24, $01, $64
+        .db 8, $01, $DB
+        .db 32, $01, $64
+        .db 16, $01, $90
+        .db 8, $01, $3D
+        .db 8, $01, $0B
+        .db 16, $01, $2C
+        .db 8, $01, $3D
+        .db 8, $01, $90
+        .db 48, $01, $64
+        .db 16, $00, $00
+        .db 16, $00, $EE
+        .db 8, $00, $E1
+        .db 8, $00, $EE
+        .db 16, $01, $0B
+        .db 8, $01, $2C
+        .db 8, $01, $0B
+        .db 24, $00, $EE
+        .db 8, $01, $2C
+        .db 32, $01, $64
+        .db 16, $01, $C0
+        .db 8, $01, $64
+        .db 8, $01, $2C
+        .db 16, $01, $3D
+        .db 8, $01, $79
+        .db 8, $01, $3D
+        .db 48, $01, $64
+        .db 16, $00, $00
+        .db 0, $00, $00
+; music/title.txt
+        .db 20, $02, $15
+        .db 20, $01, $64
+        .db 20, $01, $C0
+        .db 20, $01, $0B
+        .db 30, $01, $2C
+        .db 10, $01, $64
+        .db 20, $01, $90
+        .db 20, $01, $C0
+        .db 20, $01, $DB
+        .db 20, $01, $90
+        .db 20, $01, $50
+        .db 20, $01, $0B
+        .db 60, $01, $1B
+        .db 20, $00, $00
+        .db 20, $01, $0B
+        .db 20, $00, $E1
+        .db 20, $00, $EE
+        .db 20, $01, $0B
+        .db 30, $01, $2C
+        .db 10, $01, $50
+        .db 20, $01, $64
+        .db 20, $01, $90
+        .db 20, $01, $C0
+        .db 20, $01, $DB
+        .db 20, $01, $90
+        .db 20, $01, $1B
+        .db 60, $01, $0B
+        .db 20, $00, $00
+        .db 0, $00, $69
+; music/halls.txt
+        .db 6, $01, $DB
+        .db 6, $01, $DB
+        .db 6, $01, $90
+        .db 6, $01, $DB
+        .db 6, $01, $64
+        .db 6, $01, $DB
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 6, $01, $DB
+        .db 6, $01, $DB
+        .db 6, $01, $90
+        .db 6, $01, $DB
+        .db 12, $01, $0B
+        .db 12, $01, $3D
+        .db 6, $01, $DB
+        .db 6, $01, $DB
+        .db 6, $01, $90
+        .db 6, $01, $DB
+        .db 6, $01, $64
+        .db 6, $01, $DB
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 12, $01, $90
+        .db 12, $01, $A7
+        .db 24, $01, $DB
+        .db 6, $01, $2C
+        .db 6, $01, $2C
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 12, $01, $3D
+        .db 12, $01, $90
+        .db 6, $01, $64
+        .db 6, $01, $64
+        .db 6, $01, $90
+        .db 6, $01, $A7
+        .db 12, $01, $90
+        .db 12, $01, $DB
+        .db 6, $01, $A7
+        .db 6, $01, $90
+        .db 6, $01, $64
+        .db 6, $01, $3D
+        .db 6, $01, $2C
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 6, $01, $A7
+        .db 36, $01, $DB
+        .db 12, $00, $00
+        .db 0, $00, $C0
+; music/depths.txt
+        .db 27, $02, $56
+        .db 9, $01, $F7
+        .db 18, $01, $90
+        .db 18, $01, $A7
+        .db 27, $01, $C0
+        .db 9, $01, $F7
+        .db 36, $02, $15
+        .db 27, $02, $56
+        .db 9, $01, $F7
+        .db 18, $01, $90
+        .db 18, $01, $50
+        .db 54, $01, $79
+        .db 18, $00, $00
+        .db 18, $01, $90
+        .db 18, $01, $79
+        .db 18, $01, $90
+        .db 18, $01, $C0
+        .db 27, $01, $F7
+        .db 9, $02, $15
+        .db 36, $02, $56
+        .db 18, $02, $7A
+        .db 18, $02, $15
+        .db 18, $01, $C0
+        .db 18, $02, $15
+        .db 54, $02, $56
+        .db 18, $00, $00
+        .db 0, $01, $50
+
+;; maps/yard.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
+        .bank $30
+        .org $8000
+map_yard:
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+;; the cells walking sees: walls and sprites solid
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $01, $00, $01, $00, $01, $00, $01, $00, $01, $00, $01, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $01, $00, $01, $00, $01, $00, $01, $00, $01, $00, $01, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $01, $00, $01, $00, $01, $00, $01, $00, $01, $00, $01, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $01, $00, $01, $00, $01, $00, $01, $00, $01, $00, $01, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $01, $00, $01, $00, $01, $00, $01, $00, $01, $00, $01, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+;; the monsters: a count, then x, y (cells) and type for each
+        .db 1
+        .db 7, 1, 5
+        .ds 26, 0
+        .db $00                  ; its locked doors (bit n: door n)
+        .db 160                   ; its minimap's line in the HUD image
+;; the doors: a count, then each one's cell (y * 16 + x)
+        .db 0
+        .ds 8, 0
+;; where the player starts: x and y cells, angle (0 0 0: none, the test carts' own)
+        .db 0, 0, $00
+;; the things, scenery and pickups: a count, then x, y (cells) and type for each
+        .db 32
+        .db 2, 3, 1
+        .db 4, 3, 2
+        .db 6, 3, 1
+        .db 8, 3, 2
+        .db 10, 3, 1
+        .db 12, 3, 2
+        .db 2, 5, 2
+        .db 4, 5, 1
+        .db 6, 5, 2
+        .db 8, 5, 1
+        .db 10, 5, 2
+        .db 12, 5, 1
+        .db 2, 7, 1
+        .db 4, 7, 2
+        .db 6, 7, 1
+        .db 8, 7, 2
+        .db 10, 7, 1
+        .db 12, 7, 2
+        .db 2, 9, 2
+        .db 4, 9, 1
+        .db 6, 9, 2
+        .db 8, 9, 1
+        .db 10, 9, 2
+        .db 12, 9, 1
+        .db 2, 11, 1
+        .db 4, 11, 2
+        .db 6, 11, 1
+        .db 8, 11, 2
+        .db 10, 11, 1
+        .db 12, 11, 2
+        .db 3, 13, 13
+        .db 11, 13, 14
+;; the music (music/<tune>.txt, src/music.s), the tunes one after another (TUNES):
+;; a note is its length in ticks, then its time constant (high byte first; 0: a
+;; rest); a length of 0: back to the tune's start, the offset after it (a word). The
+;; same in every map's bank (the first's has the label), so it plays whichever is at MMU4
+        .org $9000
+; music/theme.txt
+        .db 16, $01, $64
+        .db 8, $01, $2C
+        .db 8, $00, $EE
+        .db 16, $01, $0B
+        .db 8, $01, $2C
+        .db 8, $01, $3D
+        .db 24, $01, $64
+        .db 8, $01, $DB
+        .db 32, $01, $64
+        .db 16, $01, $90
+        .db 8, $01, $3D
+        .db 8, $01, $0B
+        .db 16, $01, $2C
+        .db 8, $01, $3D
+        .db 8, $01, $90
+        .db 48, $01, $64
+        .db 16, $00, $00
+        .db 16, $00, $EE
+        .db 8, $00, $E1
+        .db 8, $00, $EE
+        .db 16, $01, $0B
+        .db 8, $01, $2C
+        .db 8, $01, $0B
+        .db 24, $00, $EE
+        .db 8, $01, $2C
+        .db 32, $01, $64
+        .db 16, $01, $C0
+        .db 8, $01, $64
+        .db 8, $01, $2C
+        .db 16, $01, $3D
+        .db 8, $01, $79
+        .db 8, $01, $3D
+        .db 48, $01, $64
+        .db 16, $00, $00
+        .db 0, $00, $00
+; music/title.txt
+        .db 20, $02, $15
+        .db 20, $01, $64
+        .db 20, $01, $C0
+        .db 20, $01, $0B
+        .db 30, $01, $2C
+        .db 10, $01, $64
+        .db 20, $01, $90
+        .db 20, $01, $C0
+        .db 20, $01, $DB
+        .db 20, $01, $90
+        .db 20, $01, $50
+        .db 20, $01, $0B
+        .db 60, $01, $1B
+        .db 20, $00, $00
+        .db 20, $01, $0B
+        .db 20, $00, $E1
+        .db 20, $00, $EE
+        .db 20, $01, $0B
+        .db 30, $01, $2C
+        .db 10, $01, $50
+        .db 20, $01, $64
+        .db 20, $01, $90
+        .db 20, $01, $C0
+        .db 20, $01, $DB
+        .db 20, $01, $90
+        .db 20, $01, $1B
+        .db 60, $01, $0B
+        .db 20, $00, $00
+        .db 0, $00, $69
+; music/halls.txt
+        .db 6, $01, $DB
+        .db 6, $01, $DB
+        .db 6, $01, $90
+        .db 6, $01, $DB
+        .db 6, $01, $64
+        .db 6, $01, $DB
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 6, $01, $DB
+        .db 6, $01, $DB
+        .db 6, $01, $90
+        .db 6, $01, $DB
+        .db 12, $01, $0B
+        .db 12, $01, $3D
+        .db 6, $01, $DB
+        .db 6, $01, $DB
+        .db 6, $01, $90
+        .db 6, $01, $DB
+        .db 6, $01, $64
+        .db 6, $01, $DB
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 12, $01, $90
+        .db 12, $01, $A7
+        .db 24, $01, $DB
+        .db 6, $01, $2C
+        .db 6, $01, $2C
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 12, $01, $3D
+        .db 12, $01, $90
+        .db 6, $01, $64
+        .db 6, $01, $64
+        .db 6, $01, $90
+        .db 6, $01, $A7
+        .db 12, $01, $90
+        .db 12, $01, $DB
+        .db 6, $01, $A7
+        .db 6, $01, $90
+        .db 6, $01, $64
+        .db 6, $01, $3D
+        .db 6, $01, $2C
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 6, $01, $A7
+        .db 36, $01, $DB
+        .db 12, $00, $00
+        .db 0, $00, $C0
+; music/depths.txt
+        .db 27, $02, $56
+        .db 9, $01, $F7
+        .db 18, $01, $90
+        .db 18, $01, $A7
+        .db 27, $01, $C0
+        .db 9, $01, $F7
+        .db 36, $02, $15
+        .db 27, $02, $56
+        .db 9, $01, $F7
+        .db 18, $01, $90
+        .db 18, $01, $50
+        .db 54, $01, $79
+        .db 18, $00, $00
+        .db 18, $01, $90
+        .db 18, $01, $79
+        .db 18, $01, $90
+        .db 18, $01, $C0
+        .db 27, $01, $F7
+        .db 9, $02, $15
+        .db 36, $02, $56
+        .db 18, $02, $7A
+        .db 18, $02, $15
+        .db 18, $01, $C0
+        .db 18, $02, $15
+        .db 54, $02, $56
+        .db 18, $00, $00
+        .db 0, $01, $50
+
+;; The menu icon (with the view's ceiling and floor, ICON_BANK), the HUD's image and the
+;; textured strips are binary: out/strips.s, included by each entry file.

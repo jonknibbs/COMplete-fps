@@ -1,0 +1,40 @@
+# Co-op's level card and intermission (src/title.s, src/coop.s: CARDS), on the game's cart
+# but with co-op starting both by the first level's exit (tests/carts/coop-exit.s), linked as
+# in coop-link, the other console scripted. Both start on the card (mode 4), counted in
+# steps: after steps 0 and 1, CARD_TICKS - 2 left. The other's A at step 12 (its 11th
+# events) passes it for both (card_t 120 - 13 where it stopped); the steps go on, playing.
+# This console's A, at the exit: the step's end shows the intermission (mode 5) with the
+# fanfare on this console. The other's A at step 53 passes it: the halls (level 1), its
+# card from step 54 (17 steps of it by step 71), which runs out by itself after CARD_TICKS
+# steps; both players at the halls' start, still linked, the steps going on to the last of
+# the other's events ($FD).
+description = "Co-op: the card and the intermission in the steps, either player's A going on for both"
+source = "tests/carts/coop-exit.s"
+open_bios = true
+frames = 440
+press = ["20:down:3", "35:down:3", "50:down:3", "65:a:3", "80:a:3", "95:down:3", "110:a:3",
+         "200:a:3"]
+link_send = ["130:A501", "150:5A01"]
+link_each = ["170:S000008*10", "S800008", "S000008*40", "S800008", "S000008*200"]
+
+[[check]]
+frame = 165
+ram = ["@mode=04", "@coop=01", "@step=02", "@card_t=76", "@level=00"]
+
+[[check]]
+frame = 185
+ram = ["@mode=00", "@step=0F", "@card_t=6B", "@level=00"]
+
+[[check]]
+frame = 215
+ram = ["@mode=05", "@step=2E", "@level=00", "@next_lvl=00", "@sfx=0C"]
+
+[[check]]
+frame = 240
+ram = ["@mode=04", "@step=47", "@level=01", "@card_t=67", "@px=01800280", "@pa=00",
+       "@other=0180028000"]
+
+[[check]]
+frame = 440
+ram = ["@mode=00", "@coop=01", "@link_st=03", "@step=FE", "@level=01", "@card_t=00",
+       "@px=01800280", "@other=0180028000", "@rx_err=00"]

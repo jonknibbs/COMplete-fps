@@ -1,23 +1,27 @@
-# Sprites are placed across the view once a pose, as tools/model.py places them. From the
-# start (maps/start.txt, in reading order: a health pack at 14, 1, monsters at 9, 2 and
-# 13, 3, a box of rounds at 1, 6, a monster at 6, 7, the barrel a at 1, 12 and the lamp b
-# at 2, 12, two cells ahead, and a health pack at 13, 13), the barrel's right half is in
-# view (its first ray, 0, is 14 rays into it) and the lamp is whole; two monsters and the
-# box are on the view, behind walls (the monsters still asleep: mhp $03). Walking north stops at the lamp, whose cell is solid: y stops RADIUS short of it,
-# at $0D48 (tools/model.py start 0280 0E80 C0 --walk 60). There the barrel is out of view
-# (sproj 0) and the lamp, 0.78 cells off, fills the view; the monsters sleep on.
+# Monsters and things are placed across the view once a pose, as tools/model.py places them:
+# the monsters, then the things, into the view's slots. From the start (maps/start.txt: the
+# monsters at 9, 2, 13, 3 and 6, 7; the things in reading order, a health pack at 14, 1, a
+# box of rounds at 1, 6, the barrel a at 1, 12 and the lamp b at 2, 12, two cells ahead, and
+# a health pack at 13, 13), monsters 0 and 2 (slots 0 and 1, `mslot`) and the box are on the
+# view, behind walls (still asleep: mhp $03); the barrel's right half is in view (its first
+# ray, 0, is 14 rays into it) and the lamp is whole. Drawn far to near: monster 0, the box,
+# monster 2, the barrel, the lamp. Walking north stops at the lamp, whose cell is solid: y
+# stops RADIUS short of it, at $0D48 (tools/model.py start 0280 0E80 C0 --walk 60). There the
+# barrel is out of view and the lamp, 0.78 cells off, fills the view, the box in slot 0 and
+# the lamp in 1; no monster on the view, and they sleep on.
 description = "Sprites: projected for the pose, drawn far to near, solid to walking"
+source = "tests/carts/play.s"
 open_bios = true
 frames = 90
 press = ["10:up:60"]
 
 [[check]]
 frame = 8
-ram = ["@nspr=08", "@sproj=0000000007616400000000000B222D000C5E64002B001D0E2B1D480000000000",
-       "@sorder=0103040506000207", "@mhp=0003030003000000"]
+ram = ["@nmon=03", "@sproj=076164000C5E64000B222D002B001D0E2B1D4800000000000000000000000000",
+       "@sart=05050E0102000000", "@sorder=0002010304050607", "@mslot=00FF01", "@mhp=030303"]
 
 [[check]]
 frame = 90
 ram = ["@px=0280", "@py=0D48",
-       "@sproj=0000000000000000000000000D1F2C0000000000000000006F00640500000000",
-       "@sorder=0306000102040507", "@mhp=0003030003000000"]
+       "@sproj=0D1F2C006F006405000000000000000000000000000000000000000000000000",
+       "@sart=0E02000000000000", "@sorder=0001020304050607", "@mslot=FFFFFF", "@mhp=030303"]

@@ -1,0 +1,19 @@
+; A yard of things for the view's slots (tests/carts/crowd.s): 30 barrels and lamps in rows,
+; a health pack and a box of rounds, 32 things (MAX_THINGS); a monster at the far end, (7.5,
+; 1.5), straight ahead of the start at (7.5, 14.5) facing north up the aisle at x 7.
+################
+#......M.......#
+#..............#
+#.a.b.a.b.a.b..#
+#..............#
+#.b.a.b.a.b.a..#
+#..............#
+#.a.b.a.b.a.b..#
+#..............#
+#.b.a.b.a.b.a..#
+#..............#
+#.a.b.a.b.a.b..#
+#..............#
+#..+.......*...#
+#..............#
+################

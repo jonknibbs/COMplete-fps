@@ -1,13 +1,15 @@
 # Keys and locked doors (tests/carts/key.s: the pack map, facing north at its locked door,
 # door 1; the key behind). The HUD shows "LOCKED" at once, and A only rattles it (SFX_LOCKED
 # 11): it stays shut and locked. Walking back 60 ticks (tools/model.py pack 0380 06C0 C0
-# --walk 60 --back) passes over the key: taken (type 0: no longer placed), and drawn in the
+# --walk 60 --back) passes over the key: taken (thing 0's bit in `taken`: no longer placed), and drawn in the
 # HUD (each page's record of it 1; while a prompt covers it, $FF: to draw again). Walking
 # up 90 the shut door stops the walk at y $0648 (tools/model.py pack 0380 0990 C0 --walk
 # 90), the prompt now "A:OPEN"; A unlocks the door for good (locks 0) and opens it. The key
 # is kept: it opens every locked door. The lower room's monsters, unseen, stay asleep where
 # they are; turning to face them wakes them, they come and kill the player, and the level
-# starts again with the door locked, no key, and the key back where it lay.
+# starts again with the door locked, no key, and the key back where it lay. At 28 the
+# door, set into its cell, from tools/model.py pack 0380 06C0 C0: its plane east-west,
+# between the frames on the walls either side (texcols $30-$37).
 # (Hashes blessed after looking, 2026-12-19: at frame 28 the door's dark planks filling the
 # view, the bar under it with the map, N, the health bar and LOCKED; at 115 the whole door,
 # dark in its frame, between dark brick walls, and the bar with 12 rounds and the key.)
@@ -19,8 +21,10 @@ press = ["30:a:3", "50:down:60", "130:up:90", "230:a:3", "400:right:40"]
 
 [[check]]
 frame = 28
-ram = ["@hud_door=02", "@hud0=060263", "@hud1=060263", "@locks=02", "@keys=00", "@stype=03030309"]
-hash = "74910F6F"
+ram = ["@hud_door=02", "@hud0=060263", "@hud1=060263", "@locks=02", "@keys=00", "@stype=050505", "@taken=00",
+       "@heights=63605F5D5B59575553514F4C4A484745C5C5C5C5C6C5C5C5C5C5C6C5C5C5C5C5C6C5C5C5C5C5C5C5C5C5C6C6C6C5C5C5C5C5C5C5C5C5C5C5C6C6C6C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C6C54547484A4C4F51535557595B5D5F6063",
+       "@texcols=30313131313131323232323233333333282828282828282829292929292929292A2A2A2A2A2A2A2A2A2B2B2B2B2B2B2B2B2B2C2C2C2C2C2C2C2C2C2D2D2D2D2D2D2D2D2E2E2E2E2E2E2E2E2E2F2F2F2F2F2F2F2F34343434353535353536363636363637"]
+hash = "4774462A"
 
 [[check]]
 frame = 40
@@ -28,8 +32,8 @@ ram = ["@sfx=0B", "@sfx_played=01", "@dmove=0000", "@dopen=0000", "@locks=02", "
 
 [[check]]
 frame = 115
-ram = ["@py=0990", "@keys=01", "@stype=03030300", "@hud0=06009328", "@hud0+5=01", "@hud1+5=01"]
-hash = "A706721F"
+ram = ["@py=0990", "@keys=01", "@stype=050505", "@taken=01", "@hud0=06009328", "@hud0+5=01", "@hud1+5=01"]
+hash = "82059D4A"
 
 [[check]]
 frame = 225
@@ -42,9 +46,9 @@ ram = ["@locks=00", "@dmove=0001", "@keys=01", "@hud_door=00"]
 
 [[check]]
 frame = 400
-ram = ["@locks=00", "@dopen=00FF", "@keys=01", "@hud0+5=01", "@mhp=03030300", "@spx=0C8008800B800380", "@hp=28"]
+ram = ["@locks=00", "@dopen=00FF", "@keys=01", "@hud0+5=01", "@mhp=030303", "@spx=0C8008800B80", "@hp=28"]
 
 [[check]]
 frame = 1000
-ram = ["@py=06C0", "@pa=C0", "@hp=28", "@keys=00", "@locks=02", "@dopen=0000", "@stype=03030309",
+ram = ["@py=06C0", "@pa=C0", "@hp=28", "@keys=00", "@locks=02", "@dopen=0000", "@taken=00",
        "@hud_door=02", "@hud0+5=FF", "@hud1+5=FF"]

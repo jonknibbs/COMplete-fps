@@ -1,0 +1,20 @@
+; The second level: six rooms either side of a wall at x 7. The player starts in the
+; north-west room facing east; the brute waits in the north-east room, a monster in each
+; middle room. The key lies in the south-west room, and opens the locked door (13, 10) to
+; the south-east room and the exit, in its east wall.
+################
+#......#.......#
+#>.....D...N...#
+#......#.......#
+#..a...#####D###
+#......#.......#
+###D####..+....#
+#......#.......#
+#..M...D...M...#
+#......#.......#
+#*.....######L##
+####D###.......#
+#......#.......#
+#..K...#...b...X
+#......#.......#
+################

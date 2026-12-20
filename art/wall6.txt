@@ -1,0 +1,4 @@
+; Wall type 6: slate, a shade (no strips of its own: one pen on each side). `shade L D`: pen
+; L on the light side, D on the dark, each . - + or #. Pens 0 and 1 are the ceiling's and
+; the floor's, so a shade of them loses its edge against them.
+shade + #

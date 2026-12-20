@@ -1,11 +1,21 @@
 ; The box room from (4, 4.5), facing east: quadrant 0, standing on an x grid line (its first x crossing is a whole cell away).
-GAME_MAP = map_box
+GAME_BANK = bank(map_box)
 START_X = $0400
 START_Y = $0480
 START_ANGLE = $00
+MENU = 0                        ; straight into play (src/main.s)
+LEVEL = 0                       ; the level it counts as: an exit goes on to LEVEL + 1
 DOOR_START = $00                ; how far open every door starts ($FF: open)
 MUSIC_ON = 0                    ; 1: the music plays (test carts: 0, so effects are heard alone)
+CARDS = 0                       ; 1: a card before each level and an intermission after its exit
+                                ;   (src/title.s); 0 (test carts): straight on, as before them
 START_AMMO = 12                 ; rounds at the start (a shot takes one)
+STORE_FILL = 0                  ; test carts: Phone Book entries in the store (src/xram.s)
+STORE_JUNK = 0                  ;   and leftovers in EXTRA RAM's part
+COOP_LEVEL = 0                  ; the level co-op starts on (test carts: tests/carts/coop-*.s)
+COOP_X = 0                      ;   and its start (0: the map's; test carts: COOP_Y, COOP_A too)
+COOP_Y = 0
+COOP_A = 0
 
         .include "../../src/hw.s"
         .include "../../src/tables.s"
@@ -20,4 +30,7 @@ START_AMMO = 12                 ; rounds at the start (a shot takes one)
         .include "../../src/music.s"
         .include "../../src/monsters.s"
         .include "../../src/pickups.s"
+        .include "../../src/xram.s"
+        .include "../../src/title.s"
+        .include "../../src/coop.s"
         .include "../../out/strips.s"     ; the wall and sprite strips (tools/tables.py)

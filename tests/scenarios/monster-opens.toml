@@ -1,0 +1,29 @@
+# Monsters open doors (tests/carts/lobby-door.s: the lobby map's upper hall, the player at
+# the shut door, a monster far behind it at 14.5, 3.5). A opens the door; the monster sees
+# the player through it, wakes and walks west, but the door's time runs out first: it has
+# slid shut (dmove 0, dopen 0) by frame 266, the monster still at x $091C. Reaching it, the
+# monster stops (x $0844: one more step would put RADIUS ahead in the door's cell) and
+# opens it, as A does (dmove 1, the slide's sound); once it is all the way open the
+# monster walks through, and stops MON_REACH from the player at x $0700 (tools/model.py
+# lobby 0640 0380 00 --doors FF --chase 400). A locked door stays shut (src/doors.s, knock).
+description = "Monsters: one opens a shut door in its way"
+source = "tests/carts/lobby-door.s"
+open_bios = true
+frames = 420
+press = ["20:a:3"]
+
+[[check]]
+frame = 266
+ram = ["@dmove=00", "@dopen=00", "@spx=091C", "@mhp=83"]
+
+[[check]]
+frame = 320
+ram = ["@dmove=01", "@spx=0844", "@sfx=03", "@sfx_played=05"]
+
+[[check]]
+frame = 340
+ram = ["@dmove=02", "@dopen=FF"]
+
+[[check]]
+frame = 420
+ram = ["@spx=0700", "@spy=0380", "@dmove=02", "@dopen=FF"]

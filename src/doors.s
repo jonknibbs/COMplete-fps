@@ -10,9 +10,9 @@
 ; The step to the cell ahead, by the way the player faces: east, south, west, north.
 ahead:  .db 1, 16, $FF, $F0
 
-; The door in the cell ahead (the way faced, to the nearest quarter turn): Z clear and its
-; number in r9 (r8 0), or Z set when that cell is no door. Uses r0-r5, rr8.
-door_ahead:
+; The cell ahead (the way faced, to the nearest quarter turn) in rr8 (y * 16 + x). Uses
+; r0-r5.
+cell_ahead:
         mov r5, pa              ; (pa + 32) / 64
         add r5, #32
         swap r5
@@ -28,6 +28,19 @@ door_ahead:
         add r0, r1              ; the cell ahead
         clr r8
         mov r9, r0
+        ret
+
+; Z set when the cell ahead is the exit. Uses r0-r5, rr8.
+exit_ahead:
+        call cell_ahead
+        mov r0, GAME_MAP(rr8)
+        cmp r0, #EXIT_TYPE
+        ret
+
+; The door in the cell ahead: Z clear and its number in r9 (r8 0), or Z set when that cell
+; is no door. Uses r0-r5, rr8.
+door_ahead:
+        call cell_ahead
         mov r0, GAME_MAP + MAP_SOLID(rr8)
         and r0, #$80
         br z, .none
@@ -37,12 +50,17 @@ door_ahead:
         cmp r0, #$FF            ; (clears Z)
 .none:  ret
 
-; A opens the door ahead (with its slide sound; open, it waits its whole time again); a
-; locked one only with a key, which unlocks it for good (else it rattles, SFX_LOCKED); then
-; every door moves one tick on, with a clunk when it stops.
-doors:  mov r0, pad_new
+; A at the exit ends the level (src/title.s, `finish`). A opens the door ahead (with its
+; slide sound; open, it waits its whole time again); a locked one only with a key, which
+; unlocks it for good (else it rattles, SFX_LOCKED). Then (`door_ticks`) every door moves
+; one tick on, with a clunk when it stops.
+door_use:
+        mov r0, pad_new
         bbc r0, #PAD_A, .tick
-        call door_ahead
+        call exit_ahead
+        br nz, .door
+        jmp finish
+.door:  call door_ahead
         br z, .tick
         call lock_of            ; locked: a key unlocks it for good, or it rattles
         br z, .free
@@ -65,11 +83,12 @@ doors:  mov r0, pad_new
         mov r0, #DOOR_WAIT      ; open: wait again
         mov dwait(rr8), r0
         br .tick
-.start: mov r0, #1              ; shut or shutting: open
-        mov dmove(rr8), r0
-        mov r0, #SFX_SLIDE
-        call play_sfx
-.tick:  clr r8                  ; rr8 = the door
+.start: jmp start_open           ; shut or shutting: open
+.tick:  ret
+
+; Every door one tick on. Uses r0-r9.
+door_ticks:
+        clr r8                  ; rr8 = the door
         clr r9
 .each:  mov r0, ndoors
         cmp r9, r0
@@ -115,6 +134,8 @@ doors:  mov r0, pad_new
         mov r1, GAME_MAP + MAP_DOORS + 1(rr8)
         cmp r0, r1
         br z, .again
+        call other_in           ; or the other player (co-op: src/coop.s)
+        br nz, .again
         call mon_in             ; or a monster
         br z, .shut
 .again: mov r0, #1              ; then try again next tick
@@ -141,6 +162,33 @@ doors:  mov r0, pad_new
         mov r0, #SFX_CLUNK
         call play_sfx
         jmp .next
+
+; Door rr8 starts to open, with its slide sound. Uses r0-r3.
+start_open:
+        mov r0, #1
+        mov dmove(rr8), r0
+        mov r0, #SFX_SLIDE
+        jmp play_sfx
+
+; A monster's step stopped in cell (r2 x, r3 y): if it is a door, shut or closing and not
+; locked, the monster opens it (it walks on once the door is all the way open). Uses
+; r0-r3, r8, r9.
+knock:  mov r9, r3
+        swap r9
+        or r9, r2
+        clr r8
+        mov r0, GAME_MAP + MAP_SOLID(rr8)
+        bbc r0, #7, .no
+        and r0, #$7F
+        mov r9, r0
+        call lock_of
+        br nz, .no              ; locked: it stays shut
+        mov r0, dmove(rr8)
+        cmp r0, #0
+        br z, start_open
+        cmp r0, #3
+        br z, start_open
+.no:    ret
 
 ; Z clear when door r9 is still locked (`locks`); r1 its bit. Uses r0, r1.
 lock_of:

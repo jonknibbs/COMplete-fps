@@ -1,0 +1,23 @@
+# Power clears EXTRA RAM's part when it is on, and touches nothing when it is off (then the
+# part may be the Phone Book's). xram-junk.s: $5A left over in F300-F3FB. Power at 20, off:
+# still $5A. On (A, A), Power at 120: zeros, off. Under the open BIOS, which has no
+# power-off, the title goes on (power_off returns); `power` is cleared.
+description = "Power: EXTRA RAM's part cleared when on, untouched when off"
+source = "tests/carts/xram-junk.s"
+open_bios = true
+frames = 140
+press = ["20:power:3", "40:down:3", "55:down:3", "70:down:3", "85:a:3", "100:a:3",
+         "120:power:3"]
+
+[[check]]
+frame = 35
+ram = ["@power=00", "@mode=01", "@xram=00", "F300=5A", "F3FB=5A"]
+
+[[check]]
+frame = 115
+ram = ["@xram=01", "F300=5A"]
+
+[[check]]
+frame = 140
+ram = ["@power=00", "@mode=01", "@xram=00", "F300=00", "F37F=00", "F3FB=00",
+       "F3FC=AAAAAAAA", "E000=F00000FF"]

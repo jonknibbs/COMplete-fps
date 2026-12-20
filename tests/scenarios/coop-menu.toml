@@ -1,0 +1,23 @@
+# Menu in co-op (src/coop.s) on tests/carts/coop.s (the game, no cards), linked as in coop-link, the other console
+# scripted: its events (nothing pressed) a frame each from 170. Menu here at 200: the events
+# sent for the next steps carry it (bit 7 of the shot byte: $88, sent twice while Menu is
+# held), and the step it comes in takes this console back to the title, the link shut (its
+# state cleared, the UART off: URTC 0; its interrupt off: IE0 0), co-op over, the first level
+# chosen. EXTRA RAM stays on. (coop-their-menu: the other's Menu.)
+description = "Co-op: Menu here takes this console back to the title, the link shut"
+source = "tests/carts/coop.s"
+open_bios = true
+frames = 240
+press = ["20:down:3", "35:down:3", "50:down:3", "65:a:3", "80:a:3", "95:down:3", "110:a:3", "200:menu:3"]
+link_send = ["130:A501", "150:5A01"]
+link_each = ["170:S000008*60"]
+
+[[check]]
+frame = 195
+ram = ["@mode=00", "@coop=01", "@link_st=03"]
+
+[[check]]
+frame = 240
+ram = ["@mode=01", "@coop=00", "@link_st=00", "@xram=01", "@level=00", "@step=22",
+       "002E=00", "0010=00"]
+link_sent = ["A56B5A6B", "S000008*3", "N02", "S000008*29", "S000088*2"]

@@ -1,0 +1,17 @@
+# EXTRA RAM fits beside a Phone Book whose entries end just below its part: 20 entries of
+# 243 bytes, the chain's $FF at F2FF (xram-fits.s). Turning it on shows the notice that
+# nothing of the Phone Book's is touched (notice 0); A turns it on, and every entry is as
+# it was.
+description = "EXTRA RAM: the Phone Book's chain ends at F2FF, just below its part: it fits"
+source = "tests/carts/xram-fits.s"
+open_bios = true
+frames = 120
+press = ["20:down:3", "35:down:3", "50:down:3", "70:a:3", "100:a:3"]
+
+[[check]]
+frame = 90
+ram = ["@mode=02", "@notice=00", "@xram=00", "E003=F0F041", "F2FE=F0FF"]
+
+[[check]]
+frame = 120
+ram = ["@mode=01", "@xram=01", "E000=F00000F0F041", "F2FE=F0FF", "F3FC=AAAAAAAA"]

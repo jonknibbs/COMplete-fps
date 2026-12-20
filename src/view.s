@@ -3,9 +3,55 @@
 
 ; ----------------------------------------------------------------- one tick of logic
 ; Left and Right turn TURN a tick; Up walks WALK forward, Down as far back; the player takes
-; the pickups they reach (src/pickups.s); B shoots and the monsters move (src/monsters.s); A opens a door (src/doors.s), and the doors move; then the
-; sound (src/sound.s). Health run out, the level starts again.
-update: call read_input
+; the pickups they reach (src/pickups.s); B shoots and the monsters move (src/monsters.s);
+; A opens a door (src/doors.s), and the doors move; then the
+; sound (src/sound.s). Health run out, the level starts again. C shows or hides the frame
+; rate; Menu goes back to the title. On the title, its own tick (src/title.s).
+;
+; The tick is in phases: what each player does (`phase_a`, `phase_b`, `phase_c`) and what
+; the world does between them (the monsters, the doors). What a player sees on its view
+; (the monsters it wakes, the one B would hit) comes in as events (`events`), worked out
+; before the tick from the last frame drawn: so in co-op each console sends its player's,
+; and both run the same tick (src/coop.s).
+update: mov r0, power           ; Power: the console off (src/xram.s)
+        cmp r0, #0
+        jmp nz, power_down
+        mov r0, mode
+        cmp r0, #0
+        jmp nz, title_tick
+        mov r0, coop            ; co-op: in steps, with the other console (src/coop.s)
+        cmp r0, #0
+        jmp nz, coop_update
+        call read_input
+        mov r0, quit            ; (the title's tick clears it)
+        cmp r0, #0
+        jmp nz, to_title
+        call clock              ; the level's time (src/title.s)
+        call events             ; what the player sees: the monsters to wake, B's target
+        mov r0, ev_wake
+        mov wake_all, r0
+        call phase_a
+        call monsters
+        call phase_b
+        call door_ticks
+        call phase_c
+        jmp sound_tick
+
+; A player's turn, walk, pickups and shot (B: at ev_shot), and C (the frame rate). Uses
+; r0-r9.
+phase_a:
+        mov r0, pad_new
+        bbc r0, #PAD_C, .pose
+        mov r0, coop            ; (only this console's player's C)
+        cmp r0, #0
+        br z, .fps
+        mov r0, sfx_quiet
+        cmp r0, #0
+        br nz, .pose
+.fps:   mov r0, fps_on
+        xor r0, #1
+        mov fps_on, r0
+.pose:
         movw rr0, px            ; where the player was: footsteps or a bump
         movw ox, rr0
         movw rr0, py
@@ -23,19 +69,25 @@ update: call read_input
         mov r1, pa
         call walk
 .down:  mov r0, pad
-        bbc r0, #PAD_DOWN, .doors
+        bbc r0, #PAD_DOWN, .take
         mov r1, pa
         add r1, #128            ; backwards
         call walk
-.doors: call pickups
-        call monsters
-        call doors
+.take:  call pickups
+        jmp fire
+
+; A player's A: the exit, or the door ahead (src/doors.s). Uses r0-r9.
+phase_b:
+        jmp door_use
+
+; A player's footsteps; health run out, the level starts again. Uses r0-r9.
+phase_c:
         call footsteps
         mov r0, hp
         cmp r0, #0
-        br nz, .sound
-        call restart
-.sound: jmp sound_tick
+        br nz, .alive
+        jmp dead                ; (src/coop.s)
+.alive: ret
 
 ; Move the player one step towards angle r1: x by move_cos[r1], y by move_cos[r1 - 64].
 ; Each axis moves on its own, unless the point RADIUS ahead of the player on that axis is
@@ -101,12 +153,17 @@ cell:   mov r9, r3
         ret
 
 ; ----------------------------------------------------------------- one frame
-render: pushw rr10
+render: mov r0, mode
+        cmp r0, #0
+        jmp nz, title_draw      ; (or the notice: src/xram.s)
+        pushw rr10
         pushw rr12
         pushw rr14
         call hud_state
+        call coop_place         ; the other player, in co-op (src/coop.s)
         call cast
         call draw
+        call coop_unplace
         call hud
         popw rr14
         popw rr12
@@ -114,14 +171,17 @@ render: pushw rr10
         ret
 
 ; Draw the back page's columns whose `heights` or `texcols` byte differs from what that
-; page holds (`drawn0` or `drawn1`, the page's last frame, two frames ago). The DMA copies
-; the ray's strip (2 columns: a wall of its half-height and type, its texel column, its
-; side's shade) over the rows either wall covers: a textured wall changes all through when
-; it moves, but the ceiling and floor beyond both walls never change.
+; page holds (`drawn0` or `drawn1`, the page's last frame, two frames ago). The strips hold
+; only the rows the view shows of a wall: where the old wall was taller (or the column is
+; not known), the ceiling and floor go first, one copy across each run of such columns
+; (`fill_run`); then the DMA copies the ray's strip (2 columns: a wall of its half-height
+; and type, its texel column) over the wall's rows, through the pen map PEN_DARK on the
+; dark side. The ceiling and floor beyond both walls never change.
 ;
-; Then the sprites, far to near, over the columns redrawn this frame: a sprite that moved
-; on the view (its `sproj` record differs from the page's) first marks its old and new
-; columns not known, so they are redrawn whole. Changes r10-r15.
+; Then the sprites, far to near, over the columns redrawn this frame: a view slot whose
+; sprite moved or changed (its `sproj` and `sart` differ from its record, `sdrawn`) first
+; marks its old and new columns not known on both pages, so they are redrawn whole: the
+; other page, two frames behind, also had them marked the frame between. Changes r10-r15.
 draw:   movw rr12, #drawn0
         mov r0, back_page
         cmp r0, #0
@@ -130,52 +190,82 @@ draw:   movw rr12, #drawn0
 .page:  mov r0, dframe          ; this frame's mark for `fresh`
         inc r0
         mov dframe, r0
-        clr r10                 ; r10 = the sprite, rr14 = 4 * it
+        clr r10                 ; r10 = the slot, r11 = 5 * it, rr14 = 4 * it
+        clr r11
         movw rr14, #0
-.spr:   mov r0, nspr
-        cmp r10, r0
+.spr:   cmp r10, #VIEW_SLOTS
         jmp z, .walls
-        movw rr8, rr12          ; rr8 = the page's record of it
-        addw rr8, rr14
+        clr r8                  ; rr8 = its record (sdrawn)
+        mov r9, r11
         mov r0, sproj(rr14)
-        mov r1, 2 * RAYS(rr8)
+        mov r1, sdrawn(rr8)
         cmp r0, r1
         br nz, .moved
         mov r0, sproj + 1(rr14)
-        mov r1, 2 * RAYS + 1(rr8)
+        mov r1, sdrawn + 1(rr8)
         cmp r0, r1
         br nz, .moved
         mov r0, sproj + 2(rr14)
-        mov r1, 2 * RAYS + 2(rr8)
+        mov r1, sdrawn + 2(rr8)
         cmp r0, r1
         br nz, .moved
         mov r0, sproj + 3(rr14)
-        mov r1, 2 * RAYS + 3(rr8)
+        mov r1, sdrawn + 3(rr8)
         cmp r0, r1
-        br z, .same
-.moved: mov r0, 2 * RAYS(rr8)   ; where it was
+        br nz, .moved
+        clr r6
+        mov r7, r10
+        mov r0, sart(rr6)
+        mov r1, sdrawn + 4(rr8)
+        cmp r0, r1
+        jmp z, .same
+.moved: mov r0, sdrawn(rr8)     ; where it was
         cmp r0, #0
         br z, .now
-        mov r2, 2 * RAYS + 1(rr8)
-        mov r3, 2 * RAYS + 2(rr8)
-        call unknown
+        mov r2, sdrawn + 1(rr8)
+        mov r3, sdrawn + 2(rr8)
+        call unknown2
 .now:   mov r0, sproj(rr14)     ; where it is
-        mov 2 * RAYS(rr8), r0
+        mov sdrawn(rr8), r0
         cmp r0, #0
         br z, .rest
         mov r2, sproj + 1(rr14)
         mov r3, sproj + 2(rr14)
-        call unknown
+        call unknown2
 .rest:  mov r0, sproj + 1(rr14)
-        mov 2 * RAYS + 1(rr8), r0
+        mov sdrawn + 1(rr8), r0
         mov r0, sproj + 2(rr14)
-        mov 2 * RAYS + 2(rr8), r0
+        mov sdrawn + 2(rr8), r0
         mov r0, sproj + 3(rr14)
-        mov 2 * RAYS + 3(rr8), r0
+        mov sdrawn + 3(rr8), r0
+        clr r6
+        mov r7, r10
+        mov r0, sart(rr6)
+        mov sdrawn + 4(rr8), r0
 .same:  inc r10
+        add r11, #5
         add r15, #4
         jmp .spr
-.walls: movw rr10, #0           ; rr10 = the ray
+.walls: clr r4                  ; the gun: its frame changed on this page? (rr4: the page)
+        mov r5, back_page
+        clr r1                  ; r1 = its frame now
+        mov r0, gun
+        cmp r0, #0
+        br z, .held
+        inc r1
+.held:  mov r0, gun_pg(rr4)
+        cmp r0, r1
+        br z, .walls1
+        mov gun_pg(rr4), r1
+        mov r2, #GUN_RAY        ; then its columns are drawn whole
+        mov r3, #GUN_RAY + GUN_RAYS
+        call unknown
+.walls1:
+        movw rr10, #0           ; rr10 = the ray
+        clr r9                  ; r9 = the first column after the ceiling and floor filled
+        mov r0, back_page       ; r15 = DMVP: bit 1, write VRAM page 1
+        sll r0
+        mov r15, r0
 .col:   mov r0, heights(rr10)   ; r0, r1: what to draw; r2, r3: what the page holds
         mov r1, texcols(rr10)
         mov r2, @rr12
@@ -184,149 +274,186 @@ draw:   movw rr12, #drawn0
         br nz, .new
         cmp r1, r3
         jmp z, .next
-.new:   mov r4, dframe          ; redrawn: sprites go over it
+.new:   mov r6, r0              ; r6 = the half-height on the view, n = min(h, MAX_HALF)
+        and r6, #$7F
+        cmp r6, #MAX_HALF + 1
+        br c, .n
+        mov r6, #MAX_HALF
+.n:     cmp r11, r9             ; first the ceiling and floor where the old wall was taller,
+        br c, .rec              ;   for the run of such columns from here (unless done): it
+        cmp r6, #MAX_HALF       ;   shrinks when n < MAX_HALF and n < the old (not known: any)
+        br z, .rec
+        cmp r3, #$FF
+        br z, .fill
+        and r2, #$7F
+        cmp r6, r2
+        br nc, .rec
+.fill:  call fill_run
+.rec:   mov r4, dframe          ; redrawn: sprites go over it
         mov fresh(rr10), r4
         mov @rr12, r0
         mov RAYS(rr12), r1
-        mov r5, r1              ; the strip's image bank: TEX_IMAGE + set * SET_BANKS + h / 16,
-        srl r5                  ;   set = (type - 1) * 2 + side
-        srl r5
-        and r5, #$1E
-        bbc r0, #7, .light
-        cmp r5, #2 * (DOOR_TYPE - 1)
-        jmp z, .door            ; the door's dark side: a way of its own
-        inc r5
-.light: clr r4
-        mult rr4, #SET_BANKS    ; r5 = set * SET_BANKS
-        mov r6, r0
-        and r6, #$7F            ; r6 = the half-height
-        mov r7, r6
-        swap r7
-        and r7, #$07
-        add r5, r7
-        add r5, #TEX_IMAGE
-        mov DMBR, r5
-        mov r7, r6              ; its lines: (h % 16) * 16 + 2u
-        swap r7
-        and r7, #$F0
-        mov r5, r1
-        and r5, #$07
-        sll r5
-        or r7, r5
-        mov DMY1, r7
         mov r7, r11
         sll r7
         mov DMY2, r7            ; to screen columns 2i, 2i+1
-        cmp r3, #$FF
-        br z, .whole
-        and r2, #$7F            ; the larger half-height, at most the screen's
-        cmp r2, r6
-        br c, .max
-        mov r6, r2
-.max:   cmp r6, #MAX_HALF + 1
-        br c, .rows
-        mov r6, #MAX_HALF
-.rows:  mov r2, #HORIZON        ; rows HORIZON - larger .. HORIZON + larger
+        clr r4                  ; then the wall: its type's record in wall_draw (4 bytes a
+        mov r5, r1              ;   type), rr4 = 4 * (type - 1); its strips, half-height h's
+        srl r5                  ;   (strip_bank, strip_line, strip_row) from its first
+        and r5, #$7C            ;   image bank
+        clr r2
+        mov r3, r0
+        and r3, #$7F            ; rr2 = h
+        mov r7, strip_bank(rr2)
+        add r7, wall_draw(rr4)
+        mov DMBR, r7
+        mov r7, wall_draw + 1(rr4)  ; its pen map: the light side's,
+        bbc r0, #7, .light
+        mov r7, wall_draw + 2(rr4)  ;   or the dark side's (a texture's: each pen one darker)
+.light: mov DMPL, r7
+        mov r5, r1              ; lines + 2u
+        sll r5
+        and r5, #$0E
+        mov r7, strip_line(rr2)
+        or r7, r5
+        mov DMY1, r7
+        mov r4, strip_row(rr2)
+        mov r2, #HORIZON        ; rows HORIZON - n .. HORIZON + n (as `copy` does, here for speed)
         sub r2, r6
+        mov DMX2, r2
+        mov DMX1, r4
         mov r3, r6
         sll r3
-        call band
-        br .next
-.whole: clr r2                  ; not known: the whole column
-        mov r3, #VIEW_H
-        call band
+        dec r3
+        mov DMDX, r3
+        mov DMDY, #RAY_W - 1
+        mov DMVP, r15
+        di                      ; (as dma_go)
+        push IE0
+        mov IE0, #IE0_DMA
+        clr IE1
+        mov DMC, #DMC_OPAQUE
+        halt
+        bclr IR0, #7
+        mov IE1, #IE1_RUN
+        pop IE0
+        ei
 .next:  incw rr12
         inc r11
         cmp r11, #RAYS
         jmp nz, .col
-        jmp sprites
+        call sprites
+        jmp gun_draw
 
-; The door's dark side has no strips of its own: its light side's (set r5), darkened as it
-; copies, as .light .. .next do the rest. The door is seldom in view, so this costs little.
-.door:  clr r4
-        mult rr4, #SET_BANKS
-        mov r6, r0
-        and r6, #$7F            ; r6 = the half-height
-        mov r7, r6
-        swap r7
-        and r7, #$07
-        add r5, r7
-        add r5, #TEX_IMAGE
-        mov DMBR, r5
-        mov r7, r6              ; its lines: (h % 16) * 16 + 2u
-        swap r7
-        and r7, #$F0
-        mov r5, r1
-        and r5, #$07
-        sll r5
-        or r7, r5
-        mov DMY1, r7
-        mov r7, r11
-        sll r7
-        mov DMY2, r7
+; From column r11 (the page's record at rr12), while columns changed and shrink, fill the
+; rows the tallest old wall among them took with the ceiling and floor: one copy across
+; them all, from BG_IMAGE (its lines are the screen's columns). r9 = the column after them.
+; Their walls follow, one by one. Uses r2-r5, r7, r8.
+fill_run:
+        push r0
+        push r1
+        push r6
+        pushw rr12
+        clr r8                  ; the tallest old half-height
+        movw rr4, rr10          ; column j
+.scan:  cmp r5, #RAYS
+        br z, .end
+        mov r0, heights(rr4)
+        mov r2, @rr12
+        mov r3, RAYS(rr12)
+        cmp r0, r2
+        br nz, .ch
+        mov r1, texcols(rr4)
+        cmp r1, r3
+        br z, .end              ; unchanged
+.ch:    mov r6, r0              ; shrinks? (as `draw` tests it)
+        and r6, #$7F
+        cmp r6, #MAX_HALF
+        br nc, .end
         cmp r3, #$FF
-        br nz, .dknown
-        mov r6, #MAX_HALF       ; not known: the whole column (HORIZON - MAX_HALF is row 0)
-        br .drows
-.dknown:
-        and r2, #$7F            ; the larger half-height, at most the screen's
-        cmp r2, r6
-        br c, .dmax
-        mov r6, r2
-.dmax:  cmp r6, #MAX_HALF + 1
-        br c, .drows
-        mov r6, #MAX_HALF
-.drows: and r0, #$7F            ; r0 = the door's half-height in the view
-        cmp r0, #MAX_HALF + 1
-        br c, .dk
-        mov r0, #MAX_HALF
-.dk:    mov r1, r6              ; r1 = the band's floor rows under the door
-        sub r1, r0
-        mov r2, #HORIZON        ; the ceiling's rows and the door's, each pen one darker but
-        sub r2, r6              ;   pen 0 (the ceiling's, which no texture uses)
-        mov r3, r6
-        add r3, r0
+        br nz, .k
+        mov r2, #MAX_HALF
+.k:     and r2, #$7F
+        cmp r6, r2
+        br nc, .end
+        cmp r8, r2
+        br nc, .max
+        mov r8, r2
+.max:   inc r5
+        incw rr12
+        br .scan
+.end:   popw rr12
+        mov r9, r5
+        cmp r8, #MAX_HALF + 1   ; o: at most the view's
+        br c, .o
+        mov r8, #MAX_HALF
+.o:
+        mov DMBR, #BG_IMAGE
+        mov r7, r11             ; columns 2i .. 2j - 1
+        sll r7
+        mov DMY1, r7
+        mov DMY2, r7
+        mov r3, r9
+        sub r3, r11
+        sll r3
+        dec r3
+        mov DMDY, r3
+        mov r2, #HORIZON        ; rows HORIZON - o .. HORIZON + o
+        sub r2, r8
+        mov DMX2, r2
+        add r2, #BG_ROW
+        mov DMX1, r2
+        mov r3, r8
+        sll r3
+        dec r3
+        mov DMDX, r3
+        mov DMPL, #PEN_LIGHT
+        mov r3, back_page
+        sll r3
+        mov DMVP, r3
         mov r7, #DMC_OPAQUE
-        mov r6, #PEN_DARK
-        call bandp
-        cmp r1, #0
-        jmp z, .next
-        mov r2, #HORIZON        ; then the floor's as they are
-        add r2, r0
-        mov r3, r1
-        call band
-        jmp .next
+        call dma_go
+        pop r6
+        pop r1
+        pop r0
+        ret
 
-        .if HORIZON != MAX_HALF
-        .error "the door's dark side takes the whole column as MAX_HALF about HORIZON"
-        .endif
-        .if VIEW_H != 2 * HORIZON
-        .error "the door's dark side takes the whole column as MAX_HALF about HORIZON"
-        .endif
+; Mark both pages' columns r2 to r3 - 1 not known (a slot's sprite moved or changed: each
+; page must redraw them, whichever drew it last). Uses r0-r2, rr4.
+unknown2:
+        pushw rr12
+        push r2
+        movw rr12, #drawn0
+        call unknown
+        pop r2
+        movw rr12, #drawn1
+        call unknown
+        popw rr12
+        ret
 
-; Mark the page's (rr12) columns r2 to r3 - 1 not known. Uses r0, r2, rr4.
+; Mark the page's (rr12) columns r2 to r3 - 1 (r2 < r3) not known. Uses r0, r1, rr4.
 unknown:
         clr r4
         mov r5, r2
         addw rr4, rr12
+        addw rr4, #RAYS
+        mov r1, r3
+        sub r1, r2
         mov r0, #$FF
-.mark:  mov RAYS(rr4), r0
-        incw rr4
-        inc r2
-        cmp r2, r3
-        br nz, .mark
+.mark:  mov (rr4)+, r0
+        dbnz r1, .mark
         ret
 
 ; The sprites over this frame's redrawn columns, far to near: in each, where the sprite is
 ; nearer than the wall (taller), its strip (half-height h, texel column u = (8j + 4) / h at
-; place j across it) see-through over the rows it covers. Changes r10-r15.
+; place j across it) see-through over the rows it covers. What doesn't change across a
+; sprite is worked out once (sp_bank ...), and u carried from column to column: 8 more, a
+; remainder r6 over h. Changes r10-r15.
 sprites:
         movw rr14, #0           ; r15: the place in sorder
-.each:  mov r0, nspr
-        cmp r15, r0
+.each:  cmp r15, #VIEW_SLOTS
         br nz, .one
         ret
-.one:   mov r0, sorder(rr14)    ; the sprite: r0 = k
+.one:   mov r0, sorder(rr14)    ; the slot: r0 = k
         clr r2                  ; rr2 = 4k: its sproj
         mov r3, r0
         sll r3
@@ -342,16 +469,38 @@ sprites:
         mov r9, r1              ; r9 = the ray after the last
         mov r1, sproj + 3(rr2)
         mov r12, r1             ; r12 = j, the place across the sprite
-        mov r3, r0              ; its type
+        mov r3, r0              ; its art
         clr r2
-        mov r5, stype(rr2)
-        clr r4                  ; r13 = its strips' image bank: spr_base[type] + h / 16
-        mov r1, spr_base - 1(rr4)
+        mov r5, sart(rr2)
+        clr r4                  ; its strips: the art's first image bank, and h's
+        mov r0, spr_base - 1(rr4)
+        clr r2
+        mov r3, r8
+        mov r1, strip_bank(rr2)
+        add r0, r1
+        mov sp_bank, r0
+        mov r0, strip_line(rr2)
+        mov sp_line, r0
+        mov r0, strip_row(rr2)
+        mov sp_row, r0
+        mov r3, r8              ; rows HORIZON - h .. HORIZON + h, in the view
+        cmp r3, #MAX_HALF + 1
+        br c, .rows
+        mov r3, #MAX_HALF
+.rows:  mov r2, #HORIZON
+        sub r2, r3
+        mov sp_top, r2
+        sll r3
+        mov sp_n, r3
+        clr r4                  ; u = (8j + 4) / h: r12 = 2u, r6 the remainder
+        mov r5, r12
+        mult rr4, #SPR_W
+        addw rr4, #SPR_W / 2
+        clr r6
         mov r7, r8
-        swap r7
-        and r7, #$07
-        add r1, r7
-        mov r13, r1
+        div rr4, rr6
+        sll r5
+        mov r12, r5
 .col:   mov r0, fresh(rr10)     ; redrawn this frame?
         mov r1, dframe
         cmp r0, r1
@@ -360,51 +509,89 @@ sprites:
         and r0, #$7F
         cmp r0, r8
         br nc, .skip
-        clr r4                  ; u = (8j + 4) / h
-        mov r5, r12
-        mult rr4, #SPR_W
-        addw rr4, #SPR_W / 2
-        clr r6
-        mov r7, r8
-        div rr4, rr6
-        sll r5                  ; its lines: (h % 16) * 16 + 2u
-        mov r6, r8
-        swap r6
-        and r6, #$F0
-        or r6, r5
-        mov DMY1, r6
-        mov r5, r13
-        mov DMBR, r5
+        mov r7, sp_bank         ; its strip: lines + 2u
+        mov DMBR, r7
+        mov r7, sp_line
+        or r7, r12
+        mov DMY1, r7
         mov r7, r11
         sll r7
         mov DMY2, r7            ; to screen columns 2i, 2i+1
-        mov r3, r8              ; rows HORIZON - h .. HORIZON + h, in the view
-        cmp r3, #MAX_HALF + 1
-        br c, .rows
-        mov r3, #MAX_HALF
-.rows:  mov r2, #HORIZON
-        sub r2, r3
-        sll r3
+        mov r4, sp_row
+        mov r2, sp_top
+        mov r3, sp_n
         mov r7, #DMC_CLEAR      ; pen 0 is see-through
-        call bandc
-.skip:  inc r12
-        inc r11
+        call copy
+.skip:  add r6, #SPR_W          ; the next column's u
+.u:     cmp r6, r8
+        br c, .un
+        sub r6, r8
+        add r12, #2
+        br .u
+.un:    inc r11
         cmp r11, r9
         br nz, .col
 .next:  inc r15
         jmp .each
 
-; Copy r3 rows (1-VIEW_H) to screen row r2 of the back page's columns at DMY2, from the
-; strip DMBR and DMY1 name, ROW_SHIFT rows lower in it (the strips centre walls on row 80,
-; the view on HORIZON): every pen (`band`) or as DMC r7 says (`bandc`), pens as they are;
-; or with DMC r7 and the pen map r6 (`bandp`). Uses r2, r3, r7.
-band:   mov r7, #DMC_OPAQUE
-bandc:  mov DMPL, #PEN_LIGHT    ; the strips hold the shades: pens as they are
-        br band2
-bandp:  mov DMPL, r6
-band2:  mov DMX2, r2            ; to screen rows r2 ..
-        add r2, #ROW_SHIFT
-        mov DMX1, r2            ; ... from the strip's rows r2 + ROW_SHIFT ..
+; The gun over this frame's redrawn columns among its own (GUN_RAY, GUN_RAYS of them), its
+; frame `gun_pg` holds for the page, see-through and through PEN_GUN: one copy for each run
+; of redrawn columns. Uses r0-r7, r10, r11.
+gun_draw:
+        clr r4
+        mov r5, back_page
+        mov r7, gun_pg(rr4)     ; r6 = the frame's first line, GUN_LINE + GUN_W * frame
+        mult rr6, #GUN_W        ;   (r6 zero, r7 the product's low byte)
+        add r7, #GUN_LINE
+        mov r6, r7
+        mov r1, dframe
+        clr r10
+        mov r11, #GUN_RAY       ; rr10 = the ray
+.scan:  cmp r11, #GUN_RAY + GUN_RAYS
+        br nz, .look
+        ret
+.look:  mov r0, fresh(rr10)
+        cmp r0, r1
+        br z, .run
+        inc r11
+        br .scan
+.run:   mov r2, r11             ; r2 = the run's first ray
+.more:  inc r11
+        cmp r11, #GUN_RAY + GUN_RAYS
+        br z, .copy
+        mov r0, fresh(rr10)
+        cmp r0, r1
+        br z, .more
+.copy:  mov DMBR, #BG_IMAGE
+        mov r7, r2              ; from line GUN_LINE + GUN_W * frame + 2 (first - GUN_RAY)
+        sub r7, #GUN_RAY
+        sll r7
+        add r7, r6
+        mov DMY1, r7
+        mov r7, r2              ; to screen columns 2 first ..
+        sll r7
+        mov DMY2, r7
+        mov r7, r11             ; .. 2 (after - first) of them
+        sub r7, r2
+        sll r7
+        dec r7
+        mov DMDY, r7
+        mov DMX1, #0
+        mov DMX2, #GUN_ROW
+        mov DMDX, #GUN_H - 1
+        mov DMPL, #PEN_GUN
+        mov r7, back_page
+        sll r7
+        mov DMVP, r7
+        mov r7, #DMC_CLEAR
+        call dma_go
+        br .scan
+
+; Copy r3 rows (1-VIEW_H) to screen row r2 of the back page's columns at DMY2, from row r4
+; of the strip DMBR and DMY1 name, with DMC r7, pens as they are. Uses r3, r7.
+copy:   mov DMPL, #PEN_LIGHT
+        mov DMX2, r2            ; to screen rows r2 ..
+        mov DMX1, r4            ; ... from the strip's rows r4 ..
         dec r3
         mov DMDX, r3            ; height - 1
         mov DMDY, #RAY_W - 1    ; width - 1, in lines (screen columns)
@@ -412,14 +599,17 @@ band2:  mov DMX2, r2            ; to screen rows r2 ..
         sll r3
         mov DMVP, r3
 ; Start a transfer with DMC = r7 and wait for it. The CPU halts until the DMA's request,
-; with every other interrupt masked meanwhile (Timer1's request waits, and is taken after).
+; with every other interrupt masked meanwhile (Timer1's request waits, and is taken after;
+; so does the UART's, while linked: the longest copy, the whole screen, is shorter than a
+; byte on the cable, so none is lost, as `gc-cli --dma-timing` estimates it).
 dma_go: di
+        push IE0                ; (the UART's interrupt, while linked: src/coop.s)
         mov IE0, #IE0_DMA
         clr IE1
         mov DMC, r7
         halt
         bclr IR0, #7
         mov IE1, #IE1_RUN
-        mov IE0, #IE0_RUN
+        pop IE0
         ei
         ret

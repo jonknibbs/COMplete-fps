@@ -3,3 +3,4 @@ __pycache__/
 *.tgc
 *.sym
 .source.txt
+editor/target/

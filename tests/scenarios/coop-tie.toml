@@ -1,0 +1,34 @@
+# Linking (src/coop.s) when both consoles have the same number: the other's HELLO carries $B7,
+# this console's too (its second try: the first had $99). Neither can go first: the link fails,
+# back to the title with a rattle (SFX_LOCKED), the link shut; no READY sent. Before it, B
+# while linking goes back as well (with a click), and A on 2 PLAYERS with EXTRA RAM off only
+# rattles.
+description = "Linking: B cancels; the same number on both fails; EXTRA RAM off: 2 PLAYERS rattles"
+source = "tests/carts/coop.s"
+open_bios = true
+frames = 260
+press = ["20:down:3", "35:down:3", "50:down:3", "65:down:3", "80:a:3", "95:up:3", "110:a:3",
+         "125:a:3", "140:down:3", "155:a:3", "170:b:3", "185:a:3"]
+link_send = ["230:A5B7"]
+
+[[check]]
+frame = 90
+ram = ["@mode=01", "@level=04", "@xram=00", "@link_st=00", "@sfx_played=05"]
+link_sent = ""
+
+[[check]]
+frame = 165
+ram = ["@mode=03", "@xram=01", "@link_st=01", "@sfx_played=0A"]
+link_sent = "A599"
+
+[[check]]
+frame = 180
+ram = ["@mode=01", "@link_st=00", "@sfx_played=0B", "002E=00", "0010=00"]
+
+[[check]]
+frame = 220
+ram = ["@mode=03", "@link_st=01", "@nonce=B7", "@sfx_played=0C"]
+
+[[check]]
+frame = 260
+ram = ["@mode=01", "@coop=00", "@link_st=00", "@sfx_played=0D", "002E=00", "0010=00"]

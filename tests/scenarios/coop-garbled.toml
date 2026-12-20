@@ -1,0 +1,30 @@
+# Damage on the link cable (src/coop.s): linked as in coop-link, the other console's frames
+# each turn its player left (TURN, 2, a step). Step $20's frame comes with a byte changed: it
+# fails its check, its 6 bytes slid past; the next whole frame is for $21, later than the
+# next: this console asks for $20 again (a NAK), dropping $21-$23 until the other sends them
+# again from $20, and $22 a second time (a repeat: dropped). Then $24's frame loses a byte (5
+# slid past, $25 and $26 dropped, $24 asked for again once NAK_EVERY ticks have passed since
+# the last), sent again from $24 at 230; an added byte between two frames slides past (1:
+# rx_bad 12 in all). Every step from 2 to $28 runs, each once: the other's angle C0 - 2 * $27
+# = 72, standing where it started. At the end the other's frames stop: $29 asked for every
+# NAK_EVERY ticks (6 NAKs in all, with the first, for step 2, while the other's first frame
+# was on its way). Still linked.
+description = "Co-op: damaged frames on the cable are dropped and asked for again; play goes on"
+source = "tests/carts/coop.s"
+open_bios = true
+frames = 300
+press = ["20:down:3", "35:down:3", "50:down:3", "65:a:3", "80:a:3", "95:down:3", "110:a:3"]
+link_send = ["130:A501", "150:5A01"]
+link_each = ["170:S040008*30", "S040008~3", "S040008*3", "=20", "S040008*4", "=22", "S040008",
+             "=24", "S040008-2", "S040008*2", "230:=24", "S040008*3", "AA", "S040008*2"]
+
+[[check]]
+frame = 215
+ram = ["@mode=00", "@coop=01", "@their_n=24", "@naks=02", "@rx_bad=0B", "@rx_err=00"]
+
+[[check]]
+frame = 300
+ram = ["@mode=00", "@coop=01", "@link_st=03", "@rx_err=00", "@step=29", "@their_n=29",
+       "@my_n=2C", "@naks=06", "@rx_bad=0C", "@resent=00", "@other=02800E8072"]
+link_sent = ["A56B5A6B", "S000008*3", "N02", "S000008*30", "N20", "S000008*4", "N24",
+             "S000008*5", "N29*3"]

@@ -1,0 +1,19 @@
+; A locked door a monster can't open (the vault cart: 0380 0480, facing east). The monster
+; at (14.5, 4.5) is seen along the open row 4; the player then walks north into row 2, and
+; the monster, coming up and along row 2, meets the locked door at (6, 2) and stops.
+################
+#.....#........#
+#.....L........#
+#.....#........#
+#.............M#
+################
+################
+################
+################
+################
+################
+################
+################
+################
+################
+################

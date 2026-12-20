@@ -1,0 +1,19 @@
+; The third level: six rooms, two by three. The player starts in the south-east room
+; facing north; a brute guards the south-west room, the key the north-west, and the
+; north-east room, with the exit in its east wall, is locked from both sides.
+################
+#......#.......#
+#...K..L.....N.X
+#.M....#.......#
+###D#######L####
+#......#.......#
+#.+....#...*...#
+#......D....M..#
+#......#.......#
+###D#######D####
+#......#.......#
+#..N...#.......#
+#......D.......#
+#......#...^.c.#
+#......#.......#
+################

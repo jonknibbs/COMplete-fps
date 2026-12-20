@@ -4,6 +4,7 @@
 # counts depend on Timer1 alone, not on how long frames take; each check comes a few frames
 # after its press, once the main loop has run the last tick of it.
 description = "Turn: Right and Left move the angle by 2 a tick, wrapping at 256"
+source = "tests/carts/play.s"
 open_bios = true
 frames = 170
 press = ["60:right:60", "130:left:30"]

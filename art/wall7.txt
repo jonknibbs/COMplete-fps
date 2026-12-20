@@ -1,0 +1,2 @@
+; Wall type 7: pitch, a shade (no strips of its own: one pen on each side), as wall6.txt.
+shade # #

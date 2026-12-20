@@ -1,0 +1,52 @@
+# The intermission and the next level's card (src/title.s, CARDS; tests/carts/inter.s: the
+# first level's locked room, by the exit, facing east). Turned round west, three shots kill
+# monster 1 (kills 1, its health 0), whose blows hurt the player (health $1C); turned north,
+# the walk over the health pack at (14, 1) takes it (thing 0, health back to $28); back down
+# and turned east, A at the exit: the intermission (mode 5), the level's time stopped at 6
+# seconds (360 ticks played, `ltime` 6, `ltime_t` 0) and kept while it shows. It counts from
+# the map: THE GATE COMPLETE, KILLS 1/3 (the monsters at health 0, of `nmon`), ITEMS 1/3
+# (the pickups taken, of the map's three; the two sprites aren't counted), TIME 0:06. A: the
+# halls' card (mode 4, level 1, CARD_TICKS counting down), the player at the halls' start,
+# whole, with START_AMMO rounds, the time from 0:00 again and not counted while the card
+# shows. A again: play (mode 0), the card's count where A stopped it, the time counting.
+# (Hashes blessed after looking, 2026-12-20: at 380 the intermission, THE GATE, COMPLETE,
+# KILLS 1/3, ITEMS 1/3, TIME 0:06 and A:GO ON between the brick; at 420 the card, LEVEL 2,
+# THE HALLS, A:PLAY.)
+description = "The intermission: the level's kills, items and time; A goes on to the next level's card"
+source = "tests/carts/inter.s"
+open_bios = true
+frames = 470
+press = ["10:left:64", "90:b:3", "110:b:3", "130:b:3", "170:right:32", "210:up:40",
+         "260:down:40", "310:right:32", "360:a:3", "400:a:3", "440:a:3"]
+
+[[check]]
+frame = 200
+ram = ["@mode=00", "@kills=01", "@mhp=030003", "@hp=1C", "@taken=00"]
+
+[[check]]
+frame = 355
+ram = ["@mode=00", "@px=0E800380", "@taken=01", "@hp=28", "@ltime=0005"]
+
+[[check]]
+frame = 380
+ram = ["@mode=05", "@level=00", "@ltime=000600", "@kills=01", "@taken=01", "@nmon=03",
+       "@sfx=0C"]
+hash = "D9E5AAFE"
+
+[[check]]
+frame = 395
+ram = ["@mode=05", "@level=00", "@ltime=000600"]
+
+[[check]]
+frame = 420
+ram = ["@mode=04", "@level=01", "@card_t=66", "@px=01800280", "@pa=00", "@hp=28", "@ammo=0C",
+       "@ltime=000000", "@taken=00", "@nmon=03", "@ndoors=06", "@locks=10"]
+hash = "3869C7E1"
+
+[[check]]
+frame = 450
+ram = ["@mode=00", "@level=01", "@card_t=50", "@ltime=000008"]
+
+[[check]]
+frame = 470
+ram = ["@mode=00", "@card_t=50", "@ltime=00001D"]

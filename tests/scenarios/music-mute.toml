@@ -2,6 +2,7 @@
 # the tune waits on its first note (mus_pos $0003); pressed again at 70, it goes on from
 # there, the fourth note by frame 100.
 description = "Music mute: the Sound button stops the music and starts it again"
+source = "tests/carts/play.s"
 open_bios = true
 frames = 100
 press = ["20:sound:3", "70:sound:3"]

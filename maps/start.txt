@@ -1,21 +1,24 @@
 ; The first level: 16 rows of 16 cells, '#' (type 1) or 1-9 a wall of that type, '.' empty.
-; The border is wall. The pillar at 3-4, 2-3 is panelled (type 2), the rest brick.
+; The border is brick. The pillar at 3-4, 2-3 is panelled (type 2); the locked room's
+; walls and the inner walls to the south-east stone (3), the short walls west wood (4), and
+; the block in the middle a grate (5).
 ; L is a locked door, into the room at 12-14, 1-4; K its key. a-i: a sprite of that type
 ; (art/sprite<n>.txt) standing in the cell, which is solid. M: a monster (out of sight of
-; the start). + a health pack, * a box of rounds.
+; the start). + a health pack, * a box of rounds. ^ the player's start (facing north); X
+; the exit, in the locked room's east wall.
 ################
-#..........#..+#
-#..22....M.#...#
-#..22......L.M.#
-#..........#...#
-#......#########
+#..........3..+#
+#..22....M.3...#
+#..22......L.M.X
+#..........3...#
+#......33333####
 #*.............#
-#..#..M........#
-#..#....##.....#
-#..#....##..#..#
-#...........#..#
-#####..........#
+#..4..M........#
+#..4....55.....#
+#..4....55..3..#
+#...........3..#
+#4444..........#
 #ab............#
-#..#....#####K.#
-#..............#
+#..4....33333K.#
+#.^............#
 ################

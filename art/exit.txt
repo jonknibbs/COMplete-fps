@@ -1,0 +1,18 @@
+; The exit: a switch plate set in steel ('X' in maps; A beside it ends the level). 16 rows
+; of 8, as the walls (wall1.txt): a light plate, a lever with a dark knob in its mount.
+########
+#------#
+#--##--#
+#-####-#
+#--##--#
+#--##--#
+#--##--#
+#--++--#
+#--++--#
+#--++--#
+#-++++-#
+#-+--+-#
+#-++++-#
+#------#
+#------#
+########

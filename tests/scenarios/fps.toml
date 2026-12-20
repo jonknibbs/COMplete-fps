@@ -1,0 +1,35 @@
+# The frame-rate counter (the game cart). C shows it, in the heading's place: hud_dir $80 +
+# the frames drawn in the last whole second of Timer1 ticks (0 until the first second has
+# been counted). Standing, 60 ($3C) a second; turning, 30 ($1E). C again hides it, and the
+# heading comes back (SW, 3, after 200 ticks of Right from north), the counter's first
+# columns (FPS_X, left of the heading's) blanked.
+# (Hashes blessed after looking, 2026-12-19: at 160 the bar with the map, 60, HP and its
+# bar, 12 rounds; at 460 the same with SW and nothing of the counter left.)
+# Blessed again after looking, 2026-12-19 (160): the start's walls wood now.
+description = "FPS: C shows the frames drawn a second in the HUD, and hides them"
+source = "tests/carts/play.s"
+open_bios = true
+frames = 460
+press = ["30:c:2", "200:right:200", "430:c:2"]
+
+[[check]]
+frame = 25
+ram = ["@fps_on=00", "@hud_dir=06"]
+
+[[check]]
+frame = 40
+ram = ["@fps_on=01", "@hud_dir=80", "@hud0=80", "@hud1=80"]
+
+[[check]]
+frame = 160
+ram = ["@fps=3C", "@hud_dir=BC", "@hud0=BC", "@hud1=BC"]
+hash = "852CA60A"
+
+[[check]]
+frame = 320
+ram = ["@fps=1E", "@hud_dir=9E", "@hud0=9E", "@hud1=9E"]
+
+[[check]]
+frame = 460
+ram = ["@fps_on=00", "@hud_dir=03", "@hud0=03", "@hud1=03"]
+hash = "BA568CDE"

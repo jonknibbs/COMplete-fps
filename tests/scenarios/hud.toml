@@ -2,6 +2,7 @@
 # at the start ($C0), S (2) once 60 ticks of Right have turned it to $38. Its map's dot is
 # the player's cell, (2, 14) here ($E2). No door ahead: no prompt.
 description = "HUD: the heading follows the angle, the map dot the player's cell"
+source = "tests/carts/play.s"
 open_bios = true
 frames = 125
 press = ["60:right:60"]

@@ -1,0 +1,53 @@
+# The title screen (the release cart, src/main.s, MENU 1): it starts there, the first level
+# chosen. Down four times chooses 2 PLAYERS' row, after the levels and EXTRA RAM; Down again
+# stays there (no click); Up three times goes back to the second: seven clicks (SFX_CLICK).
+# A plays it: the halls (maps/halls.txt), first its card (mode 4: LEVEL 2, THE HALLS, the
+# hash intermission.toml blessed), the player already at its start, (1.5, 2.5) facing east,
+# whole, with its 6 doors (door 4 locked) and 8 sprites. Menu, while the card shows, goes
+# back to the title, the second still chosen; Down and A play the third, the depths: its
+# card, counting down CARD_TICKS (6 left at 385), then by itself play, from its start
+# (11.5, 13.5) facing north.
+# (Hashes blessed after looking, 2026-12-20: at 20 the title, brick above and below,
+# COMPLETE FPS (twice the font; DARK KEEP was 3 times until the rename), the three levels
+# numbered with the arrow at the first, EXTRA RAM OFF, 2 PLAYERS and A:START; at 230 the
+# same with the arrow at THE HALLS; at 385 the card, LEVEL 3, THE DEPTHS, A:PLAY; at 400 the depths' start, a door ahead between brick.)
+description = "The title: choose a level with Up and Down, A plays it (its card first), Menu goes back"
+open_bios = true
+frames = 400
+press = ["20:down:3", "35:down:3", "50:down:3", "65:down:3", "80:down:3", "95:up:3",
+         "110:up:3", "125:up:3", "150:a:3", "190:menu:3", "250:down:3", "270:a:3"]
+
+[[check]]
+frame = 20
+ram = ["@mode=01", "@level=00", "@sfx_played=00"]
+hash = "B9057A02"
+
+[[check]]
+frame = 90
+ram = ["@mode=01", "@level=04", "@sfx_played=04"]
+
+[[check]]
+frame = 140
+ram = ["@mode=01", "@level=01", "@sfx_played=07"]
+
+[[check]]
+frame = 170
+hash = "3869C7E1"
+ram = ["@mode=04", "@card_t=66", "@level=01", "@px=0180", "@py=0280", "@pa=00", "@start_x=0180028000",
+       "@hp=28", "@ammo=0C", "@ndoors=06", "@nmon=03", "@locks=10", "@keys=00"]
+
+[[check]]
+frame = 230
+ram = ["@mode=01", "@level=01", "@quit=00"]
+hash = "23979B6E"
+
+[[check]]
+frame = 385
+ram = ["@mode=04", "@level=02", "@card_t=06", "@px=0B80", "@py=0D80", "@pa=C0"]
+hash = "F5E6950A"
+
+[[check]]
+frame = 400
+ram = ["@mode=00", "@level=02", "@card_t=00", "@px=0B80", "@py=0D80", "@pa=C0", "@ndoors=07",
+       "@nmon=04", "@locks=05"]
+hash = "56ED528D"

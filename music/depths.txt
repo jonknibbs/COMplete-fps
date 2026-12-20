@@ -1,0 +1,11 @@
+; The depths' tune (the third level): an original, slow and low loop in C minor. As
+; theme.txt.
+tempo 9
+C4 3  D#4 1 G4 2  F#4 2
+F4 3  D#4 1 D4 4
+C4 3  D#4 1 G4 2  A#4 2
+G#4 6 R 2
+G4 2  G#4 2 G4 2  F4 2
+D#4 3 D4 1  C4 4
+B3 2  D4 2  F4 2  D4 2
+C4 6  R 2

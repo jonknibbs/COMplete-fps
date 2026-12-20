@@ -1,0 +1,47 @@
+# Co-op (src/coop.s) on tests/carts/coop.s (the game, no cards), the other console scripted on the link cable. On the
+# title, EXTRA RAM on (the open BIOS's store isn't a chain: the erase notice, A), then 2
+# PLAYERS: linking (mode 3), HELLO and this console's number ($6B, the tick A was pressed on)
+# sent. The other's HELLO with 1: this console goes first (role 0), READY sent; the other's
+# READY: both play the first level from its start, this console sending its events (nothing
+# pressed) DELAY steps ahead. Then the other's events, one step's a frame: 30 steps of Up. The
+# other walks north from the start to y $0D48 (tools/model.py start 0280 0E80 C0 --walk 30),
+# its footsteps not heard here; this console's player stays; the steps stop at the last the
+# other's events came for ($21), this one's sent three ahead. Waiting for the other's first
+# frame (sent from 170) NAK_WAIT ticks, and at the end, this console asks for it again (a NAK
+# for step 2, then for $21 every NAK_EVERY ticks: 6 in all). The other's last events say it
+# sees monster 0 (wake mask bit 0): it wakes (mhp bit 7), on this console too; monster 1
+# sleeps. The other stands on the view, the player's sprite (type $10) placed after the map's
+# 3 monsters while the view is drawn (its entry cleared after), 1.15 cells ahead, in view slot
+# 2 (after monsters 0 and 2: tools/model.py). (Hash blessed after looking, 2026-12-20: at 300
+# the soldier in a helmet filling the middle of the view, the gun below, the HUD N HP and 12.)
+description = "Co-op: link by HELLO and READY, then the other player's steps walk them on the view"
+source = "tests/carts/coop.s"
+open_bios = true
+frames = 300
+press = ["20:down:3", "35:down:3", "50:down:3", "65:a:3", "80:a:3", "95:down:3", "110:a:3"]
+link_send = ["130:A501", "150:5A01"]
+link_each = ["170:S010008*30", "S000108"]
+
+[[check]]
+frame = 125
+ram = ["@mode=03", "@xram=01", "@coop=00", "@link_st=01", "@nonce=6B", "@sfx_played=07"]
+link_sent = "A56B"
+
+[[check]]
+frame = 140
+ram = ["@mode=03", "@link_st=02", "@role=00", "@coop=00"]
+link_sent = "A56B5A6B"
+
+[[check]]
+frame = 160
+ram = ["@mode=00", "@coop=01", "@link_st=03", "@level=00", "@step=02", "@their_n=02",
+       "@px=02800E80", "@pa=C0", "@other=02800E80C0280C00"]
+
+[[check]]
+frame = 300
+ram = ["@step=21", "@their_n=21", "@my_n=24", "@naks=06", "@rx_bad=00", "@mhp=8303",
+       "@px=02800E80", "@pa=C0",
+       "@other=02800D48C0280C00", "@nmon=03", "@stype+3=00", "@spx+6=0000",
+       "@mslot+3=02", "@sproj+8=480E5600", "@sfx_played=07"]
+link_sent = ["A56B5A6B", "S000008*3", "N02", "S000008*31", "N21*5"]
+hash = "6E575472"

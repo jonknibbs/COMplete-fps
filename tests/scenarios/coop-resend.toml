@@ -1,0 +1,22 @@
+# The other's NAK (src/coop.s): linked as in coop-link, the other's frames for steps 2-$0D,
+# then a NAK for step 8, as if this console's frame for it had been lost: this console sends
+# its frames again from 8 to the last sent ($0F: resent 8), then goes on. A NAK for step 2
+# at 220, long after it (more than RING steps back, its events no longer kept): the link has
+# failed (rx_err 1), back to the title with a rattle, the link shut.
+description = "Co-op: the other's NAK: this console's frames again from its step; too old: the link fails"
+source = "tests/carts/coop.s"
+open_bios = true
+frames = 260
+press = ["20:down:3", "35:down:3", "50:down:3", "65:a:3", "80:a:3", "95:down:3", "110:a:3"]
+link_send = ["130:A501", "150:5A01"]
+link_each = ["170:S000008*12", "N08", "S000008*8", "220:N02"]
+
+[[check]]
+frame = 200
+ram = ["@mode=00", "@coop=01", "@rx_err=00", "@step=16", "@their_n=16", "@my_n=19",
+       "@naks=01", "@resent=08", "@rx_bad=00"]
+link_sent = ["A56B5A6B", "S000008*3", "N02", "S000008*11", "=08", "S000008*17"]
+
+[[check]]
+frame = 260
+ram = ["@mode=01", "@coop=00", "@link_st=00", "@rx_err=01", "@sfx_played=08"]
