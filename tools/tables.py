@@ -40,6 +40,10 @@ this module, so the model and the cart read the same tables.
   strip of their own, BG_LINE in the HUD's image), so half-heights h and 128 - h share an
   image line: a texture takes SET_BANKS (4) image banks. No texture uses pen 0, which
   PEN_DARK keeps as it is.
+- A wall file can instead be a shade, the one line `shade L D`: a plain wall, pen L on its
+  light side and D on its dark. A shade has no strips: it copies type 1's through a pen map
+  making every pen L (or D), so it costs the cart 4 bytes (wall_draw). Its type comes after
+  the exit's, so adding one moves no other type.
 - The music is music/<tune>.txt, a tune each (TUNES: the first level's, theme.txt, first;
   the title's; each level's): `tempo N` (ticks an eighth), then notes (A4, G#4, R for a
   rest) each with its length in eighths. They become `music`, one after another, each
@@ -432,13 +436,73 @@ def read_art(path: Path, w: int, h: int) -> list[list[int]]:
     return [[PENS[c] for c in r] for r in rows]
 
 
-def walls() -> list[list[list[int]]]:
-    """art/wall1.txt, wall2.txt ...: by wall type, from 1, until one is missing."""
+def read_wall(path: Path) -> list[list[int]] | tuple[int, int]:
+    """A wall file: a texture (read_art), or a shade, the one line `shade L D`: pen L on the
+    light side, D on the dark."""
+    lines = [ln.split() for ln in path.read_text().splitlines() if ln.strip() and not ln.startswith(";")]
+    if lines and lines[0][:1] == ["shade"]:
+        if len(lines) != 1 or len(lines[0]) != 3 or any(c not in PENS for c in lines[0][1:]):
+            sys.exit(f"{path.name}: a shade is one line, `shade L D`, L and D each . - + or #")
+        return PENS[lines[0][1]], PENS[lines[0][2]]
+    return read_art(path, TEX_W, TEX_H)
+
+
+def wall_files() -> list[list[list[int]] | tuple[int, int]]:
+    """art/wall1.txt, wall2.txt ... (the map's '#' and 1-9), until one is missing: each a
+    texture or a shade (read_wall). wall1.txt, the title's brick, is a texture."""
     out = []
     while (ART / f"wall{len(out) + 1}.txt").exists():
-        out.append(read_art(ART / f"wall{len(out) + 1}.txt", TEX_W, TEX_H))
-    if not out:
-        sys.exit("no textures: art/wall1.txt is the first")
+        out.append(read_wall(ART / f"wall{len(out) + 1}.txt"))
+    if not out or isinstance(out[0], tuple):
+        sys.exit("no textures: art/wall1.txt is the first, and a texture")
+    if len(out) > 9:
+        sys.exit("at most 9 walls: art/wall1.txt to wall9.txt")
+    return out
+
+
+def walls() -> list[list[list[int]]]:
+    """The textured walls, in file order: wall types 1 .., each with its strips."""
+    return [w for w in wall_files() if not isinstance(w, tuple)]
+
+
+def shades() -> list[tuple[int, int]]:
+    """The shades (light pen, dark pen), in file order: wall types EXIT_TYPE + 1 .., with no
+    strips of their own: they copy type 1's through a pen map that makes every pen theirs."""
+    return [w for w in wall_files() if isinstance(w, tuple)]
+
+
+def wall_types() -> list[int]:
+    """By wall file (art/wall<n>.txt, n from 1): its wall type, the map cell's value. The
+    textures take 1 .. (before the door's, so adding a shade moves no other type), the
+    shades EXIT_TYPE + 1 .."""
+    out, tex, shade = [], 0, 0
+    for w in wall_files():
+        if isinstance(w, tuple):
+            shade += 1
+            out.append(exit_type() + shade)
+        else:
+            tex += 1
+            out.append(tex)
+    return out
+
+
+def pen_map(pens: list[int]) -> int:
+    """A DMPL byte: pen p becomes pens[p] (bits 2p + 1 .. 2p)."""
+    return sum(q << (2 * p) for p, q in enumerate(pens))
+
+
+PEN_LIGHT = pen_map([0, 1, 2, 3])   # src/hw.s's: pens as they are
+PEN_DARK = pen_map([0, 2, 3, 3])    #   and each one darker but 0
+
+
+def wall_draw() -> list[int]:
+    """By wall type from 1 (textures, door, frame, exit, shades), 4 bytes: the DMBR of its
+    strips' first image bank, the pen maps for its light side and its dark side, 0."""
+    out = []
+    for t in range(1, len(textures()) + 1):
+        out += [tex_bank() // 2 + (t - 1) * SET_BANKS, PEN_LIGHT, PEN_DARK, 0]
+    for light, dark in shades():
+        out += [tex_bank() // 2, pen_map([light] * 4), pen_map([dark] * 4), 0]
     return out
 
 
@@ -526,7 +590,7 @@ def parse_map(name: str, text: str) -> Map:
     """One map's text (maps/<name>, '; ' lines comments): 16 rows of 16 cells. Raises
     MapError. The level editor (editor/src/rules.rs) checks the same rules with the same
     messages."""
-    types = len(walls())
+    types = wall_types()
     sprite_types = mon_type() - 1
     rows = [ln.rstrip("\n") for ln in text.splitlines()
             if ln.strip() and not ln.startswith(";")]
@@ -563,16 +627,15 @@ def parse_map(name: str, text: str) -> Map:
                 start, v = (x, y, STARTS[ch]), 0
             elif ch == "X":
                 v = exit_type()
-            elif ch == "#":
-                v = 1
-            elif ch.isdigit() and ch != "0":
-                v = int(ch)
+            elif ch == "#" or ch.isdigit() and ch != "0":
+                n = 1 if ch == "#" else int(ch)
+                if n > len(types):
+                    raise MapError(f"{name}:{y + 1}: wall type {n} has no art/wall{n}.txt")
+                v = types[n - 1]
             else:
                 raise MapError(f"{name}:{y + 1}: bad cell {ch!r}")
             if v == 0 and (x in (0, 15) or y in (0, 15)):
                 raise MapError(f"{name}:{y + 1}: the border must be wall (the rays stop there)")
-            if types < v < DOOR_CELL and ch != "X":
-                raise MapError(f"{name}:{y + 1}: wall type {v} has no art/wall{v}.txt")
             cells.append(v)
             solid.append(v or (1 if "a" <= ch <= "i" else 0))
     if len(sprites) > MAX_SPRITES:
@@ -1119,6 +1182,12 @@ def generate() -> str:
         "spr_base:",
         *rows(spr_bases(), 16, ".db", byte),
         "",
+        ";; ---- by wall type from 1 (textures, door, frame, exit, then the shades), 4 bytes: the",
+        ";; DMBR of its strips' first image bank, its light side's pen map, its dark side's, 0. A",
+        ";; shade copies type 1's strips through a pen map that makes every pen its own.",
+        "wall_draw:",
+        *rows(wall_draw(), 16, ".db", byte),
+        "",
         ";; ---- the music (music/<tune>.txt, src/music.s), the tunes one after another (TUNES): a",
         ";; note is its length in ticks, then its time constant (high byte first; 0: a rest). A",
         ";; length of 0: back to the tune's start, the offset after it (a word).",
@@ -1222,7 +1291,9 @@ def editor_rules() -> str:
     beyond the art it reads itself: the map letters, the limits, the levels and the tunes."""
     out = [
         "; Generated by tools/tables.py: the cart's map rules for the level editor (editor/).",
-        f"walls {len(walls())}",
+        f"walls {len(wall_files())}",
+        f"wall_types {' '.join(str(t) for t in wall_types())}",
+        f"exit_type {exit_type()}",
         f"sprites {''.join(chr(ord('a') + t) for t in range(mon_type() - 1))}",
         f"monsters {''.join(k[1] for k in MON_KINDS)}",
         "pickups +*K",

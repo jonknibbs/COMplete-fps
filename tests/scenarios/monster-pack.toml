@@ -5,8 +5,8 @@
 # 00 --chase 400: stopped after 224 and 320 steps), out of range: only the first strikes
 # (3 blows by frame 340: hp $16). Up for 20 frames walks the player into it: the step
 # comes within MON_REACH on both axes, so x stays $0280, with a bump (sfx_played: the bump
-# and a fourth blow, hp $10). Then Down: by frame 392 4 steps back, to x $0250
-# (tools/model.py pack 0280 0880 00 --walk 4 --back), out of the monster's range: it winds up again (mtime
+# and a fourth blow, hp $10). Then Down: by frame 392 5 steps back, to x $0244
+# (tools/model.py pack 0280 0880 00 --walk 5 --back), out of the monster's range: it winds up again (mtime
 # MON_WINDUP, $14) as it follows.
 description = "Monsters: one stops behind another; the player is stopped by one"
 source = "tests/carts/pack.s"
@@ -24,4 +24,4 @@ ram = ["@spx=0C8003400400", "@px=0280", "@py=0880", "@hp=10", "@sfx_played=05"]
 
 [[check]]
 frame = 392
-ram = ["@px=0250", "@mtime=141414", "@hp=10"]
+ram = ["@px=0244", "@mtime=141414", "@hp=10"]

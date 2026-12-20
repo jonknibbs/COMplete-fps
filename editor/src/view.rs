@@ -3,7 +3,7 @@
 //! east-west faces, sprites one cell square), for looking round a level before building it.
 //! Not the cart's exact maths (tools/model.py is that): a preview.
 
-use crate::art::{Art, DARK, PENS};
+use crate::art::{Art, PENS};
 use crate::rules::{Rules, SIZE, STARTS};
 
 pub const W: usize = 200;
@@ -21,8 +21,8 @@ pub struct Arts {
     pub door: Art,
     pub frame: Art,
     pub exit: Art,
-    /// (letter, art) for sprites, monsters and pickups: '.' in their art is clear.
-    pub things: Vec<(char, Art)>,
+    /// (letter, art, its file's name) for sprites, monsters and pickups: '.' in their art is clear.
+    pub things: Vec<(char, Art, String)>,
 }
 
 impl Arts {
@@ -30,10 +30,11 @@ impl Arts {
         let art = |n: &str| Art::load(&root.join("art").join(format!("{n}.txt")));
         let mut things = vec![];
         for (i, ch) in r.sprites.chars().enumerate() {
-            things.push((ch, art(&format!("sprite{}", i + 1))?));
+            let name = format!("sprite{}", i + 1);
+            things.push((ch, art(&name)?, name));
         }
         for (ch, name) in r.monsters.chars().chain(r.pickups.chars()).zip(&r.art) {
-            things.push((ch, art(name)?));
+            things.push((ch, art(name)?, name.clone()));
         }
         Ok(Arts {
             walls: (1..=r.walls).map(|n| art(&format!("wall{n}"))).collect::<Result<_, _>>()?,
@@ -52,6 +53,19 @@ impl Arts {
             'D' | 'L' => Some((&self.door, false)),
             'X' => Some((&self.exit, false)),
             _ => self.things.iter().find(|t| t.0 == ch).map(|t| (&t.1, true)),
+        }
+    }
+
+    /// The art read from art/<name>.txt, when the view shows it: to change it in place.
+    pub fn named(&mut self, name: &str) -> Option<&mut Art> {
+        match name {
+            "door" => Some(&mut self.door),
+            "frame" => Some(&mut self.frame),
+            "exit" => Some(&mut self.exit),
+            _ => match name.strip_prefix("wall").and_then(|n| n.parse::<usize>().ok()) {
+                Some(n) => self.walls.get_mut(n.wrapping_sub(1)),
+                None => self.things.iter_mut().find(|t| t.2 == name).map(|t| &mut t.1),
+            },
         }
     }
 }
@@ -145,7 +159,7 @@ impl Walker {
                 } else {
                     let v = (fy - (HORIZON - half)) / (2.0 * half);
                     let p = hit.0.at(hit.1, v);
-                    if hit.2 { DARK[p as usize] } else { p }
+                    if hit.2 { hit.0.dark(p) } else { p }
                 };
                 put(c, y, pen);
             }

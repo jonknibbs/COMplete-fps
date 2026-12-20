@@ -13,7 +13,11 @@ pub const STARTS: [(char, u8); 4] = [('^', 0xC0), ('>', 0x00), ('v', 0x40), ('<'
 /// editor/rules.txt (made by tools/tables.py): the letters and limits.
 #[derive(Clone, Debug)]
 pub struct Rules {
+    /// Wall files, art/wall1.txt .. (the map's '#' and 1-9): textures or shades.
     pub walls: u32,
+    /// By wall file: its wall type, the map cell's value (textures 1 .., shades after the exit).
+    pub wall_types: Vec<u32>,
+    exit: u32,
     pub sprites: String,
     pub monsters: String,
     pub pickups: String,
@@ -32,6 +36,8 @@ impl Rules {
         let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         let mut r = Rules {
             walls: 0,
+            wall_types: vec![],
+            exit: 0,
             sprites: String::new(),
             monsters: String::new(),
             pickups: String::new(),
@@ -46,6 +52,10 @@ impl Rules {
             let num = || rest.trim().parse().map_err(|_| format!("rules.txt: bad {key}"));
             match key {
                 "walls" => r.walls = num()? as u32,
+                "wall_types" => {
+                    r.wall_types = rest.split_whitespace().map(|t| t.parse().map_err(|_| "rules.txt: bad wall_types".to_string())).collect::<Result<_, _>>()?
+                }
+                "exit_type" => r.exit = num()? as u32,
                 "sprites" => r.sprites = rest.to_string(),
                 "monsters" => r.monsters = rest.to_string(),
                 "pickups" => r.pickups = rest.to_string(),
@@ -68,7 +78,7 @@ impl Rules {
     }
 
     pub fn exit_type(&self) -> u32 {
-        self.walls + 3
+        self.exit
     }
 }
 
@@ -132,18 +142,17 @@ pub fn parse_map(name: &str, text: &str, r: &Rules) -> Result<Map, String> {
                 0
             } else if ch == 'X' {
                 r.exit_type()
-            } else if ch == '#' {
-                1
-            } else if ('1'..='9').contains(&ch) {
-                ch as u32 - '0' as u32
+            } else if ch == '#' || ('1'..='9').contains(&ch) {
+                let n = if ch == '#' { 1 } else { ch as usize - '0' as usize };
+                match r.wall_types.get(n - 1) {
+                    Some(&t) => t,
+                    None => return Err(format!("{at}: wall type {n} has no art/wall{n}.txt")),
+                }
             } else {
                 return Err(format!("{at}: bad cell {}", py_repr(ch)));
             };
             if v == 0 && border {
                 return Err(format!("{at}: the border must be wall (the rays stop there)"));
-            }
-            if r.walls < v && v < DOOR_CELL && ch != 'X' {
-                return Err(format!("{at}: wall type {v} has no art/wall{v}.txt"));
             }
             cells.push(v);
         }

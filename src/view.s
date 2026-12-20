@@ -283,19 +283,20 @@ draw:   movw rr12, #drawn0
         mov r7, r11
         sll r7
         mov DMY2, r7            ; to screen columns 2i, 2i+1
-        mov r5, r1              ; then the wall: its type's strips, (type - 1) * SET_BANKS on,
-        srl r5                  ;   half-height h's (strip_bank, strip_line, strip_row)
-        and r5, #$7C
-        .if SET_BANKS != 4
-        .error "the texture's strips are found as (texcol >> 1) & $7C"
-        .endif
-        add r5, #TEX_IMAGE
+        clr r4                  ; then the wall: its type's record in wall_draw (4 bytes a
+        mov r5, r1              ;   type), rr4 = 4 * (type - 1); its strips, half-height h's
+        srl r5                  ;   (strip_bank, strip_line, strip_row) from its first
+        and r5, #$7C            ;   image bank
         clr r2
         mov r3, r0
         and r3, #$7F            ; rr2 = h
         mov r7, strip_bank(rr2)
-        add r7, r5
+        add r7, wall_draw(rr4)
         mov DMBR, r7
+        mov r7, wall_draw + 1(rr4)  ; its pen map: the light side's,
+        bbc r0, #7, .light
+        mov r7, wall_draw + 2(rr4)  ;   or the dark side's (a texture's: each pen one darker)
+.light: mov DMPL, r7
         mov r5, r1              ; lines + 2u
         sll r5
         and r5, #$0E
@@ -313,10 +314,7 @@ draw:   movw rr12, #drawn0
         mov DMDX, r3
         mov DMDY, #RAY_W - 1
         mov DMVP, r15
-        mov DMPL, #PEN_LIGHT
-        bbc r0, #7, .light
-        mov DMPL, #PEN_DARK     ; the dark side: each pen one darker
-.light: di                      ; (as dma_go)
+        di                      ; (as dma_go)
         push IE0
         mov IE0, #IE0_DMA
         clr IE1

@@ -2,14 +2,20 @@
 //! cart would take it (the same rules and messages as tools/tables.py) and whether a level
 //! can be finished, walk round it in the game's view, and save it to maps/.
 //!
+//! Its Art side draws the game's art (art/*.txt): the walls, which can be shades (a pen each
+//! side, no cart space), the door, the sprites, monsters and pickups. Saving one runs
+//! tools/tables.py, so the cart's next build has it; "Build the cart" runs tools/build.py.
+//!
 //! `darkkeep-editor` opens the window; `darkkeep-editor --check FILE...` prints each map's
 //! verdict, a line each (tools/editor_check.py compares them with tables.py's).
 
 mod art;
+mod artedit;
 mod rules;
 mod view;
 
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::Receiver;
 
 use eframe::egui::{self, Color32, ColorImage, Pos2, Rect, Sense, TextureHandle, TextureOptions, Vec2};
 
@@ -81,6 +87,86 @@ struct Tool {
     what: String,
 }
 
+/// What the window shows: the map, or the art.
+#[derive(PartialEq, Clone, Copy)]
+enum Mode {
+    Map,
+    Art,
+}
+
+/// A tool script running (tools/tables.py, tools/build.py): what it is, and its end: whether
+/// it worked and what it printed.
+struct Job {
+    what: String,
+    done: Receiver<(bool, String)>,
+}
+
+/// Run `python tools/<script>` in the repo, away from the window.
+fn run_tool(root: &Path, script: &str) -> Receiver<(bool, String)> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let (root, script) = (root.to_path_buf(), format!("tools/{script}"));
+    std::thread::spawn(move || {
+        let mut result = (false, "no python: install Python 3, or put python on PATH".to_string());
+        for python in ["python", "py", "python3"] {
+            let mut cmd = std::process::Command::new(python);
+            cmd.arg(&script).current_dir(&root);
+            #[cfg(windows)]
+            {
+                use std::os::windows::process::CommandExt;
+                cmd.creation_flags(0x0800_0000); // no console window
+            }
+            match cmd.output() {
+                Ok(out) => {
+                    let text = String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr);
+                    result = (out.status.success(), text.trim().to_string());
+                    break;
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(e) => {
+                    result = (false, format!("{python}: {e}"));
+                    break;
+                }
+            }
+        }
+        let _ = tx.send(result);
+    });
+    rx
+}
+
+/// The palette's tools: floor, the walls (by file), the door, the exit, the starts, things.
+fn make_tools(root: &Path, rules: &Rules, arts: &Arts) -> Vec<Tool> {
+    let mut tools = vec![Tool { ch: '.', what: "floor".into() }];
+    for n in 1..=rules.walls {
+        let ch = if n == 1 { '#' } else { char::from_digit(n, 10).unwrap() };
+        let mut what = Art::describe(&root.join(format!("art/wall{n}.txt")));
+        if arts.walls.get(n as usize - 1).is_some_and(|a| a.shade.is_some()) {
+            what += " (a shade)";
+        }
+        tools.push(Tool { ch, what });
+    }
+    tools.push(Tool { ch: 'D', what: "door".into() });
+    tools.push(Tool { ch: 'L', what: "locked door (needs a key)".into() });
+    tools.push(Tool { ch: 'X', what: "the exit (a wall: A ends the level)".into() });
+    for (ch, w) in [('^', "start, facing north"), ('>', "start, facing east"), ('v', "start, facing south"), ('<', "start, facing west")] {
+        tools.push(Tool { ch, what: w.into() });
+    }
+    for (i, ch) in rules.sprites.chars().enumerate() {
+        tools.push(Tool { ch, what: Art::describe(&root.join(format!("art/sprite{}.txt", i + 1))) + " (solid)" });
+    }
+    for (ch, name) in rules.monsters.chars().chain(rules.pickups.chars()).zip(&rules.art) {
+        let what = match name.as_str() {
+            "monster1" => "monster".to_string(),
+            "brute1" => "brute (a tougher monster)".to_string(),
+            "health" => "health pack".to_string(),
+            "ammo" => "box of rounds".to_string(),
+            "key" => "key (opens the locked doors)".to_string(),
+            _ => name.trim_end_matches('1').to_string(),
+        };
+        tools.push(Tool { ch, what });
+    }
+    tools
+}
+
 struct Editor {
     root: PathBuf,
     rules: Rules,
@@ -102,6 +188,11 @@ struct Editor {
     view: Option<TextureHandle>,
     message: String,
     hover: Option<usize>,
+    mode: Mode,
+    art: artedit::ArtEdit,
+    job: Option<Job>,
+    /// The palette's pictures are out of date: the art changed.
+    stale: bool,
 }
 
 fn image(art: &Art, clear: bool) -> ColorImage {
@@ -129,40 +220,13 @@ fn blank() -> Vec<char> {
 
 impl Editor {
     fn new(cc: &eframe::CreationContext, root: PathBuf, rules: Rules, arts: Arts, start: Option<PathBuf>) -> Editor {
-        let mut tools = vec![Tool { ch: '.', what: "floor".into() }];
-        for n in 1..=rules.walls {
-            let ch = if n == 1 { '#' } else { char::from_digit(n, 10).unwrap() };
-            tools.push(Tool { ch, what: Art::describe(&root.join(format!("art/wall{n}.txt"))) });
-        }
-        tools.push(Tool { ch: 'D', what: "door".into() });
-        tools.push(Tool { ch: 'L', what: "locked door (needs a key)".into() });
-        tools.push(Tool { ch: 'X', what: "the exit (a wall: A ends the level)".into() });
-        for (ch, w) in [('^', "start, facing north"), ('>', "start, facing east"), ('v', "start, facing south"), ('<', "start, facing west")] {
-            tools.push(Tool { ch, what: w.into() });
-        }
-        for (i, ch) in rules.sprites.chars().enumerate() {
-            tools.push(Tool { ch, what: Art::describe(&root.join(format!("art/sprite{}.txt", i + 1))) + " (solid)" });
-        }
-        for (ch, name) in rules.monsters.chars().chain(rules.pickups.chars()).zip(&rules.art) {
-            let what = match name.as_str() {
-                "monster1" => "monster".to_string(),
-                "brute1" => "brute (a tougher monster)".to_string(),
-                "health" => "health pack".to_string(),
-                "ammo" => "box of rounds".to_string(),
-                "key" => "key (opens the locked doors)".to_string(),
-                _ => name.trim_end_matches('1').to_string(),
-            };
-            tools.push(Tool { ch, what });
-        }
-        let mut textures = vec![];
-        for t in &tools {
-            if let Some((art, clear)) = arts.of(t.ch) {
-                let tex = cc.egui_ctx.load_texture(format!("cell {}", t.ch), image(art, clear), TextureOptions::NEAREST);
-                textures.push((t.ch, tex));
-            }
-        }
+        let tools = make_tools(&root, &rules, &arts);
         let grid = blank();
         let mut ed = Editor {
+            art: artedit::ArtEdit::new(&root),
+            mode: Mode::Map,
+            job: None,
+            stale: true,
             walker: Walker::start(&grid),
             root,
             rules,
@@ -175,17 +239,64 @@ impl Editor {
             tools,
             undo: vec![],
             redo: vec![],
-            textures,
+            textures: vec![],
             walking: false,
             view: None,
             message: String::new(),
             hover: None,
         };
         ed.saved = ed.text();
+        ed.refresh(&cc.egui_ctx);
         if let Some(p) = start {
             ed.open(&p);
         }
         ed
+    }
+
+    /// The palette's pictures again, from the art as it is now.
+    fn refresh(&mut self, ctx: &egui::Context) {
+        self.textures.clear();
+        for t in &self.tools {
+            if let Some((art, clear)) = self.arts.of(t.ch) {
+                let tex = ctx.load_texture(format!("cell {}", t.ch), image(art, clear), TextureOptions::NEAREST);
+                self.textures.push((t.ch, tex));
+            }
+        }
+        self.stale = false;
+    }
+
+    /// Start a tool script, unless one is running.
+    fn start_job(&mut self, what: &str, script: &str) {
+        if self.job.is_some() {
+            self.message = "Wait: a tool is still running.".into();
+            return;
+        }
+        self.message = format!("{what}...");
+        self.job = Some(Job { what: what.into(), done: run_tool(&self.root, script) });
+    }
+
+    /// A finished tool script: say how it went, and read the rules and the art again (they
+    /// may have changed: a new wall, say), keeping any art being drawn.
+    fn job_done(&mut self, what: String, ok: bool, text: String) {
+        let last = text.lines().last().unwrap_or("").to_string();
+        self.message = if ok {
+            format!("{what}: done. {last}")
+        } else {
+            format!("{what} failed: {}", if text.is_empty() { "no output".into() } else { text.replace('\n', " | ") })
+        };
+        if !ok {
+            return;
+        }
+        match Rules::load(&self.root).and_then(|r| Arts::load(&self.root, &r).map(|a| (r, a))) {
+            Ok((rules, arts)) => {
+                self.rules = rules;
+                self.arts = arts;
+                self.art.show_in(&mut self.arts);
+                self.tools = make_tools(&self.root, &self.rules, &self.arts);
+                self.stale = true;
+            }
+            Err(e) => self.message = e,
+        }
     }
 
     fn name(&self) -> String {
@@ -417,6 +528,17 @@ impl Editor {
     }
 
     fn walk_ui(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        // Walking takes the keys unless the notes are being typed in. A focused button would
+        // otherwise take them (egui moves focus with the arrows and clicks it with Space), and
+        // clicking "Walk round it" focuses it.
+        let typing = ctx.memory(|m| m.focused() == Some(egui::Id::new(NOTES)));
+        if self.walking && !typing {
+            ctx.memory_mut(|m| {
+                if let Some(id) = m.focused() {
+                    m.surrender_focus(id);
+                }
+            });
+        }
         ui.horizontal(|ui| {
             if ui.selectable_label(self.walking, "Walk round it").clicked() {
                 self.walking = !self.walking;
@@ -428,8 +550,11 @@ impl Editor {
                 self.walker = Walker::start(&self.grid);
             }
         });
-        ui.label("Arrows or WASD walk and turn, Space opens a door. (A preview, not the cart.)");
-        if self.walking && !ctx.wants_keyboard_input() {
+        ui.label("Click the view to walk: arrows or WASD walk and turn, Space opens a door, Esc stops. (A preview, not the cart.)");
+        if self.walking && !typing && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            self.walking = false;
+        }
+        if self.walking && !typing {
             let dt = ctx.input(|i| i.stable_dt).min(0.1);
             let key = |k: &[egui::Key]| ctx.input(|i| k.iter().any(|&k| i.key_down(k)));
             use egui::Key::*;
@@ -462,12 +587,67 @@ impl Editor {
         }
         let t = self.view.as_ref().unwrap();
         let scale = ((ui.available_width() / view::W as f32).floor()).clamp(1.0, 2.0);
-        ui.image((t.id(), Vec2::new(view::W as f32, view::H as f32) * scale));
+        let size = Vec2::new(view::W as f32, view::H as f32) * scale;
+        let r = ui.add(egui::Image::new((t.id(), size)).sense(egui::Sense::click()));
+        if r.clicked() {
+            if !self.walking {
+                self.walker = Walker::start(&self.grid);
+            }
+            self.walking = true;
+            // take the keys from the notes too
+            ctx.memory_mut(|m| m.surrender_focus(egui::Id::new(NOTES)));
+        }
+        if self.walking {
+            ui.painter().rect_stroke(r.rect, 0.0, egui::Stroke::new(2.0_f32, Color32::RED), egui::StrokeKind::Outside);
+        } else if r.hovered() {
+            ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
+        }
     }
 }
 
+/// The notes box's id: walking leaves the keys to it while it is typed in.
+const NOTES: &str = "notes";
+
 impl eframe::App for Editor {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        if let Some(job) = &self.job {
+            match job.done.try_recv() {
+                Ok((ok, text)) => {
+                    let what = self.job.take().unwrap().what;
+                    self.job_done(what, ok, text);
+                }
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    self.job = None;
+                    self.message = "The tool stopped without a word.".into();
+                }
+                Err(_) => ctx.request_repaint_after(std::time::Duration::from_millis(100)),
+            }
+        }
+        if self.stale {
+            self.refresh(ctx);
+        }
+        egui::TopBottomPanel::top("mode").show(ctx, |ui| {
+            ui.horizontal(|ui| {
+                ui.selectable_value(&mut self.mode, Mode::Map, "Map");
+                ui.selectable_value(&mut self.mode, Mode::Art, "Art");
+                ui.separator();
+                let busy = self.job.is_some();
+                if ui
+                    .add_enabled(!busy, egui::Button::new("Build the cart"))
+                    .on_hover_text("tools/build.py: the tables, the strips and out/raycaster.tgc, from the art and maps as saved")
+                    .clicked()
+                {
+                    self.start_job("Building the cart", "build.py");
+                }
+                if busy {
+                    ui.spinner();
+                }
+            });
+        });
+        if self.mode == Mode::Art {
+            self.art_ui(ctx);
+            return;
+        }
         let ctrl = |k| ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, k));
         if ctrl(egui::Key::Z) {
             if let Some(g) = self.undo.pop() {
@@ -546,7 +726,7 @@ impl eframe::App for Editor {
             self.checks(ui);
             ui.separator();
             ui.label("Notes (the map file's comment lines):");
-            ui.add(egui::TextEdit::multiline(&mut self.notes).desired_rows(5).desired_width(f32::INFINITY));
+            ui.add(egui::TextEdit::multiline(&mut self.notes).id(egui::Id::new(NOTES)).desired_rows(5).desired_width(f32::INFINITY));
         });
         egui::CentralPanel::default().show(ctx, |ui| {
             self.grid_ui(ui);

@@ -742,6 +742,42 @@ pickups; walls, sprites and shut doors stopping the walker, open doors not; a ra
 door (in the middle of its cell), its frame (dark), through it opened, and walls' heights by
 distance. Each was tried broken (7 ways: the reach's locked doors, the door's depth, shut doors walked through, the frame's side, heights; the cart's rules' limits and border) and fails.
 
+## Shades, and drawing the art in the level creator (done)
+
+**Shades:** a wall file can be the one line `shade L D` instead of a picture: a plain wall,
+pen L on its light side and D on its dark. A texture costs the cart 4 image banks (64 KiB)
+of strips; a shade has none. It copies type 1's strips through a DMA pen map that makes
+every pen L (or D), since a texture's strips hold only its pens 1-3. `draw` (`src/view.s`)
+now reads each type's DMBR and both pen maps from `wall_draw`, 4 bytes a type in the tables
+bank, where before it worked out the DMBR and chose PEN_LIGHT or PEN_DARK. Shades take the
+types after the exit (`wall_types`: wall files 6 and 7 are types 9 and 10), so adding one
+renumbers no other type and no scenario's bytes. Types stay under 16, which `cast`'s `$78`
+mask needs (9 wall files at most: 12 types). `art/wall6.txt` is slate (`+ #`) and
+`wall7.txt` pitch (`# #`). Pens 0 and 1 are the ceiling's and the floor's, so a shade of
+either loses its edge there: the first try, plaster `- +`, vanished into the floor.
+
+- **Cost** (`gc-cli profile`, `play.tgc` turning, 2026-12-20): the table's loads are about
+  16 cycles a redrawn column, so about 750 a frame when turning redraws about 47 columns:
+  under 1%. It moves `monster-pack`'s frame 392 a step on: 5 steps back, x `$0244`, still on
+  the model's path (`model.py pack 0280 0880 00 --walk 5 --back`).
+- **Test:** `shade` (`maps/shade.txt`, `tests/carts/shade.s`): `heights` and `texcols` from
+  the model (both shades, light and dark sides) and a picture, blessed after looking. With
+  the shades' dark map made their light one, `shade` fails and `walls` still passes.
+
+**The level creator draws art:** an Art side beside the Map. It lists `art/*.txt` (but the
+font) with thumbnails: you draw texels with the four pens (right button picks one up), with
+undo, and edit the file's notes. Walls and doors can't take pen 0, and the editor won't
+offer it. Walls 2-9 can switch between texture and shade, and "New wall" adds the next
+`wall<n>.txt` as a shade. Beside the canvas: a wall's light and dark sides tiled, a sprite
+over the ceiling and floor, the gun through PEN_GUN. What is drawn shows at once in the map
+and the walk-through, which take each wall's dark side from its art (a shade's own pen).
+Saving writes the file and runs `tools/tables.py` in the background (3-6 s: the strips, the
+tables, `editor/rules.txt`), then reads the rules and art again. "Build the cart" runs
+`tools/build.py` (tables, then `gcs` to `out/raycaster.tgc`). `editor/rules.txt` gains
+`wall_types` and `exit_type`, and `rules.rs` maps a wall digit through them as `parse_map`
+does. `cargo test` (12): art and shades read and written back, the list's order, the pen 0
+and shade rules, and a wall made a shade and back keeping its picture through undo.
+
 ## More things a map (planned)
 
 A map holds at most 8 sprites, monsters and pickups together (`MAX_SPRITES`), and not for

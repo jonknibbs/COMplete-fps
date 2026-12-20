@@ -472,6 +472,14 @@ mon_kinds:
 spr_base:
         .db $38, $3C, $40, $44, $48, $4C, $50, $54, $58, $5C, $60, $64, $68, $6C, $70, $74
 
+;; ---- by wall type from 1 (textures, door, frame, exit, then the shades), 4 bytes: the
+;; DMBR of its strips' first image bank, its light side's pen map, its dark side's, 0. A
+;; shade copies type 1's strips through a pen map that makes every pen its own.
+wall_draw:
+        .db $18, $E4, $F8, $00, $1C, $E4, $F8, $00, $20, $E4, $F8, $00, $24, $E4, $F8, $00
+        .db $28, $E4, $F8, $00, $2C, $E4, $F8, $00, $30, $E4, $F8, $00, $34, $E4, $F8, $00
+        .db $18, $AA, $FF, $00, $18, $FF, $FF, $00
+
 ;; ---- the music (music/<tune>.txt, src/music.s), the tunes one after another (TUNES): a
 ;; note is its length in ticks, then its time constant (high byte first; 0: a rest). A
 ;; length of 0: back to the tune's start, the offset after it (a word).
@@ -1021,8 +1029,56 @@ map_pack:
 ;; where the player starts: x and y cells, angle (0 0 0: none, the test carts' own)
         .db 0, 0, $00
 
-;; maps/start.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
+;; maps/shade.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
         .bank $2D
+        .org $8000
+map_shade:
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $09, $09, $00, $00, $00, $00, $00, $0A, $0A, $00, $00, $00, $01
+        .db $01, $00, $00, $09, $09, $00, $00, $00, $00, $00, $0A, $0A, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+;; the cells walking sees: walls and sprites solid
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $09, $09, $00, $00, $00, $00, $00, $0A, $0A, $00, $00, $00, $01
+        .db $01, $00, $00, $09, $09, $00, $00, $00, $00, $00, $0A, $0A, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+;; the sprites: a count, then x, y (cells) and type for each
+        .db 0
+        .ds 29, 0
+        .db $00                  ; its locked doors (bit n: door n)
+        .db 112                   ; its minimap's line in the HUD image
+;; the doors: a count, then each one's cell (y * 16 + x)
+        .db 0
+        .ds 8, 0
+;; where the player starts: x and y cells, angle (0 0 0: none, the test carts' own)
+        .db 0, 0, $00
+
+;; maps/start.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
+        .bank $2E
         .org $8000
 map_start:
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
@@ -1070,7 +1126,7 @@ map_start:
         .db 13, 13, 15
         .ds 5, 0
         .db $01                  ; its locked doors (bit n: door n)
-        .db 112                   ; its minimap's line in the HUD image
+        .db 128                   ; its minimap's line in the HUD image
 ;; the doors: a count, then each one's cell (y * 16 + x)
         .db 1
         .db $3B
@@ -1079,7 +1135,7 @@ map_start:
         .db 2, 14, $C0
 
 ;; maps/vault.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
-        .bank $2E
+        .bank $2F
         .org $8000
 map_vault:
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
@@ -1120,7 +1176,7 @@ map_vault:
         .db 14, 4, 5
         .ds 26, 0
         .db $01                  ; its locked doors (bit n: door n)
-        .db 128                   ; its minimap's line in the HUD image
+        .db 144                   ; its minimap's line in the HUD image
 ;; the doors: a count, then each one's cell (y * 16 + x)
         .db 1
         .db $26
