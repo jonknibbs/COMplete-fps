@@ -744,7 +744,11 @@ distance. Each was tried broken (7 ways: the reach's locked doors, the door's de
 
 ## Later
 
-Multiplayer co-op.
+Multiplayer co-op over the link cable. It needs about 60 bytes of RAM more than
+`F400-F7FF` has free: the plan is an EXTRA RAM option on the title that claims the top of
+the BIOS's store in tiers (END for co-op first, then HALF and ALL), with a warning when
+the Phone Book's entries are in the way. The measurements, the tiers and the risks are in
+`docs/extended-ram.md`; nothing of it is built yet.
 
 Done: the menu icon, `art/icon.txt` (64x64 characters, one per pixel), packed by
 `tools/tables.py` into an image bank of its own (`$24`) and named by `.icon` in

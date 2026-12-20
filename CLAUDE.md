@@ -2,7 +2,7 @@
 
 A first-person ray caster for the Tiger Game.com, in hand-written SM8521 assembly built with
 Game.com Studio's `gcs asm`. Read `docs/plan.md` first: the design, the measured numbers
-and the milestones.
+and the milestones. `docs/extended-ram.md`: using the BIOS's store for more RAM, and its risks.
 
 ## Layout
 
