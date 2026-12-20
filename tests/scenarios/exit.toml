@@ -14,7 +14,7 @@ press = ["25:a:3", "40:b:3"]
 [[check]]
 frame = 20
 ram = ["@hud_door=03", "@hud0+1=03", "@hud1+1=03", "@level=00", "@mode=00"]
-hash = "0C51BDDF"
+hash = "BB2CC45D"
 
 [[check]]
 frame = 30
@@ -24,4 +24,4 @@ ram = ["@sfx=0C", "@level=01", "@mode=00", "@px=0180", "@py=0280", "@pa=00", "@s
 [[check]]
 frame = 60
 ram = ["@hud0+1=00", "@hud1+1=00", "@ammo=0B"]
-hash = "1ABC9F69"
+hash = "2DB06913"

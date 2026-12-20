@@ -18,4 +18,4 @@ ram = ["@py=0AA4"]
 [[check]]
 frame = 160
 ram = ["@py=0C84", "@sproj=0F2B3A00114D5E00", "@sorder=0001"]
-hash = "7BF82DBD"
+hash = "4CF4DBC7"

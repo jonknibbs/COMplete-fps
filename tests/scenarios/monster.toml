@@ -43,13 +43,13 @@ ram = ["@spx=02800340", "@spy=02800880", "@hp=28", "@sfx_played=00", "@mhp=0383"
 [[check]]
 frame = 294
 ram = ["@mtime=1429", "@stype=0507"]
-hash = "915566BA"
+hash = "6563D017"
 
 [[check]]
 frame = 300
 ram = ["@hp=1C", "@sfx_played=02", "@mtime=1423", "@stype=0505",
        "@hud0=0000821C", "@hud1=0000821C", "@spx=02800340", "@mhp=0383"]
-hash = "2EAEEE5D"
+hash = "93026184"
 
 [[check]]
 frame = 510

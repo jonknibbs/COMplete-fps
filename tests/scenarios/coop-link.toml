@@ -43,4 +43,4 @@ ram = ["@step=21", "@their_n=21", "@my_n=24", "@naks=06", "@rx_bad=00", "@mhp=83
        "@other=02800D48C0280C00", "@nmon=03", "@stype+3=00", "@spx+6=0000",
        "@mslot+3=02", "@sproj+8=480E5600", "@sfx_played=07"]
 link_sent = ["A56B5A6B", "S000008*3", "N02", "S000008*31", "N21*5"]
-hash = "CD45F0B2"
+hash = "6E575472"

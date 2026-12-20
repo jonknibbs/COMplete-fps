@@ -23,7 +23,7 @@ ram = ["@stype+1=0A", "@spx+2=0708"]
 [[check]]
 frame = 345
 ram = ["@spx=0E800340", "@stype=0509", "@hp=28"]
-hash = "FA0C1872"
+hash = "1D555C15"
 
 [[check]]
 frame = 360

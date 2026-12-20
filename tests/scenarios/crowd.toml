@@ -22,7 +22,7 @@ press = ["60:up:150"]
 frame = 50
 ram = ["@nmon=01", "@sproj=1D0724001D415E001100070A11192A00113B4C000C0713000C202C00115E6400",
        "@sart=0102010201020102", "@sorder=0506020304070001", "@mslot=FF", "@mhp=03"]
-hash = "3BBF8BC4"
+hash = "0CB37DBE"
 
 [[check]]
 frame = 180

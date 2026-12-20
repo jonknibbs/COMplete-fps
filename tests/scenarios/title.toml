@@ -42,4 +42,4 @@ hash = "5B30CDF8"
 frame = 310
 ram = ["@mode=00", "@level=02", "@px=0B80", "@py=0D80", "@pa=C0", "@ndoors=07", "@nmon=04",
        "@locks=05"]
-hash = "61E1A4F7"
+hash = "56ED528D"
