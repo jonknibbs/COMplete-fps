@@ -941,6 +941,14 @@ of each level (`coop-play`). Run: 8 seeds of 2500 frames on each level on the op
 shorter than a byte at 22.3 kbaud (`--dma-timing`), and 30 bytes sent back to back while
 the link's notice (the longest copy) is drawn all arrive. The crash isn't found yet.
 
+**Known bug (parked, 2026-12-20):** in the desktop's Play both here, playing player 2 for a
+while, the screen went black (which console, and whether the other went on, not known).
+Not reproduced: the play tests with one console idle (`--idle`), 20000 frames, every button
+and the stylus, both BIOSes, `--dma-timing`, and both consoles from the user's own save
+state (`--state`: the console BIOS, the real store) all pass, and no run stopped on an
+unknown opcode. The game's own black is Power under the console's BIOS (the console off).
+Next: a save state taken the moment it goes black, and which screen.
+
 **Not tried:** real hardware and a real cable; the link's speed against a real UART's
 timing; a resend of a lost byte (a lost byte ends co-op).
 
