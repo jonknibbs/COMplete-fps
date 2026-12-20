@@ -5,10 +5,10 @@
 # first, gives way to nearer things (mslot $FF): with no slot it isn't seen, and it sleeps
 # though nothing hides it. Then Up for 150 frames. The yard is slow to draw (about 4
 # vblanks a frame, all its things in view), so the loop drops ticks beyond MAX_CATCH_UP: the
-# walk is checked on the model's path, not by the frames held. At 180, 113 ticks walked (py
-# $0934: tools/model.py yard 0780 0E80 C0 --walk 113), the monster still has no slot and
-# sleeps; from tick 131 it has slot 0, is seen and wakes (mhp $83), and the walk ends 145
-# ticks on (py $07B4: --walk 145).
+# walk is checked on the model's path, not by the frames held. At 180, 117 ticks walked (py
+# $0904: tools/model.py yard 0780 0E80 C0 --walk 117), the monster still has no slot and
+# sleeps; from tick 131 it has slot 0, is seen and wakes (mhp $83), and at 215 150 ticks
+# are walked (py $0778: --walk 150).
 # (Hash blessed after looking, 2026-12-20, at 50: a barrel near on the left and a lamp near
 # on the right, smaller barrels and lamps behind them down the rows; the farthest rows, past
 # the 8 nearest, not drawn.)
@@ -26,8 +26,8 @@ hash = "3BBF8BC4"
 
 [[check]]
 frame = 180
-ram = ["@py=0934", "@mslot=FF", "@mhp=03"]
+ram = ["@py=0904", "@mslot=FF", "@mhp=03"]
 
 [[check]]
 frame = 215
-ram = ["@py=07B4", "@mslot=00", "@mhp=83"]
+ram = ["@py=0778", "@mslot=00", "@mhp=83"]

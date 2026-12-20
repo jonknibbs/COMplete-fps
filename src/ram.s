@@ -145,6 +145,8 @@ cdepth:      .ds 2              ; the sprite being placed: its depth (8.8),
 cart:        .ds 1              ;   its art,
 cmon:        .ds 1              ;   its monster ($FF: a thing)
 vfill:       .ds 1              ; the view's slots filled so far
+far_s:       .ds 1              ; all filled: the farthest (the first of equal depths),
+far_d:       .ds 2              ;   and its depth
 scratch_project:
         .org scratch
 mstep:       .ds 1              ; 1: the monster being moved has moved this tick
@@ -158,6 +160,16 @@ wake_all:    .ds 1              ; the monsters any player sees
 due:         .ds 1              ; the main loop's ticks left to run this frame (live between
                                 ;   ticks, never while drawing)
 scratch_tick:
+        .org scratch
+sp_bank:     .ds 1              ; the sprite being drawn (`sprites`): its strips' image bank,
+sp_line:     .ds 1              ;   line, row,
+sp_row:      .ds 1
+sp_top:      .ds 1              ;   and the screen rows it covers: the first, how many
+sp_n:        .ds 1
+scratch_draw:
+        .if scratch_draw > scratch_project
+        .error "scratch: the projection's part must be the largest"
+        .endif
         .if scratch_tick > scratch_project
         .error "scratch: the projection's part must be the largest"
         .endif

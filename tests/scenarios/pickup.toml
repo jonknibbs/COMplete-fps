@@ -4,7 +4,7 @@
 # rounds, shown in the HUD (both pages' records). Thirteen presses of B: twelve shots
 # (SFX_SHOT) use them up and the thirteenth only clicks (SFX_CLICK 10): sfx_played 13. Then
 # walking south: near, the pack is drawn as tall as the model says, 0.58 cells off (the
-# tallest, $7F: tools/model.py lair 0280 0BEC 40, 73 ticks walked); at full health the player walks over it and it
+# tallest, $7F: tools/model.py lair 0280 0BE0 40, 72 ticks walked by 204, 84 by 215); at full health the player walks over it and it
 # stays; the box is taken (SFX_PICKUP 9, `taken` bit 1: no longer placed) for 8 rounds. 101 ticks
 # of walking end at y $0D3C (tools/model.py lair 0280 0880 40 --walk 101).
 description = "Pickups: rounds used up and a click; a box taken for rounds; health left at full"
@@ -24,11 +24,11 @@ ram = ["@ammo=00", "@sfx=0A", "@sfx_played=0D", "@hud0=0200822800", "@hud1=02008
 
 [[check]]
 frame = 204
-ram = ["@py=0BEC", "@sproj=7F00640D37174E00", "@taken=00"]
+ram = ["@py=0BE0", "@sproj=7F00640D36174D00", "@taken=00"]
 
 [[check]]
 frame = 215
-ram = ["@py=0C7C", "@taken=00", "@hp=28", "@ammo=00"]
+ram = ["@py=0C70", "@taken=00", "@hp=28", "@ammo=00"]
 
 [[check]]
 frame = 227

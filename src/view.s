@@ -417,7 +417,7 @@ fill_run:
         ret
 
 ; Mark both pages' columns r2 to r3 - 1 not known (a slot's sprite moved or changed: each
-; page must redraw them, whichever drew it last). Uses r0, r2, rr4.
+; page must redraw them, whichever drew it last). Uses r0-r2, rr4.
 unknown2:
         pushw rr12
         push r2
@@ -429,22 +429,24 @@ unknown2:
         popw rr12
         ret
 
-; Mark the page's (rr12) columns r2 to r3 - 1 not known. Uses r0, r2, rr4.
+; Mark the page's (rr12) columns r2 to r3 - 1 (r2 < r3) not known. Uses r0, r1, rr4.
 unknown:
         clr r4
         mov r5, r2
         addw rr4, rr12
+        addw rr4, #RAYS
+        mov r1, r3
+        sub r1, r2
         mov r0, #$FF
-.mark:  mov RAYS(rr4), r0
-        incw rr4
-        inc r2
-        cmp r2, r3
-        br nz, .mark
+.mark:  mov (rr4)+, r0
+        dbnz r1, .mark
         ret
 
 ; The sprites over this frame's redrawn columns, far to near: in each, where the sprite is
 ; nearer than the wall (taller), its strip (half-height h, texel column u = (8j + 4) / h at
-; place j across it) see-through over the rows it covers. Changes r10-r15.
+; place j across it) see-through over the rows it covers. What doesn't change across a
+; sprite is worked out once (sp_bank ...), and u carried from column to column: 8 more, a
+; remainder r6 over h. Changes r10-r15.
 sprites:
         movw rr14, #0           ; r15: the place in sorder
 .each:  cmp r15, #VIEW_SLOTS
@@ -469,9 +471,35 @@ sprites:
         mov r3, r0              ; its art
         clr r2
         mov r5, sart(rr2)
-        clr r4                  ; r13 = its strips' first image bank
-        mov r1, spr_base - 1(rr4)
-        mov r13, r1
+        clr r4                  ; its strips: the art's first image bank, and h's
+        mov r0, spr_base - 1(rr4)
+        clr r2
+        mov r3, r8
+        mov r1, strip_bank(rr2)
+        add r0, r1
+        mov sp_bank, r0
+        mov r0, strip_line(rr2)
+        mov sp_line, r0
+        mov r0, strip_row(rr2)
+        mov sp_row, r0
+        mov r3, r8              ; rows HORIZON - h .. HORIZON + h, in the view
+        cmp r3, #MAX_HALF + 1
+        br c, .rows
+        mov r3, #MAX_HALF
+.rows:  mov r2, #HORIZON
+        sub r2, r3
+        mov sp_top, r2
+        sll r3
+        mov sp_n, r3
+        clr r4                  ; u = (8j + 4) / h: r12 = 2u, r6 the remainder
+        mov r5, r12
+        mult rr4, #SPR_W
+        addw rr4, #SPR_W / 2
+        clr r6
+        mov r7, r8
+        div rr4, rr6
+        sll r5
+        mov r12, r5
 .col:   mov r0, fresh(rr10)     ; redrawn this frame?
         mov r1, dframe
         cmp r0, r1
@@ -480,37 +508,26 @@ sprites:
         and r0, #$7F
         cmp r0, r8
         br nc, .skip
-        clr r4                  ; u = (8j + 4) / h
-        mov r5, r12
-        mult rr4, #SPR_W
-        addw rr4, #SPR_W / 2
-        clr r6
-        mov r7, r8
-        div rr4, rr6
-        sll r5                  ; its strip: lines + 2u
-        clr r2
-        mov r3, r8
-        mov r7, strip_bank(rr2)
-        add r7, r13
+        mov r7, sp_bank         ; its strip: lines + 2u
         mov DMBR, r7
-        mov r7, strip_line(rr2)
-        or r7, r5
+        mov r7, sp_line
+        or r7, r12
         mov DMY1, r7
-        mov r4, strip_row(rr2)
         mov r7, r11
         sll r7
         mov DMY2, r7            ; to screen columns 2i, 2i+1
-        mov r3, r8              ; rows HORIZON - h .. HORIZON + h, in the view
-        cmp r3, #MAX_HALF + 1
-        br c, .rows
-        mov r3, #MAX_HALF
-.rows:  mov r2, #HORIZON
-        sub r2, r3
-        sll r3
+        mov r4, sp_row
+        mov r2, sp_top
+        mov r3, sp_n
         mov r7, #DMC_CLEAR      ; pen 0 is see-through
         call copy
-.skip:  inc r12
-        inc r11
+.skip:  add r6, #SPR_W          ; the next column's u
+.u:     cmp r6, r8
+        br c, .un
+        sub r6, r8
+        add r12, #2
+        br .u
+.un:    inc r11
         cmp r11, r9
         br nz, .col
 .next:  inc r15

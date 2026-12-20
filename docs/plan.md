@@ -997,10 +997,62 @@ limit): each fails a check.
 **Not tried:** real hardware and a real cable; the link's speed against a real UART's
 timing; damage on a two-console run (the emulator's cable can't drop bytes).
 
+## Sprites faster (done)
+
+Where a crowded view's time went (`gc-cli profile`, the yard walked up, `crowd.s`): of a
+frame, the cast 41%, the sprites' drawing (`sprites`) 15%, `place` 11%, marking columns
+not known (`unknown`) 5%. Nothing below changes what's placed or where (the slots, their
+order, the pixels): the model and every expected byte stay as they were.
+
+- **`place`:** the slots full, a sprite no nearer than the farthest can't get in, so it
+  stops at its depth (`far_s`, `far_d`, kept by `farthest`, unrolled, after each change)
+  before the lateral, the lookup and the four multiplies; a slot taken over looks for its
+  monster among the `nmon` placed, not all 9. The yard lists its things far rows first, so
+  most still get in and are taken over later: there `place` is about the same; a map whose
+  near things come first gains the most.
+- **`sprites`:** what doesn't change across a sprite (its strips' bank, line and row, the
+  rows it covers) is worked out once, not each column; u = (8j + 4) / h is carried from
+  column to column (8 more, a remainder over h) instead of a multiply and a divide (24 and
+  47 cycles) a column. About 6,000 cycles a frame less in the yard.
+- **`unknown`:** a store with post-increment and `dbnz` (2 instructions a column, not 5).
+
+**Measured** (frames drawn in 300 vblanks against the last commit, plain / `--dma-timing`):
+the yard walked up 125 / 101 before, 132 / 111 now; turned in, 110 / 94, 111 / 95 (the
+cast's); the first level turned and walked 145 / 121, 144 / 119 (where frames fall against
+vblank: noise); a monster walking up (`monster.s`) 269 / 247, 273 / 258. Three scenarios
+checked the walk at frames where the ticks now land a tick apart: `crowd` (117 and 150
+ticks walked), `pickup` (72 and 84), `monster-pack` (4 steps back), each on the model's
+path (`pickup`'s sprite bytes too). Tried broken 4 ways (the last of equal depths the
+farthest, one monster fewer looked through, u's step, a column fewer marked): each fails a
+check.
+
 ## Later
 
 EXTRA RAM's larger tiers (HALF, ALL: `docs/extended-ram.md`), for what wants more RAM than
 co-op. Co-op on hardware with a real cable.
+
+Level title cards: before a level starts, a card with its number and name (the names
+`LEVELS` already gives), held for a moment or until A, then play. It would be a `mode` of
+its own, drawn like the title (an image bank, or the font on the ceiling and floor bank).
+
+An intermission between levels: when the exit is used, a screen in place of going straight
+on with the fanfare, showing how the level went (monsters killed of the level's, things
+picked up, the time), then A goes on to the next level's card. The counts want a few bytes
+of RAM, and the time counted from Timer1.
+
+In co-op both consoles must pass the card and the intermission together: either player's A
+goes on, sent as a step, so the lockstep holds; `coop-*` scenarios for each.
+
+In the level creator:
+
+- **Build and run:** beside "Build the cart", a button that builds it (`tools/build.py`)
+  and then opens it in the emulator, so a level can be played as soon as it's painted. It
+  could also start straight into the map being edited, at its start (a test cart like
+  `tests/carts/play.s`, made for that map), as well as the whole game from the title.
+- **The game's levels:** choosing which maps are in the game, in what order, and each one's
+  name (and tune), in place of editing `LEVELS` in `tools/tables.py` by hand. The list
+  would live in a file of its own (`maps/levels.txt`, say) that `tables.py` reads, and the
+  editor checks each chosen map has a start and an exit, as `tables.py` does.
 
 Done: the menu icon, `art/icon.txt` (64x64 characters, one per pixel), packed by
 `tools/tables.py` into an image bank of its own (`$24`) and named by `.icon` in

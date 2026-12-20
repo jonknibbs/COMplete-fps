@@ -171,7 +171,13 @@ place:  movw rr0, px            ; dx = its x - px
         cmpw rr6, #$4000        ; too far
         jmp nc, .unseen
         movw cdepth, rr6
-        mov r0, sgn             ; lateral = -dx sin + dy cos
+        mov r0, vfill           ; the slots full: only one nearer than the farthest gets in,
+        cmp r0, #VIEW_SLOTS     ;   so no need to place one that isn't (as `.full` would
+        br c, .lat              ;   leave it)
+        movw rr0, far_d
+        cmpw rr6, rr0
+        jmp nc, .unseen
+.lat:   mov r0, sgn             ; lateral = -dx sin + dy cos
         mov r1, lsg
         xor r0, r1
         mov r8, r0
@@ -244,7 +250,7 @@ place:  movw rr0, px            ; dx = its x - px
         movw rr6, rr4           ; r7 = its place in the sprite: first - left
         subw rr6, rr0
 ; Seen: half-height shh, first ray r5, the ray after its last r3, place r7, depth cdepth.
-; Into the next free slot, or in place of the farthest if it is nearer.
+; Into the next free slot, or (nearer than the farthest: checked above) in its place.
         mov r0, vfill
         cmp r0, #VIEW_SLOTS
         br nc, .full
@@ -252,29 +258,13 @@ place:  movw rr0, px            ; dx = its x - px
         inc r0
         mov vfill, r0
         br .put
-.full:  clr r2                  ; the farthest: r2, its depth rr8
-        movw rr8, sdepth
-        mov r4, #1              ; r4 = the slot looked at, j; rr12 = 2j
-        clr r12
-        mov r13, #2
-.far:   cmp r4, #VIEW_SLOTS
-        br z, .cmp
-        movw rr10, sdepth(rr12)
-        cmpw rr10, rr8
-        br c, .farn             ; nearer
-        br z, .farn             ; as far: the first stays
-        mov r2, r4
-        movw rr8, rr10
-.farn:  inc r4
-        add r13, #2
-        br .far
-.cmp:   movw rr0, cdepth        ; nearer than the farthest?
-        cmpw rr0, rr8
-        br c, .out
 .unseen:
         ret
-.out:   clr r8                  ; its monster, if one, leaves the view
-.who:   cmp r8, #MON_SLOTS
+.full:  mov r2, far_s           ; the farthest's slot
+        mov r0, nmon            ; its monster, if one, leaves the view (those placed: nmon,
+        mov r9, r0              ;   with the other player in co-op; the rest have none)
+        clr r8
+.who:   cmp r8, r9
         br z, .put
         clr r0
         mov r1, r8
@@ -304,11 +294,45 @@ place:  movw rr0, px            ; dx = its x - px
         movw sdepth(rr8), rr0
         mov r0, cmon            ; a monster's slot
         cmp r0, #$FF
-        br z, .done
+        br z, .all
         clr r8
         mov r9, r0
         mov mslot(rr8), r2
-.done:  ret
+.all:   mov r0, vfill           ; all filled: which is the farthest now
+        cmp r0, #VIEW_SLOTS
+        br z, farthest
+        ret
+
+; Slot \j against the farthest so far (r2, its depth rr8): further, it is.
+        .macro far_one j
+        movw rr10, sdepth + 2 * \j
+        cmpw rr10, rr8
+        br c, .f\@              ; nearer
+        br z, .f\@              ; as far: the first stays
+        mov r2, #\j
+        movw rr8, rr10
+.f\@:
+        .endm
+
+; The farthest of the full slots (the first of equal depths): far_s, its depth far_d
+; (unrolled: it runs each time a slot's taken over). Uses r0-r2, rr8-rr10.
+farthest:
+        clr r2
+        movw rr8, sdepth
+        far_one 1
+        far_one 2
+        far_one 3
+        far_one 4
+        far_one 5
+        far_one 6
+        far_one 7
+        .if VIEW_SLOTS != 8
+        .error "farthest: one far_one a slot"
+        .endif
+        mov far_s, r2
+        movw rr0, rr8
+        movw far_d, rr0
+        ret
 
 ; sorder: the slots by sdepth, far to near (an insertion sort: equal depths keep the
 ; slots' order; an empty slot is depth 0).
