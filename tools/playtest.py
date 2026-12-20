@@ -48,11 +48,11 @@ BIOS = {   # gc-cli's --roms, frames before the title shows (the console's: the 
     "console": (None, 1100),
 }
 # What both consoles must agree on (a label and its bytes), at the same step: the map's
-# sprites (slot 8, the other player as each console draws it, differs). Each console's own
-# player and its `other` are compared crossed (OWN: a label, and its place in `other`).
-SHARED = [("level", 1), ("nspr", 1), ("spx", 16), ("spy", 16), ("stype", 8), ("mhp", 8),
+# monsters and things taken (monster 8, the other player as each console draws it,
+# differs). Each console's own player and its `other` are compared crossed (OWN: a label, and its place in `other`).
+SHARED = [("level", 1), ("nmon", 1), ("spx", 16), ("spy", 16), ("stype", 8), ("mhp", 8),
           ("mtime", 8), ("ndoors", 1), ("dopen", 8), ("dmove", 8), ("dwait", 8),
-          ("keys", 1), ("locks", 1), ("kills", 1)]
+          ("keys", 1), ("locks", 1), ("kills", 1), ("taken", 4)]
 OWN = [("px", 0, 5), ("hp", 5, 1), ("ammo", 6, 1), ("gun", 7, 1)]   # src/coop.s's swap_list
 
 
@@ -67,7 +67,8 @@ def script(rng: random.Random, start: int, frames: int) -> list[str]:
         elif r < 0.50:
             out.append(f"{f}:down:{n}")
         elif r < 0.75:
-            out.append(f"{f}:{rng.choice(['left', 'right'])}:{rng.randint(4, 40)}")
+            n = rng.randint(4, 40)
+            out.append(f"{f}:{rng.choice(['left', 'right'])}:{n}")
         elif r < 0.85:
             out.append(f"{f}:b:3")
             n = rng.randint(6, 20)
@@ -80,6 +81,9 @@ def script(rng: random.Random, start: int, frames: int) -> list[str]:
         else:                     # the stylus (the desktop's click on a screen)
             out.append(f"tap:{f}:{rng.randrange(200)}:{rng.randrange(160)}")
             n = rng.randint(6, 20)
+        if r < 0.75 and rng.random() < 0.3:   # a button tapped while walking or turning (Up
+            out.append(f"{f + rng.randrange(n)}:"   # held with B or C once read as Power)
+                       f"{rng.choice(['a', 'b', 'c', 'd', 'sound'])}:3")
         f += n + rng.randint(0, 10)
     return out
 
@@ -142,13 +146,15 @@ def run(test: str, seed: int, bios: str, frames: int, sheet=None) -> list[str]:
     if problems:
         return problems
     # The same game: each step's checksum (src/coop.s) for the steps both have run, of the
-    # last RING (8) each keeps. `step` is the next to run (mod 256).
+    # last RING (8) each keeps. `step` is the next to run (mod 256), and may be running: its
+    # sum written, its slot (8 steps back) no longer that step's, and its players still
+    # traded (the save state taken in the middle of a step), so it's left out.
     sa, sb = byte("a", "step"), byte("b", "step")
     if (sa - sb) % 256 > 3 and (sb - sa) % 256 > 3:
         return [f"the steps are far apart: A {sa:02X}, B {sb:02X}"]
     behind = sa if (sb - sa) % 256 <= 3 else sb
     ahead = sb if behind == sa else sa
-    same = [(behind - k) % 256 for k in range(1, 9 - (ahead - behind) % 256)]
+    same = [(behind - k) % 256 for k in range(1, 8 - (ahead - behind) % 256)]
     differ = [k for k in same if byte("a", "sums", k % 8) != byte("b", "sums", k % 8)]
     if differ:
         problems.append(f"the games differ: step {differ[-1]:02X}'s checksum "

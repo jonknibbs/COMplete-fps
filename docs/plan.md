@@ -955,13 +955,16 @@ of each level (`coop-play`). Run: 8 seeds of 2500 frames on each level on the op
 shorter than a byte at 22.3 kbaud (`--dma-timing`), and 30 bytes sent back to back while
 the link's notice (the longest copy) is drawn all arrive. The crash isn't found yet.
 
-**Known bug (parked, 2026-12-20):** in the desktop's Play both here, playing player 2 for a
-while, the screen went black (which console, and whether the other went on, not known).
-Not reproduced: the play tests with one console idle (`--idle`), 20000 frames, every button
-and the stylus, both BIOSes, `--dma-timing`, and both consoles from the user's own save
-state (`--state`: the console BIOS, the real store) all pass, and no run stopped on an
-unknown opcode. The game's own black is Power under the console's BIOS (the console off).
-Next: a save state taken the moment it goes black, and which screen.
+**The black screen (fixed, 2026-12-20):** in the desktop's Play both here, playing player 2
+for a while, the screen went black. Not co-op's: Up held while B or C was pressed read as
+Power, and the game turned the console off (black under the console's BIOS). Timer1 reads
+the button row with P1 and P2 together selecting it; reading it leaves B's and C's lines in
+P1, so deselecting with P2 alone left the row still selected, and the next read of the
+Power row got the buttons (Up is Power's bit). Now P2 then P1 are set to $FF.
+`tests/scenarios/keys-held.toml` holds Up and taps C and B; the play tests now tap buttons
+while walking and turning. Found by the user's hunch: switching the frame counter (C).
+The play tests' own bug, found on the way: a save state can catch a console in the middle
+of a step, its sum written over the oldest kept; that slot is no longer compared.
 
 **Not tried:** real hardware and a real cable; the link's speed against a real UART's
 timing; a resend of a lost byte (a lost byte ends co-op).

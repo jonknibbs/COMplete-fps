@@ -111,7 +111,10 @@ tick_irq:
         mov r0, P0              ; U D L R Menu Pause Sound A
         com r0
         mov r1, P1              ; B, C in bits 0-1
-        mov P2, #$FF
+        mov P2, #$FF            ; the select is P1 and P2 together: reading the row left B's
+        mov P1, #$FF            ;   and C's lines in P1 (held, they'd keep the row on P0, Up
+                                ;   read as Power: tests/scenarios/keys-held.toml); P1 last,
+                                ;   or the row, still selected, puts them back
         bbc r0, #PAD_B, .nom    ; Menu (in B's bit until B takes it): back to the title
         mov quit, r0
 .nom:   bclr r0, #PAD_B         ; B in Menu's place
