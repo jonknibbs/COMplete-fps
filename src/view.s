@@ -7,6 +7,12 @@
 ; A opens a door (src/doors.s), and the doors move; then the
 ; sound (src/sound.s). Health run out, the level starts again. C shows or hides the frame
 ; rate; Menu goes back to the title. On the title, its own tick (src/title.s).
+;
+; The tick is in phases: what each player does (`phase_a`, `phase_b`, `phase_c`) and what
+; the world does between them (the monsters, the doors). What a player sees on its view
+; (the monsters it wakes, the one B would hit) comes in as events (`events`), worked out
+; before the tick from the last frame drawn: so in co-op each console sends its player's,
+; and both run the same tick (src/coop.s).
 update: mov r0, power           ; Power: the console off (src/xram.s)
         cmp r0, #0
         jmp nz, power_down
@@ -17,6 +23,19 @@ update: mov r0, power           ; Power: the console off (src/xram.s)
         mov r0, quit            ; (the title's tick clears it)
         cmp r0, #0
         jmp nz, to_title
+        call events             ; what the player sees: the monsters to wake, B's target
+        mov r0, ev_wake
+        mov wake_all, r0
+        call phase_a
+        call monsters
+        call phase_b
+        call door_ticks
+        call phase_c
+        jmp sound_tick
+
+; A player's turn, walk, pickups and shot (B: at ev_shot), and C (the frame rate). Uses
+; r0-r9.
+phase_a:
         mov r0, pad_new
         bbc r0, #PAD_C, .pose
         mov r0, fps_on
@@ -40,19 +59,25 @@ update: mov r0, power           ; Power: the console off (src/xram.s)
         mov r1, pa
         call walk
 .down:  mov r0, pad
-        bbc r0, #PAD_DOWN, .doors
+        bbc r0, #PAD_DOWN, .take
         mov r1, pa
         add r1, #128            ; backwards
         call walk
-.doors: call pickups
-        call monsters
-        call doors
+.take:  call pickups
+        jmp fire
+
+; A player's A: the exit, or the door ahead (src/doors.s). Uses r0-r9.
+phase_b:
+        jmp door_use
+
+; A player's footsteps; health run out, the level starts again. Uses r0-r9.
+phase_c:
         call footsteps
         mov r0, hp
         cmp r0, #0
-        br nz, .sound
-        call restart
-.sound: jmp sound_tick
+        br nz, .alive
+        jmp restart
+.alive: ret
 
 ; Move the player one step towards angle r1: x by move_cos[r1], y by move_cos[r1 - 64].
 ; Each axis moves on its own, unless the point RADIUS ahead of the player on that axis is

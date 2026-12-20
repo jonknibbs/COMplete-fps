@@ -92,24 +92,58 @@ sprites_init:
 .proj:  movw rr0, #sproj
         clr r2
 .clr:   mov (rr0)+, r2
-        cmpw rr0, #sproj + 4 * MAX_SPRITES
+        cmpw rr0, #sproj + 4 * SPR_SLOTS
         br nz, .clr
         mov r0, #1              ; place them
         mov spr_moved, r0
         ret
 
-; One tick: B's shot, then every live monster wakes, walks and strikes. Uses r0-r9.
-monsters:
-        pushw rr12
-        pushw rr14
-        mov r0, gun             ; the firing frame's time runs down
+; A player's gun, one tick: the firing frame's time runs down; B fires (`shoot`). Uses
+; r0-r7.
+fire:   mov r0, gun
         cmp r0, #0
         br z, .b
         dec r0
         mov gun, r0
 .b:     mov r0, pad_new
-        bbc r0, #PAD_B, .walk
-        call shoot
+        bbc r0, #PAD_B, .no
+        jmp shoot
+.no:    ret
+
+; What the player sees, from the last frame drawn: into ev_wake the live monsters asleep on
+; its view (bit k: `sees`), into ev_shot the monster B would hit (`aim`). Uses r0-r9.
+events: pushw rr14
+        clr r0
+        mov ev_wake, r0
+        movw rr14, #0           ; rr14 = k
+        mov r8, #1              ; r8: bit k
+.k:     mov r0, nspr
+        cmp r15, r0
+        br z, .aim
+        mov r0, mhp(rr14)
+        bbs r0, #7, .next       ; awake already
+        and r0, #$7F
+        br z, .next             ; no monster, or dead
+        push r8
+        call sees
+        pop r8
+        br z, .next
+        mov r0, ev_wake
+        or r0, r8
+        mov ev_wake, r0
+.next:  sll r8
+        inc r15
+        br .k
+.aim:   popw rr14
+        call aim
+        mov ev_shot, r7
+        ret
+
+; One tick of the world's monsters: every live one wakes (seen: wake_all), walks and
+; strikes. Uses r0-r9.
+monsters:
+        pushw rr12
+        pushw rr14
 .walk:  clr r14                 ; rr14 = k
         clr r15
         clr r12                 ; rr12 = 2k
@@ -135,8 +169,14 @@ monster:
         mov mstep, r0
         mov r0, mhp(rr14)
         bbs r0, #7, .x
-        call sees
-        br nz, .wake
+        mov r0, wake_all        ; seen? bit k
+        mov r1, r15
+.bit:   cmp r1, #0
+        br z, .seen
+        srl r0
+        dec r1
+        br .bit
+.seen:  bbs r0, #0, .wake
         ret                     ; asleep, and not seen
 .wake:  mov r0, mhp(rr14)
         or r0, #$80
@@ -409,9 +449,9 @@ mon_in: clr r2                  ; rr2 = k
 .no:    cmp r3, r3              ; Z set: none
         ret
 
-; B: a shot along the view's middle ray, a round gone (none left: a click, and no shot). Of
-; the live monsters on it, in front of the wall, the nearest (tallest) is hit: one of its
-; MON_HP off, and awake; at 0 it dies. As the last frame placed them. Uses r0-r7.
+; B: a shot along the view's middle ray, a round gone (none left: a click, and no shot). The
+; monster `aim` found (ev_shot) is hit, if it is still alive: one of its MON_HP off, and
+; awake; at 0 it dies. Uses r0-r7.
 shoot:  mov r0, ammo
         cmp r0, #0
         br nz, .fire
@@ -423,7 +463,43 @@ shoot:  mov r0, ammo
         mov gun, r0
         mov r0, #SFX_SHOT
         call play_sfx
-        mov r6, heights + RAYS / 2
+        mov r7, ev_shot
+        cmp r7, #$FF
+        br z, .miss
+        clr r2
+        mov r3, r7
+        mov r0, mhp(rr2)
+        and r0, #$7F
+        br z, .miss             ; dead since
+        mov r0, mhp(rr2)
+        dec r0
+        or r0, #$80             ; awake now
+        mov r1, r0
+        and r1, #$7F
+        br z, .dead
+        mov mhp(rr2), r0
+        mov r0, #SFX_HIT
+        jmp play_sfx
+.dead:  clr r0
+        mov mhp(rr2), r0
+        mov r0, stype(rr2)      ; its kind's dead frame
+        sub r0, #MON_TYPE
+        and r0, #$FC
+        add r0, #MON_DEAD
+        mov stype(rr2), r0
+        mov r0, #1
+        mov spr_moved, r0
+        mov r0, kills
+        inc r0
+        mov kills, r0
+        mov r0, #SFX_KILL
+        jmp play_sfx
+.miss:  ret
+
+; The monster a shot would hit: of the live monsters on the view's middle ray, in front of
+; the wall, the nearest (tallest), as the last frame placed them. Into r7 ($FF: none).
+; Uses r0-r7.
+aim:    mov r6, heights + RAYS / 2
         and r6, #$7F            ; r6: the tallest so far, the wall's
         mov r7, #$FF            ; r7: its monster ($FF: none)
         clr r2                  ; rr2 = k
@@ -450,31 +526,4 @@ shoot:  mov r0, ammo
 .next:  inc r3
         add r5, #4
         br .k
-.hit:   cmp r7, #$FF
-        br z, .miss
-        clr r2
-        mov r3, r7
-        mov r0, mhp(rr2)
-        dec r0
-        or r0, #$80             ; awake now
-        mov r1, r0
-        and r1, #$7F
-        br z, .dead
-        mov mhp(rr2), r0
-        mov r0, #SFX_HIT
-        jmp play_sfx
-.dead:  clr r0
-        mov mhp(rr2), r0
-        mov r0, stype(rr2)      ; its kind's dead frame
-        sub r0, #MON_TYPE
-        and r0, #$FC
-        add r0, #MON_DEAD
-        mov stype(rr2), r0
-        mov r0, #1
-        mov spr_moved, r0
-        mov r0, kills
-        inc r0
-        mov kills, r0
-        mov r0, #SFX_KILL
-        jmp play_sfx
-.miss:  ret
+.hit:   ret

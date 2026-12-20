@@ -2,6 +2,8 @@
 ; here only name addresses: nothing is emitted. Tests read these by label (tools/peek.py,
 ; `ram = [...]` in tests/scenarios), so the status block comes first and stays put.
 
+SPR_SLOTS = MAX_SPRITES + 1     ; sprites the view places: the map's, and in co-op the other
+                                ;   player (src/coop.s); health and timers only the map's
         .org $F400
 ram_start:
 ; --- the status block: what the tests read
@@ -16,15 +18,14 @@ heights:     .ds RAYS           ; the last cast, by ray: half-height (bits 0-6, 
 texcols:     .ds RAYS           ;   and the texel column hit (bits 0-2) and the wall's type
                                 ;   less 1 (bits 3-6)
 nspr:        .ds 1              ; the map's sprites (src/sprites.s), projected for the pose:
-sproj:       .ds 4 * MAX_SPRITES ;   by sprite, its half-height (0: not seen), first ray,
+sproj:       .ds 4 * SPR_SLOTS ;   by sprite, its half-height (0: not seen), first ray,
                                 ;   the ray after its last, and its first ray's place in it
-sorder:      .ds MAX_SPRITES    ;   the sprites far to near: the order they are drawn in
+sorder:      .ds SPR_SLOTS    ;   the sprites far to near: the order they are drawn in
 hud_dir:     .ds 1              ; the HUD (src/hud.s): the heading (0 east .. 6 north, 7 NE),
 hud_door:    .ds 1              ;   1 when it prompts "A:OPEN", 2 "LOCKED",
 hud_cell:    .ds 1              ;   and the player's cell on its map (y * 16 + x)
 
 ; --- the loop
-due:         .ds 1              ; ticks left to run this frame
 back_page:   .ds 1              ; the VRAM page being drawn (0 or 1); the other is shown
 pad:         .ds 1              ; buttons held (1 = pressed)
 pad_new:     .ds 1              ; pressed since the last tick
@@ -32,13 +33,12 @@ tick_now:    .ds 1              ; the tick the logic is running
 pads:        .ds PAD_RING       ; the buttons at each tick, by tick % PAD_RING (tick_irq)
 
 ; --- the cast (src/cast.s), set up each frame
-pa16:        .ds 2              ; pa * 16: the view's centre in 4096ths of a turn (2 * 2048ths)
 cast_x:      .ds 2              ; the pose of the last cast (cast_x $FFFF: none yet)
 cast_y:      .ds 2
 cast_a:      .ds 1
 
 ; --- the sprites' projection (src/sprites.s)
-sdepth:      .ds 2 * MAX_SPRITES ; depth by sprite (8.8; 0 when not seen), for the sort
+sdepth:      .ds 2 * SPR_SLOTS ; depth by sprite (8.8; 0 when not seen), for the sort
 
 ; --- the doors (src/doors.s), by door
 ndoors:      .ds 1              ; the map's doors
@@ -51,8 +51,8 @@ fresh:       .ds RAYS           ; dframe where draw redrew the ray's column this
 
 ; --- the drawing (src/view.s): what each VRAM page holds, by ray: `heights` bytes, then
 ; `texcols` bytes ($FF there: not known, draw the whole column), then the sprites' `sproj`
-drawn0:      .ds 2 * RAYS + 4 * MAX_SPRITES
-drawn1:      .ds 2 * RAYS + 4 * MAX_SPRITES
+drawn0:      .ds 2 * RAYS + 4 * SPR_SLOTS
+drawn1:      .ds 2 * RAYS + 4 * SPR_SLOTS
 ; --- sound (src/sound.s)
 sfx:         .ds 1              ; the effect playing (SFX_*), 0: none
 sfx_req:     .ds 1              ; the highest asked for this tick, 0: none
@@ -68,9 +68,9 @@ mus_loops:   .ds 1              ;   and times round (mod 256)
 mus_on:      .ds 1              ;   1: it plays (MUSIC_ON)
 
 ; --- the sprites where they stand, and the monsters (src/monsters.s), by sprite
-spx:         .ds 2 * MAX_SPRITES ; x, y (8.8)
-spy:         .ds 2 * MAX_SPRITES
-stype:       .ds MAX_SPRITES    ; its art (sprite type)
+spx:         .ds 2 * SPR_SLOTS ; x, y (8.8)
+spy:         .ds 2 * SPR_SLOTS
+stype:       .ds SPR_SLOTS    ; its art (sprite type)
 mhp:         .ds MAX_SPRITES    ; a monster's health (bits 0-6; 0: dead, or no monster), bit
                                 ;   7 set once awake
 mtime:       .ds MAX_SPRITES    ; ticks to its next blow
@@ -94,6 +94,7 @@ quit:        .ds 1              ; not 0: Menu was pressed (tick_irq): back to th
 start_x:     .ds 2              ; where the level starts the player (restart): x, y (8.8)
 start_y:     .ds 2
 start_a:     .ds 1              ;   and angle
+coop:        .ds 1              ; 1: two players, linked (src/coop.s; their state is EXTRA RAM's)
 xram:        .ds 1              ; 1: EXTRA RAM on (XRAM_START up to the store's signature: src/xram.s)
 notice:      .ds 1              ; mode 2's notice: 0 turning it on, 1 erasing the Phone Book first
 power:       .ds 1              ; not 0: Power was pressed (tick_irq)
@@ -105,6 +106,7 @@ bios_t1_bank: .ds 1             ;   and its bank
 ; at once: the tick and the frame take turns in the main loop, and nothing is kept between
 ; one cast or tick and the next
 scratch:
+pa16:        .ds 2              ; pa * 16: the view's centre in 4096ths of a turn (2 * 2048ths)
 fx:          .ds 1              ; x's fraction, and 256 minus it (0 meaning 256)
 fxn:         .ds 1
 fy:          .ds 1              ; the same for y
@@ -138,6 +140,12 @@ mstep:       .ds 1              ; 1: the monster being moved has moved this tick
 mstep_n:     .ds 1              ;   and its kind's step (step_of)
 ox:          .ds 2              ; the position before this tick's walk
 oy:          .ds 2
+ev_pad:      .ds 1              ; the player's events for the tick (`events`): its buttons,
+ev_wake:     .ds 1              ;   the monsters it sees (bit k, monster k),
+ev_shot:     .ds 1              ;   and the monster B would hit ($FF: none)
+wake_all:    .ds 1              ; the monsters any player sees
+due:         .ds 1              ; the main loop's ticks left to run this frame (live between
+                                ;   ticks, never while drawing)
 scratch_tick:
         .if scratch_project > scratch_cast
         .error "scratch: the cast's part must be the largest"

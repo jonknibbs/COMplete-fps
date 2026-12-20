@@ -52,14 +52,14 @@ door_ahead:
 
 ; A at the exit ends the level (src/title.s, `finish`). A opens the door ahead (with its
 ; slide sound; open, it waits its whole time again); a locked one only with a key, which
-; unlocks it for good (else it rattles, SFX_LOCKED); then every door moves one tick on,
-; with a clunk when it stops.
-doors:  mov r0, pad_new
+; unlocks it for good (else it rattles, SFX_LOCKED). Then (`door_ticks`) every door moves
+; one tick on, with a clunk when it stops.
+door_use:
+        mov r0, pad_new
         bbc r0, #PAD_A, .tick
         call exit_ahead
         br nz, .door
-        call finish
-        br .tick
+        jmp finish
 .door:  call door_ahead
         br z, .tick
         call lock_of            ; locked: a key unlocks it for good, or it rattles
@@ -83,8 +83,12 @@ doors:  mov r0, pad_new
         mov r0, #DOOR_WAIT      ; open: wait again
         mov dwait(rr8), r0
         br .tick
-.start: call start_open          ; shut or shutting: open
-.tick:  clr r8                  ; rr8 = the door
+.start: jmp start_open           ; shut or shutting: open
+.tick:  ret
+
+; Every door one tick on. Uses r0-r9.
+door_ticks:
+        clr r8                  ; rr8 = the door
         clr r9
 .each:  mov r0, ndoors
         cmp r9, r0
