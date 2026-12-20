@@ -1,7 +1,7 @@
 ; The cart header, boot, the Timer1 tick, the main loop (logic per tick, one draw per frame,
 ; double buffered), input. The patterns are Starfall's (the studio's examples/asm/starfall).
 
-        .title "RAYCAST"        ; the name on the BIOS menu (9 characters at most)
+        .title "DARK KEEP"      ; the name on the BIOS menu (9 characters at most)
         .program_id 0           ; no save record (yet)
         .icon ICON_BANK, 0, 0   ; the picture on the BIOS's cart chooser (art/icon.txt)
                                 ; (.chip is in tables.s: the strips decide the size)
@@ -29,22 +29,23 @@ start:  di
         br nz, .clr
         call clear_screen
         mov MMU3, #bank(tables_start)   ; the tables and walk steps at 6000-7FFF
-        mov MMU4, #GAME_BANK    ; the level's map at 8000-9FFF (GAME_MAP)
         call sound_init         ; the BIOS leaves sound as it was (after MMU3: music_wave)
+        .if MENU
+        mov r0, #1              ; the title screen, the first level chosen
+        mov mode, r0
+        .else
+        mov MMU4, #GAME_BANK    ; the level's map at 8000-9FFF (GAME_MAP)
+        mov r0, #LEVEL
+        mov level, r0
+        movw rr0, #START_X      ; the entry file's pose
+        movw start_x, rr0
+        movw rr0, #START_Y
+        movw start_y, rr0
+        mov r0, #START_ANGLE
+        mov start_a, r0
         call restart            ; the player, the sprites and the doors (src/monsters.s)
-        movw rr0, #drawn0       ; neither page's columns are known yet: draw them whole
-        mov r2, #$FF            ;   (and neither holds a sprite: their records are 0)
-.unk:   mov (rr0)+, r2
-        cmpw rr0, #drawn0 + 2 * RAYS
-        br nz, .unk
-        movw rr0, #drawn1
-.unk1:  mov (rr0)+, r2
-        cmpw rr0, #drawn1 + 2 * RAYS
-        br nz, .unk1
-        movw rr0, #hud0         ; nor the HUD
-.unk2:  mov (rr0)+, r2
-        cmpw rr0, #hud1 + 6
-        br nz, .unk2
+        call forget
+        .endif
         bclr LCDC, #6           ; show page 0 and draw on page 1 first
         mov r0, #1
         mov back_page, r0
@@ -105,7 +106,9 @@ tick_irq:
         com r0
         mov r1, P1              ; B, C in bits 0-1
         mov P2, #$FF
-        bclr r0, #PAD_B         ; B in Menu's place
+        bbc r0, #PAD_B, .nom    ; Menu (in B's bit until B takes it): back to the title
+        mov quit, r0
+.nom:   bclr r0, #PAD_B         ; B in Menu's place
         bbs r1, #0, .nob        ; (active low)
         bset r0, #PAD_B
 .nob:   bclr r0, #PAD_C         ; C in Pause's
@@ -114,6 +117,23 @@ tick_irq:
 .noc:
         mov pads(rr2), r0
         jmp IRQ_TAIL
+
+; Neither VRAM page's view nor HUD is known: draw them whole (a sprite's record may be
+; stale, which only marks columns not known again). Uses r0-r2.
+forget: movw rr0, #drawn0
+        mov r2, #$FF
+.unk:   mov (rr0)+, r2
+        cmpw rr0, #drawn0 + 2 * RAYS
+        br nz, .unk
+        movw rr0, #drawn1
+.unk1:  mov (rr0)+, r2
+        cmpw rr0, #drawn1 + 2 * RAYS
+        br nz, .unk1
+        movw rr0, #hud0         ; nor the HUD
+.unk2:  mov (rr0)+, r2
+        cmpw rr0, #hud1 + 6
+        br nz, .unk2
+        ret
 
 ; Wait for the LCD's vblank request (IR0 bit 0), or 2 ticks if it never comes.
 wait_vblank:

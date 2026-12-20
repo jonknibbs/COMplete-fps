@@ -9,6 +9,7 @@
 # Blessed again after looking, 2026-12-19: the wall behind the lamp is wood now (type 4,
 # dark planks), as is the near one on the right.
 description = "Boot: Timer1 taken over, the player at the start, the first view cast and drawn"
+source = "tests/carts/play.s"
 open_bios = true
 frames = 30
 

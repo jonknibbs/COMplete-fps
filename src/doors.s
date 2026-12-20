@@ -10,9 +10,9 @@
 ; The step to the cell ahead, by the way the player faces: east, south, west, north.
 ahead:  .db 1, 16, $FF, $F0
 
-; The door in the cell ahead (the way faced, to the nearest quarter turn): Z clear and its
-; number in r9 (r8 0), or Z set when that cell is no door. Uses r0-r5, rr8.
-door_ahead:
+; The cell ahead (the way faced, to the nearest quarter turn) in rr8 (y * 16 + x). Uses
+; r0-r5.
+cell_ahead:
         mov r5, pa              ; (pa + 32) / 64
         add r5, #32
         swap r5
@@ -28,6 +28,19 @@ door_ahead:
         add r0, r1              ; the cell ahead
         clr r8
         mov r9, r0
+        ret
+
+; Z set when the cell ahead is the exit. Uses r0-r5, rr8.
+exit_ahead:
+        call cell_ahead
+        mov r0, GAME_MAP(rr8)
+        cmp r0, #EXIT_TYPE
+        ret
+
+; The door in the cell ahead: Z clear and its number in r9 (r8 0), or Z set when that cell
+; is no door. Uses r0-r5, rr8.
+door_ahead:
+        call cell_ahead
         mov r0, GAME_MAP + MAP_SOLID(rr8)
         and r0, #$80
         br z, .none
@@ -37,12 +50,17 @@ door_ahead:
         cmp r0, #$FF            ; (clears Z)
 .none:  ret
 
-; A opens the door ahead (with its slide sound; open, it waits its whole time again); a
-; locked one only with a key, which unlocks it for good (else it rattles, SFX_LOCKED); then
-; every door moves one tick on, with a clunk when it stops.
+; A at the exit ends the level (src/title.s, `finish`). A opens the door ahead (with its
+; slide sound; open, it waits its whole time again); a locked one only with a key, which
+; unlocks it for good (else it rattles, SFX_LOCKED); then every door moves one tick on,
+; with a clunk when it stops.
 doors:  mov r0, pad_new
         bbc r0, #PAD_A, .tick
-        call door_ahead
+        call exit_ahead
+        br nz, .door
+        call finish
+        br .tick
+.door:  call door_ahead
         br z, .tick
         call lock_of            ; locked: a key unlocks it for good, or it rattles
         br z, .free

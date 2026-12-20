@@ -3,6 +3,8 @@ GAME_BANK = bank(map_box)
 START_X = $024D
 START_Y = $0DE6
 START_ANGLE = $E0
+MENU = 0                        ; straight into play (src/main.s)
+LEVEL = 0                       ; the level it counts as: an exit goes on to LEVEL + 1
 DOOR_START = $00                ; how far open every door starts ($FF: open)
 MUSIC_ON = 0                    ; 1: the music plays (test carts: 0, so effects are heard alone)
 START_AMMO = 12                 ; rounds at the start (a shot takes one)
@@ -20,4 +22,5 @@ START_AMMO = 12                 ; rounds at the start (a shot takes one)
         .include "../../src/music.s"
         .include "../../src/monsters.s"
         .include "../../src/pickups.s"
+        .include "../../src/title.s"
         .include "../../out/strips.s"     ; the wall and sprite strips (tools/tables.py)

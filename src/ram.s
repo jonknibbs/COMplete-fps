@@ -113,6 +113,13 @@ fps_d:       .ds 1              ;   when draws' low byte was fps_d
 gun:         .ds 1              ; ticks the gun's firing frame shows yet (GUN_FLASH a shot)
 gun_pg:      .ds 2              ; the gun's frame each VRAM page holds (0 held, 1 firing)
 
+mode:        .ds 1              ; 0: playing; 1: the title screen, choosing a level (src/title.s)
+level:       .ds 1              ; the level played, or chosen on the title (an index in `levels`)
+quit:        .ds 1              ; not 0: Menu was pressed (tick_irq): back to the title
+start_x:     .ds 2              ; where the level starts the player (restart): x, y (8.8)
+start_y:     .ds 2
+start_a:     .ds 1              ;   and angle
+
 hud0:        .ds 6              ; and the HUD's hud_dir, hud_door, hud_cell, hp, ammo, keys
 hud1:        .ds 6              ;   ($FF: not drawn)
 ram_end:

@@ -1,0 +1,27 @@
+# The exit (tests/carts/exit.s: the first level's locked room, facing east at the exit, an
+# 'X' wall, EXIT_TYPE). The HUD prompts "A:EXIT" (hud_door 3, on both pages); A ends the
+# level with a fanfare (SFX_EXIT 12) and plays the next, the halls, from its start, whole
+# and with START_AMMO rounds, the HUD drawn again without the prompt.
+# (Hashes blessed after looking, 2026-12-20: at 20 the switch plate filling the view, its
+# lever's knob above, and A:EXIT in the bar; at 60 the halls' start, a door ahead, and 11
+# rounds after B's shot.)
+description = "The exit: A facing it ends the level and plays the next"
+source = "tests/carts/exit.s"
+open_bios = true
+frames = 60
+press = ["25:a:3", "40:b:3"]
+
+[[check]]
+frame = 20
+ram = ["@hud_door=03", "@hud0+1=03", "@hud1+1=03", "@level=00", "@mode=00"]
+hash = "B27D8C21"
+
+[[check]]
+frame = 30
+ram = ["@sfx=0C", "@level=01", "@mode=00", "@px=0180", "@py=0280", "@pa=00", "@start_x=0180028000",
+       "@hp=28", "@ammo=0C", "@nspr=08", "@ndoors=06", "@locks=10", "@hud_door=00"]
+
+[[check]]
+frame = 60
+ram = ["@hud0+1=00", "@hud1+1=00", "@ammo=0B"]
+hash = "4645EA45"

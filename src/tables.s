@@ -11,10 +11,11 @@ WALK = 12                      ; walking speed, 1/256 cells a tick
 TURN = 2                       ; turning speed, 1/256 turns a tick
 RADIUS = $40                   ; the player's distance from walls, 1/256 cells
 TEX_W = 8                      ; texel columns across a wall
-TEXTURES = 7                   ; textures: the wall types (art/wall1.txt ...),
+TEXTURES = 8                   ; textures: the wall types (art/wall1.txt ...),
 DOOR_TYPE = 6                  ;   then the door's (art/door.txt)
-FRAME_TYPE = 7                 ;   and its frame's (art/frame.txt)
-TEX_IMAGE = $17                ; DMBR of the first strips: type 1's;
+FRAME_TYPE = 7                 ;   and its frame's (art/frame.txt),
+EXIT_TYPE = 8                  ;   and the exit's, a wall (art/exit.txt)
+TEX_IMAGE = $18                ; DMBR of the first strips: type 1's;
 SET_BANKS = 4                  ;   each type takes SET_BANKS image banks, 16 pairs each
 PAIRS = 64                     ; half-heights h and 2 * PAIRS - h share a strip line
 BG_IMAGE = $12                ; the ceiling and floor: image bank BG_IMAGE,
@@ -27,7 +28,7 @@ GUN_H = 48
 GUN_LINE = 64                  ;   its frames from this line of BG_IMAGE,
 GUN_W = 32                     ;   GUN_W lines each
 GUN_FLASH = 6                  ; ticks the firing frame shows after a shot
-SPR_IMAGE = $33                ; DMBR of the first sprite strips (type 1),
+SPR_IMAGE = $38                ; DMBR of the first sprite strips (type 1),
                                 ;   SET_BANKS image banks a type
 SPR_W = 8                      ; sprite art columns
 MAX_SPRITES = 8                ; sprites in a map, at most
@@ -74,6 +75,16 @@ PICK_AMMO = 14                  ;   a box of ammunition
 PICK_KEY = 15                   ;   a key
 PICK_REACH = $A0              ; taken this near on both axes
 MAP_LOCKS = 542               ; a map's locked doors (bit n: door n)
+MAP_START = 553               ; a map's start: x and y cells, angle
+LEVEL_N = 3                    ; the levels (`levels`: each one's map's bank)
+TITLE_IMAGE = $74              ; DMBR of the title screen: lines 0-199,
+TITLE_CURSOR_LINE = 200       ;   the cursor's lines,
+TITLE_CURSOR_W = 12
+TITLE_CURSOR_H = 10
+TITLE_CURSOR_X = 26            ;   its screen column,
+TITLE_LIST_ROW = 64            ;   and the first level's row,
+TITLE_LIST_STEP = 20           ;   a level's rows
+HUD_EXIT_ROW = 112             ; the HUD image's "A:EXIT" (lines 0 .. PROMPT_W - 1)
 HUD_KEY_LINE = 132              ; the HUD's key icon (16 lines; 16 more: none)
 KEY_X = 164                    ;   and its screen column
 HEAL = 15                       ; a health pack's health
@@ -86,7 +97,7 @@ DOOR_CELL = $80               ; a door's cell value: DOOR_CELL + its number
 DOOR_STEP = 8                  ; how far a door slides a tick, 1/256 cells
 DOOR_WAIT = 180                ; ticks a door stays open
 
-        .chip 2M               ; banks $20-$DD
+        .chip 2M               ; banks $20-$E9
 
         .bank $21               ; mapped at MMU3 by `start`
         .org $6000
@@ -449,7 +460,7 @@ mon_kinds:
 ;; ---- by sprite type from 1: the DMBR of its first strips (each type's strips take
 ;; SET_BANKS image banks)
 spr_base:
-        .db $33, $37, $3B, $3F, $43, $47, $4B, $4F, $53, $57, $5B, $5F, $63, $67, $6B
+        .db $38, $3C, $40, $44, $48, $4C, $50, $54, $58, $5C, $60, $64, $68, $6C, $70
 
 ;; ---- the music (music/theme.txt, src/music.s): a note is its length in ticks, then
 ;; its time constant (high byte first; 0: a rest). A length of 0: back to the start.
@@ -491,6 +502,12 @@ music:
         .db 0
 music_wave:                     ; channel 1's: a triangle
         .db $98, $BA, $DC, $FE, $10, $32, $54, $76, $67, $45, $23, $01, $EF, $CD, $AB, $89
+
+;; ---- the levels (LEVELS), in order: each one's map's bank
+levels:
+        .db bank(map_start)
+        .db bank(map_halls)
+        .db bank(map_depths)
 
 tables_end:
         .if tables_end > $8000
@@ -544,9 +561,75 @@ map_box:
         .db 0                   ; its minimap's line in the HUD image
 ;; the doors: a count, then each one's cell (y * 16 + x)
         .db 0
+        .ds 8, 0
+;; where the player starts: x and y cells, angle (0 0 0: none, the test carts' own)
+        .db 0, 0, $00
+
+;; maps/depths.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
+        .bank $27
+        .org $8000
+map_depths:
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $80, $00, $00, $00, $00, $00, $00, $00, $08
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $81, $01, $01, $01, $01, $01, $01, $01, $82, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $83, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $84, $01, $01, $01, $01, $01, $01, $01, $85, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $86, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+;; the cells walking sees: walls and sprites solid
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $80, $00, $00, $00, $00, $00, $00, $00, $08
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $81, $01, $01, $01, $01, $01, $01, $01, $82, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $83, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $84, $01, $01, $01, $01, $01, $01, $01, $85, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $86, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $01, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+;; the sprites: a count, then x, y (cells) and type for each
+        .db 8
+        .db 4, 2, 15
+        .db 13, 2, 9
+        .db 2, 3, 5
+        .db 2, 6, 13
+        .db 11, 6, 14
+        .db 12, 7, 5
+        .db 3, 11, 9
+        .db 13, 13, 3
+        .ds 5, 0
+        .db $05                  ; its locked doors (bit n: door n)
+        .db 16                   ; its minimap's line in the HUD image
+;; the doors: a count, then each one's cell (y * 16 + x)
+        .db 7
+        .db $27
+        .db $43
+        .db $4B
+        .db $77
+        .db $93
+        .db $9B
+        .db $C7
+        .ds 1, 0
+;; where the player starts: x and y cells, angle (0 0 0: none, the test carts' own)
+        .db 11, 13, $C0
 
 ;; maps/hall.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
-        .bank $27
+        .bank $28
         .org $8000
 map_hall:
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
@@ -586,13 +669,78 @@ map_hall:
         .db 0
         .ds 29, 0
         .db $00                  ; its locked doors (bit n: door n)
-        .db 16                   ; its minimap's line in the HUD image
+        .db 32                   ; its minimap's line in the HUD image
 ;; the doors: a count, then each one's cell (y * 16 + x)
         .db 1
         .db $37
+        .ds 7, 0
+;; where the player starts: x and y cells, angle (0 0 0: none, the test carts' own)
+        .db 0, 0, $00
+
+;; maps/halls.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
+        .bank $29
+        .org $8000
+map_halls:
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $80, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $01, $01, $01, $01, $81, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $82, $01, $01, $01, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $83, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $01, $01, $01, $01, $01, $84, $01, $01
+        .db $01, $01, $01, $01, $85, $01, $01, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $08
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+;; the cells walking sees: walls and sprites solid
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $80, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $01, $00, $00, $00, $01, $01, $01, $01, $01, $81, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $82, $01, $01, $01, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $83, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $01, $01, $01, $01, $01, $84, $01, $01
+        .db $01, $01, $01, $01, $85, $01, $01, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $01, $00, $00, $00, $08
+        .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+;; the sprites: a count, then x, y (cells) and type for each
+        .db 8
+        .db 11, 2, 9
+        .db 3, 4, 1
+        .db 10, 6, 13
+        .db 3, 8, 5
+        .db 11, 8, 5
+        .db 1, 10, 14
+        .db 3, 13, 15
+        .db 11, 13, 2
+        .ds 5, 0
+        .db $10                  ; its locked doors (bit n: door n)
+        .db 48                   ; its minimap's line in the HUD image
+;; the doors: a count, then each one's cell (y * 16 + x)
+        .db 6
+        .db $27
+        .db $4C
+        .db $63
+        .db $87
+        .db $AD
+        .db $B4
+        .ds 2, 0
+;; where the player starts: x and y cells, angle (0 0 0: none, the test carts' own)
+        .db 1, 2, $00
 
 ;; maps/lair.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
-        .bank $28
+        .bank $2A
         .org $8000
 map_lair:
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
@@ -636,12 +784,15 @@ map_lair:
         .db 2, 13, 14
         .ds 17, 0
         .db $00                  ; its locked doors (bit n: door n)
-        .db 32                   ; its minimap's line in the HUD image
+        .db 64                   ; its minimap's line in the HUD image
 ;; the doors: a count, then each one's cell (y * 16 + x)
         .db 0
+        .ds 8, 0
+;; where the player starts: x and y cells, angle (0 0 0: none, the test carts' own)
+        .db 0, 0, $00
 
 ;; maps/lobby.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
-        .bank $29
+        .bank $2B
         .org $8000
 map_lobby:
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
@@ -687,13 +838,16 @@ map_lobby:
         .db 13, 13, 3
         .ds 11, 0
         .db $00                  ; its locked doors (bit n: door n)
-        .db 48                   ; its minimap's line in the HUD image
+        .db 80                   ; its minimap's line in the HUD image
 ;; the doors: a count, then each one's cell (y * 16 + x)
         .db 1
         .db $37
+        .ds 7, 0
+;; where the player starts: x and y cells, angle (0 0 0: none, the test carts' own)
+        .db 0, 0, $00
 
 ;; maps/pack.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
-        .bank $2A
+        .bank $2C
         .org $8000
 map_pack:
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
@@ -737,20 +891,23 @@ map_pack:
         .db 3, 9, 15
         .ds 17, 0
         .db $02                  ; its locked doors (bit n: door n)
-        .db 64                   ; its minimap's line in the HUD image
+        .db 96                   ; its minimap's line in the HUD image
 ;; the doors: a count, then each one's cell (y * 16 + x)
         .db 2
         .db $37
         .db $53
+        .ds 6, 0
+;; where the player starts: x and y cells, angle (0 0 0: none, the test carts' own)
+        .db 0, 0, $00
 
 ;; maps/start.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
-        .bank $2B
+        .bank $2D
         .org $8000
 map_start:
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
         .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $03, $00, $00, $00, $01
         .db $01, $00, $00, $02, $02, $00, $00, $00, $00, $00, $00, $03, $00, $00, $00, $01
-        .db $01, $00, $00, $02, $02, $00, $00, $00, $00, $00, $00, $80, $00, $00, $00, $01
+        .db $01, $00, $00, $02, $02, $00, $00, $00, $00, $00, $00, $80, $00, $00, $00, $08
         .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $03, $00, $00, $00, $01
         .db $01, $00, $00, $00, $00, $00, $00, $03, $03, $03, $03, $03, $01, $01, $01, $01
         .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
@@ -767,7 +924,7 @@ map_start:
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
         .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $03, $00, $00, $00, $01
         .db $01, $00, $00, $02, $02, $00, $00, $00, $00, $00, $00, $03, $00, $00, $00, $01
-        .db $01, $00, $00, $02, $02, $00, $00, $00, $00, $00, $00, $80, $00, $00, $00, $01
+        .db $01, $00, $00, $02, $02, $00, $00, $00, $00, $00, $00, $80, $00, $00, $00, $08
         .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $03, $00, $00, $00, $01
         .db $01, $00, $00, $00, $00, $00, $00, $03, $03, $03, $03, $03, $01, $01, $01, $01
         .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
@@ -792,13 +949,16 @@ map_start:
         .db 13, 13, 15
         .ds 5, 0
         .db $01                  ; its locked doors (bit n: door n)
-        .db 80                   ; its minimap's line in the HUD image
+        .db 112                   ; its minimap's line in the HUD image
 ;; the doors: a count, then each one's cell (y * 16 + x)
         .db 1
         .db $3B
+        .ds 7, 0
+;; where the player starts: x and y cells, angle (0 0 0: none, the test carts' own)
+        .db 2, 14, $C0
 
 ;; maps/vault.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
-        .bank $2C
+        .bank $2E
         .org $8000
 map_vault:
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
@@ -839,10 +999,13 @@ map_vault:
         .db 14, 4, 5
         .ds 26, 0
         .db $01                  ; its locked doors (bit n: door n)
-        .db 96                   ; its minimap's line in the HUD image
+        .db 128                   ; its minimap's line in the HUD image
 ;; the doors: a count, then each one's cell (y * 16 + x)
         .db 1
         .db $26
+        .ds 7, 0
+;; where the player starts: x and y cells, angle (0 0 0: none, the test carts' own)
+        .db 0, 0, $00
 
 ;; The menu icon (with the view's ceiling and floor, ICON_BANK), the HUD's image and the
 ;; textured strips are binary: out/strips.s, included by each entry file.

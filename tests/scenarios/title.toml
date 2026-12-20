@@ -1,0 +1,39 @@
+# The title screen (the release cart, src/main.s, MENU 1): it starts there, the first level
+# chosen. Down twice chooses the third; Down again stays there (no click); Up goes back to
+# the second: three clicks (SFX_CLICK). A plays it: the halls (maps/halls.txt), the player at
+# its start, (1.5, 2.5) facing east, whole, with its 6 doors (door 4 locked) and 8 sprites.
+# Menu goes back to the title, the second still chosen; Down and A play the third, the
+# depths, from its start (11.5, 13.5) facing north.
+# (Hashes blessed after looking, 2026-12-20: at 20 the title, brick above and below, DARK
+# KEEP, the three levels numbered with the arrow at the first, and A:START; at 200 the
+# same with the arrow at THE HALLS; at 280 the depths' start, a door ahead between brick.)
+description = "The title: choose a level with Up and Down, A plays it, Menu goes back"
+open_bios = true
+frames = 280
+press = ["20:down:3", "40:down:3", "60:down:3", "80:up:3", "120:a:3", "160:menu:3",
+         "220:down:3", "240:a:3"]
+
+[[check]]
+frame = 20
+ram = ["@mode=01", "@level=00", "@sfx_played=00"]
+hash = "22EB212D"
+
+[[check]]
+frame = 100
+ram = ["@mode=01", "@level=01", "@sfx_played=03"]
+
+[[check]]
+frame = 140
+ram = ["@mode=00", "@level=01", "@px=0180", "@py=0280", "@pa=00", "@start_x=0180028000",
+       "@hp=28", "@ammo=0C", "@ndoors=06", "@nspr=08", "@locks=10", "@keys=00"]
+
+[[check]]
+frame = 200
+ram = ["@mode=01", "@level=01", "@quit=00"]
+hash = "F3C57364"
+
+[[check]]
+frame = 280
+ram = ["@mode=00", "@level=02", "@px=0B80", "@py=0D80", "@pa=C0", "@ndoors=07", "@nspr=08",
+       "@locks=05"]
+hash = "518306C7"

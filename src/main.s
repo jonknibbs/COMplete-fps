@@ -5,13 +5,13 @@
 ; Register use: every routine may change r0-r9 unless its comment says otherwise; r10-r15
 ; are kept.
 ;
-; Test carts (tests/carts/) are entry files too: they set the same constants and include
-; the same files, from ../../src/ (.include paths are relative to the entry file).
+; Test carts (tests/carts/) are entry files too: they set the same constants (with MENU 0,
+; their own map, pose and level) and include the same files, from ../../src/ (.include
+; paths are relative to the entry file).
 
-GAME_BANK = bank(map_start)     ; the map played (maps/start.txt): its bank, mapped at MMU4
-START_X = $0280                 ; where the player starts: x, y (8.8) and angle
-START_Y = $0E80
-START_ANGLE = $C0               ; north
+MENU = 1                        ; 1: start on the title, choosing a level (src/title.s); 0: play
+                                ;   GAME_BANK's map from START_X, START_Y, START_ANGLE at once
+                                ;   (test carts), as level LEVEL (the next is LEVEL + 1)
 DOOR_START = $00                ; how far open every door starts ($FF: open)
 MUSIC_ON = 1                    ; 1: the music plays (test carts: 0, so effects are heard alone)
 START_AMMO = 12                 ; rounds at the start (a shot takes one)
@@ -29,4 +29,5 @@ START_AMMO = 12                 ; rounds at the start (a shot takes one)
         .include "music.s"
         .include "monsters.s"
         .include "pickups.s"
+        .include "title.s"
         .include "../out/strips.s"     ; the wall and sprite strips (tools/tables.py)

@@ -1,0 +1,21 @@
+# The last level's exit (tests/carts/exit-last.s: the depths, level 2, facing east at its
+# exit): A goes back to the title, the first level chosen; A there plays it from its start,
+# (2.5, 14.5) facing north, whole.
+description = "The last level's exit: back to the title, the first level chosen"
+source = "tests/carts/exit-last.s"
+open_bios = true
+frames = 80
+press = ["20:a:3", "60:a:3"]
+
+[[check]]
+frame = 15
+ram = ["@hud_door=03", "@level=02", "@mode=00"]
+
+[[check]]
+frame = 40
+ram = ["@sfx=0C", "@mode=01", "@level=00"]
+
+[[check]]
+frame = 80
+ram = ["@mode=00", "@level=00", "@px=0280", "@py=0E80", "@pa=C0", "@hp=28", "@nspr=08",
+       "@ndoors=01", "@locks=01"]

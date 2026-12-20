@@ -604,10 +604,47 @@ recess show a door frame (`art/frame.txt`, `FRAME_TYPE` 7: a steel jamb with bol
 - **RAM:** `svd`: `ram_end` is `$F7EF`, 17 bytes to spare. The frame's strips take 4 image
   banks: the cart ends at bank `$DD`, 17 image banks free.
 
+## Levels, an exit and the title screen (done)
+
+The game has a name, **Dark Keep** (the cart's `.title`, `GAME_NAME`), three levels and a
+title screen to choose one from.
+
+- **Maps:** `^` `>` `v` `<` is where the player starts, facing north, east, south or west
+  (`MAP_START`: x and y cells, angle), and `X` the exit: a wall of its own type
+  (`EXIT_TYPE` 8, `art/exit.txt`, a switch plate, after the door's frame). A facing it ends
+  the level (`exit_ahead`, in `src/doors.s`), and the HUD prompts "A:EXIT" in the door
+  prompt's place (`hud_door` 3).
+- **Levels:** `LEVELS` in `tools/tables.py` (map and name) makes `levels`, each one's map's
+  bank; a level's map must have a start and an exit. The first is the old start map (its
+  exit in the locked room's east wall), then two new ones: the halls (six rooms either side
+  of a wall, the key in the south-west and the exit behind a locked door) and the depths
+  (six rooms two by three, the exit room locked from both sides). Each needs its key; a
+  script checked that each can be finished.
+- **The title** (`src/title.s`): the release cart (`MENU` 1) starts there: `mode` 1, an
+  image bank of its own (`title_image`: brick bands, the name, the levels numbered, "A:START")
+  copied whole to the back page each frame, then the cursor at the level chosen (`level`).
+  Up and Down choose (a click), A plays it (`play_level`: its bank at MMU4, `start_x`,
+  `start_y`, `start_a` from its map, `restart`, and `forget`: neither page known). Finishing a
+  level plays the next with a fanfare (`SFX_EXIT`), the last goes back to the title; Menu
+  (read by `tick_irq` before B takes its bit: `quit`) goes back to the title too. Dying
+  restarts the level from its start, now `start_x`..., not the entry file's constants.
+- **Test carts** set `MENU` 0 (straight into play on their map and pose, as before) and
+  `LEVEL`, the level they count as. The scenarios that ran on the release cart run on
+  `tests/carts/play.s`, the first level as it was: none of their numbers or pictures changed.
+- **Tests:** `title` (choosing, the click count, playing the halls and the depths from their
+  starts, Menu back), `exit` (the prompt, the fanfare, on to the halls whole) and `exit-last`
+  (back to the title, the first chosen, and playing it from its start); the title's and the
+  exit's pictures blessed after looking. Each part was tried broken (14 ways) and fails,
+  but one: clearing `quit` on the way to the title, which the title's tick does anyway, so
+  it went.
+- **RAM:** `mode`, `level`, `quit`, `start_x`, `start_y`, `start_a`: `ram_end` is `$F7F7`, 9
+  bytes to spare. The exit's strips take 4 image banks and the title 1: the cart ends at
+  bank `$E9`, 11 image banks free.
+
 ## Later
 
-A release cart name; more tunes (one a map); faster casting (above); a menu
-and level select; multiplayer co-op; an external level creator.
+More tunes (one a map); faster casting (above); multiplayer co-op; an external level
+creator.
 
 Done: the menu icon, `art/icon.txt` (64x64 characters, one per pixel), packed by
 `tools/tables.py` into an image bank of its own (`$24`) and named by `.icon` in

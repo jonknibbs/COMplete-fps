@@ -24,6 +24,12 @@ this module, so the model and the cart read the same tables.
   of types PICK_TYPE .. after the monster's (art/health.txt, ammo.txt, key.txt)
   (spr_base: each sprite type's first image bank).
 - 'L' is a locked door: a door (as 'D') whose bit is set in the map's byte MAP_LOCKS.
+- 'X' is the exit: a wall of its own type (EXIT_TYPE, art/exit.txt, after the door's frame);
+  A facing it ends the level. '^' '>' 'v' '<' is where the player starts, facing north,
+  east, south or west, at the cell's centre (MAP_START: x and y cells, angle). Every map in
+  LEVELS needs both; test maps may leave them out (test carts set their own pose).
+- LEVELS are the game's levels in order: map and name. The title screen (title_image, an
+  image bank of its own) lists them; the cart's `levels` table gives each one's bank.
 - The HUD's image is at cart banks $22-$23, but for one byte (SECURITY_GAP): gcs writes the
   BIOS's security check byte there.
 - Textures are art/wall<type>.txt, and the door's art/door.txt (its type: DOOR_TYPE, after
@@ -61,6 +67,8 @@ STRIPS_DIR = ROOT / "out" / "strips"
 STRIPS_S = ROOT / "out" / "strips.s"
 
 # ---- the view
+SCREEN_W = 200              # the screen's pixels
+SCREEN_H = 160
 RAYS = 100                  # rays a frame, one per RAY_W screen columns
 RAY_W = 2                   # screen columns a ray covers
 FOV = 60                    # degrees, across the 200 columns
@@ -155,6 +163,7 @@ HP_X = 80
 HP_ROWS = (4, 12)           # the bar's rows in the HUD
 HP_PENS = (0, 2)            # its full part's pen and its empty part's
 HUD_DIGIT_ROW = 96          # digits 0-9 at lines 12d .. 12d+11, then a blank (line 120 ..)
+HUD_EXIT_ROW = 112          # "A:EXIT", in the prompt's place, at lines 0 .. PROMPT_W - 1
 AMMO_X = PROMPT_X + 8       # the ammunition count's two digits (after its icon)
 HUD_KEY_LINE = 132          # the key's icon (16 lines) in the digits' row; lines 148 ..: none
 KEY_X = AMMO_X + 32         # its screen column, after the rounds
@@ -177,6 +186,25 @@ DOOR_CELL = 0x80            # a door's cell value: DOOR_CELL + its number
 MAP_DOORS = 544             # where a map's door list starts
 MAP_MINI = 543              # a map's byte saying which minimap (its line in the HUD image)
 MAP_LOCKS = 542             # and its locked doors (bit n: door n), after the sprites
+MAP_START = 553             # where the player starts: x and y cells, angle (after the doors)
+STARTS = {"^": 0xC0, ">": 0x00, "v": 0x40, "<": 0x80}   # the start's letter: the angle faced
+
+# ---- the levels, in order: map (maps/<name>.txt) and the name the title screen gives it
+LEVELS = (
+    ("start", "THE GATE"),
+    ("halls", "THE HALLS"),
+    ("depths", "THE DEPTHS"),
+)
+GAME_NAME = "DARK KEEP"     # the title screen's (and the cart's .title, src/engine.s)
+
+# ---- the title screen: an image bank (TITLE_BANK), lines 0-199 the screen, the cursor after
+TITLE_LIST_X = 44           # the level list: its first screen column,
+TITLE_LIST_ROW = 64         #   the first level's row (the top of its text),
+TITLE_LIST_STEP = 20        #   and the rows from one level to the next
+TITLE_CURSOR_X = 26         # the cursor's screen column (its row the level's)
+TITLE_CURSOR_LINE = 200     # the cursor in the image: lines 200 .., rows 0-9
+TITLE_CURSOR_W = 12
+TITLE_CURSOR_H = 10
 
 
 def rnd(x: float) -> int:
@@ -341,9 +369,9 @@ def walls() -> list[list[list[int]]]:
 
 def textures() -> list[list[list[int]]]:
     """Every texture with strips, by type from 1: the walls, then the door (DOOR_TYPE), then the
-    door's frame (FRAME_TYPE: the walls beside a door, seen from its cell). None
-    uses pen 0: the dark side's pen map (PEN_DARK) keeps pen 0 as it is."""
-    out = walls() + [read_art(ART / "door.txt", TEX_W, TEX_H), read_art(ART / "frame.txt", TEX_W, TEX_H)]
+    door's frame (FRAME_TYPE: the walls beside a door, seen from its cell), then the exit's
+    (EXIT_TYPE). None uses pen 0: the dark side's pen map (PEN_DARK) keeps pen 0 as it is."""
+    out = walls() + [read_art(ART / f"{n}.txt", TEX_W, TEX_H) for n in ("door", "frame", "exit")]
     if any(0 in row for tex in out for row in tex):
         sys.exit("a wall or door texture uses pen 0 ('.'): the dark side can't darken it")
     return out
@@ -353,14 +381,19 @@ def door_type() -> int:
     return len(walls()) + 1
 
 
+def exit_type() -> int:
+    return len(walls()) + 3
+
+
 class Map:
     """A map: the cells the rays see, the cells walking sees, and the sprites (x and y
     cells, type), row-major (index y * 16 + x)."""
 
     def __init__(self, cells: list[int], solid: list[int], sprites: list[tuple[int, int, int]],
-                 doors: list[int], locks: int = 0):
+                 doors: list[int], locks: int = 0, start: tuple[int, int, int] | None = None):
         self.cells, self.solid, self.sprites, self.doors = cells, solid, sprites, doors
         self.locks = locks          # bit n: door n is locked (an 'L')
+        self.start = start          # where the player starts: x and y cells, angle (or None)
 
 
 def sprite_art() -> list[list[list[int]]]:
@@ -417,7 +450,7 @@ def load_maps() -> dict[str, Map]:
                 if ln.strip() and not ln.startswith(";")]
         if len(rows) != 16 or any(len(r) != 16 for r in rows):
             sys.exit(f"{path.name}: want 16 rows of 16 cells")
-        cells, solid, sprites, doors, locks = [], [], [], [], 0
+        cells, solid, sprites, doors, locks, start = [], [], [], [], 0, None
         for y, row in enumerate(rows):
             for x, ch in enumerate(row):
                 if "a" <= ch <= "i":
@@ -442,6 +475,12 @@ def load_maps() -> dict[str, Map]:
                     doors.append(y * 16 + x)
                 elif ch == ".":
                     v = 0
+                elif ch in STARTS:
+                    if start:
+                        sys.exit(f"{path.name}:{y + 1}: a second start")
+                    start, v = (x, y, STARTS[ch]), 0
+                elif ch == "X":
+                    v = exit_type()
                 elif ch == "#":
                     v = 1
                 elif ch.isdigit() and ch != "0":
@@ -450,7 +489,7 @@ def load_maps() -> dict[str, Map]:
                     sys.exit(f"{path.name}:{y + 1}: bad cell {ch!r}")
                 if v == 0 and (x in (0, 15) or y in (0, 15)):
                     sys.exit(f"{path.name}:{y + 1}: the border must be wall (the rays stop there)")
-                if types < v < DOOR_CELL:
+                if types < v < DOOR_CELL and ch != "X":
                     sys.exit(f"{path.name}:{y + 1}: wall type {v} has no art/wall{v}.txt")
                 cells.append(v)
                 solid.append(v or (1 if "a" <= ch <= "i" else 0))
@@ -462,9 +501,14 @@ def load_maps() -> dict[str, Map]:
         for i in doors:             # set into its cell: a ray enters only by the open faces
             if not (wall(i - 16) and wall(i + 16) or wall(i - 1) and wall(i + 1)):
                 sys.exit(f"{path.name}:{i // 16 + 1}: a door needs walls on two opposite sides")
-        maps[path.stem] = Map(cells, solid, sprites, doors, locks)
+        maps[path.stem] = Map(cells, solid, sprites, doors, locks, start)
     if not maps:
         sys.exit("no maps in maps/")
+    for name, _ in LEVELS:
+        if name not in maps:
+            sys.exit(f"LEVELS: no maps/{name}.txt")
+        if not maps[name].start or exit_type() not in maps[name].cells:
+            sys.exit(f"{name}.txt: a level needs a start (^ > v <) and an exit (X)")
     return maps
 
 
@@ -608,6 +652,7 @@ def hud_image() -> bytes:
         text(name, DIR_W * d, HUD_DIR_ROW, DIR_W)
     text("A:OPEN", 0, HUD_PROMPT_ROW, PROMPT_W)
     text("LOCKED", 2 * PROMPT_W, HUD_PROMPT_ROW, PROMPT_W)
+    text("A:EXIT", 0, HUD_EXIT_ROW, PROMPT_W)
     key = ["..###...........",      # the key's icon: a bow and a bit
            ".#...#..........",
            "#.....##########",
@@ -625,7 +670,7 @@ def hud_image() -> bytes:
                 img[PROMPT_W + x][HUD_PROMPT_ROW + y] = 0
     for d in range(10):
         text(str(d), 12 * d, HUD_DIGIT_ROW, 12)
-    assert HUD_DIGIT_ROW + HUD_H <= 4 * (SECURITY_GAP % LINE), "the HUD reaches the security byte"
+    assert HUD_EXIT_ROW + HUD_H <= 4 * (SECURITY_GAP % LINE), "the HUD reaches the security byte"
     text("HP", HP_LABEL_X, HUD_BAR_ROW, 24)
     for x in range(2 * HP_MAX):
         for y in range(*HP_ROWS):
@@ -668,6 +713,57 @@ def icon_image() -> bytes:
     return bytes(out)
 
 
+def title_image() -> bytes:
+    """The title screen's image bank: lines 0-199 the screen (rows 0-159): a band of brick
+    (art/wall1.txt) above and below, GAME_NAME large, the levels (LEVELS) numbered, and how
+    to start; the cursor, an arrow, at lines TITLE_CURSOR_LINE .., rows 0 ...; pen 3 the
+    ground, the text pen 0."""
+    img = [[3] * (LINE * 4) for _ in range(IMAGE // LINE)]
+    font = read_font()
+    brick = walls()[0]
+
+    def text(t: str, x: int, row: int, scale: int) -> None:
+        for c in t:
+            if c != " ":
+                for gy, grow in enumerate(font[c]):
+                    for gx, g in enumerate(grow):
+                        if g == "#":
+                            for dy in range(scale):
+                                for dx in range(scale):
+                                    img[x + scale * gx + dx][row + scale * gy + dy] = 0
+            x += 6 * scale
+
+    def width(t: str, scale: int) -> int:
+        return 6 * scale * len(t) - scale
+
+    for x in range(SCREEN_W):
+        for y in range(TEX_H):
+            img[x][y] = img[x][SCREEN_H - TEX_H + y] = brick[y][x % TEX_W]
+    text(GAME_NAME, (SCREEN_W - width(GAME_NAME, 3)) // 2, 28, 3)
+    for k, (_, name) in enumerate(LEVELS):
+        text(f"{k + 1} {name}", TITLE_LIST_X, TITLE_LIST_ROW + TITLE_LIST_STEP * k, 2)
+    hint = "A:START"
+    text(hint, (SCREEN_W - width(hint, 2)) // 2, SCREEN_H - TEX_H - 20, 2)
+    for x in range(TITLE_CURSOR_W):         # the cursor: an arrow pointing right
+        reach = TITLE_CURSOR_H // 2 - abs(x - TITLE_CURSOR_W // 2) if x >= TITLE_CURSOR_W // 2 else TITLE_CURSOR_H // 2
+        for y in range(TITLE_CURSOR_H):
+            if x < TITLE_CURSOR_W // 2:
+                if 3 <= y < TITLE_CURSOR_H - 3:
+                    img[TITLE_CURSOR_LINE + x][y] = 0
+            elif abs(y - (TITLE_CURSOR_H - 1) / 2) <= reach:
+                img[TITLE_CURSOR_LINE + x][y] = 0
+    out = bytearray()
+    for line in img:
+        out += pack(line)
+    assert len(out) == IMAGE
+    return bytes(out)
+
+
+def title_bank() -> int:
+    """The title screen's image bank's cart bank: after the sprites' strips."""
+    return spr_bank() + 2 * sum(sets_of(t) for t in range(1, len(sprite_art()) + 1))
+
+
 def strip_banks() -> list[tuple[int, bytes]]:
     """(cart bank, 16 KiB) for every strips' image bank: by texture, then part; then by
     sprite type, then part; then the HUD's and the icon's."""
@@ -683,12 +779,13 @@ def strip_banks() -> list[tuple[int, bytes]]:
             bank += 2
     out.append((hud_bank(), hud_image()))
     out.append((ICON_BANK, icon_image()))
+    out.append((title_bank(), title_image()))
     return out
 
 
 def last_bank() -> int:
-    """The last cart bank: the strips'."""
-    return spr_bank() + 2 * sum(sets_of(t) for t in range(1, len(sprite_art()) + 1)) - 1
+    """The last cart bank: the title screen's."""
+    return title_bank() + 1
 
 
 def chip() -> str:
@@ -731,7 +828,8 @@ def generate() -> str:
         f"TEX_W = {TEX_W}                      ; texel columns across a wall",
         f"TEXTURES = {types}                   ; textures: the wall types (art/wall1.txt ...),",
         f"DOOR_TYPE = {door_type()}                  ;   then the door's (art/door.txt)",
-        f"FRAME_TYPE = {door_type() + 1}                 ;   and its frame's (art/frame.txt)",
+        f"FRAME_TYPE = {door_type() + 1}                 ;   and its frame's (art/frame.txt),",
+        f"EXIT_TYPE = {exit_type()}                  ;   and the exit's, a wall (art/exit.txt)",
         f"TEX_IMAGE = ${tex_bank() // 2:02X}                ; DMBR of the first strips: type 1's;",
         f"SET_BANKS = {SET_BANKS}                  ;   each type takes SET_BANKS image banks, 16 pairs each",
         f"PAIRS = {PAIRS}                     ; half-heights h and 2 * PAIRS - h share a strip line",
@@ -792,6 +890,16 @@ def generate() -> str:
         f"PICK_KEY = {pick_type() + 2}                   ;   a key",
         f"PICK_REACH = ${PICK_REACH:02X}              ; taken this near on both axes",
         f"MAP_LOCKS = {MAP_LOCKS}               ; a map's locked doors (bit n: door n)",
+        f"MAP_START = {MAP_START}               ; a map's start: x and y cells, angle",
+        f"LEVEL_N = {len(LEVELS)}                    ; the levels (`levels`: each one's map's bank)",
+        f"TITLE_IMAGE = ${title_bank() // 2:02X}              ; DMBR of the title screen: lines 0-199,",
+        f"TITLE_CURSOR_LINE = {TITLE_CURSOR_LINE}       ;   the cursor's lines,",
+        f"TITLE_CURSOR_W = {TITLE_CURSOR_W}",
+        f"TITLE_CURSOR_H = {TITLE_CURSOR_H}",
+        f"TITLE_CURSOR_X = {TITLE_CURSOR_X}            ;   its screen column,",
+        f"TITLE_LIST_ROW = {TITLE_LIST_ROW}            ;   and the first level's row,",
+        f"TITLE_LIST_STEP = {TITLE_LIST_STEP}           ;   a level's rows",
+        f"HUD_EXIT_ROW = {HUD_EXIT_ROW}             ; the HUD image's \"A:EXIT\" (lines 0 .. PROMPT_W - 1)",
         f"HUD_KEY_LINE = {HUD_KEY_LINE}              ; the HUD's key icon (16 lines; 16 more: none)",
         f"KEY_X = {KEY_X}                    ;   and its screen column",
         f"HEAL = {HEAL}                       ; a health pack's health",
@@ -875,6 +983,10 @@ def generate() -> str:
         "music_wave:                     ; channel 1's: a triangle",
         *rows(triangle(), 16, ".db", byte),
         "",
+        ";; ---- the levels (LEVELS), in order: each one's map's bank",
+        "levels:",
+        *[f"        .db bank(map_{name})" for name, _ in LEVELS],
+        "",
         "tables_end:",
         "        .if tables_end > $8000",
         '        .error "the tables outgrow bank $21"',
@@ -897,7 +1009,10 @@ def generate() -> str:
                 f"        .db {16 * k}                   ; its minimap's line in the HUD image",
                 ";; the doors: a count, then each one's cell (y * 16 + x)",
                 f"        .db {len(m.doors)}",
-                *[f"        .db ${c:02X}" for c in m.doors], ""]
+                *[f"        .db ${c:02X}" for c in m.doors],
+                f"        .ds {MAP_START - MAP_DOORS - 1 - len(m.doors)}, 0",
+                ";; where the player starts: x and y cells, angle (0 0 0: none, the test carts' own)",
+                "        .db {}, {}, ${:02X}".format(*(m.start or (0, 0, 0))), ""]
     out += [
         ";; The menu icon (with the view's ceiling and floor, ICON_BANK), the HUD's image and the",
         ";; textured strips are binary: out/strips.s, included by each entry file.",

@@ -7,6 +7,7 @@
 # at $0D48 (tools/model.py start 0280 0E80 C0 --walk 60). There the barrel is out of view
 # (sproj 0) and the lamp, 0.78 cells off, fills the view; the monsters sleep on.
 description = "Sprites: projected for the pose, drawn far to near, solid to walking"
+source = "tests/carts/play.s"
 open_bios = true
 frames = 90
 press = ["10:up:60"]

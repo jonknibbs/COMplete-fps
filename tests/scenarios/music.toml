@@ -7,6 +7,7 @@
 # The tune is 64 eighths of 8 ticks, 512 ticks: by frame 515 it has come round once and
 # is on its first note again (the 34 notes are 102 bytes: offset $66 is the end).
 description = "Music: the theme plays on channel 1 and loops"
+source = "tests/carts/play.s"
 open_bios = true
 frames = 515
 

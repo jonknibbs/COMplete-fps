@@ -7,6 +7,7 @@
 # bar, 12 rounds; at 460 the same with SW and nothing of the counter left.)
 # Blessed again after looking, 2026-12-19 (160): the start's walls wood now.
 description = "FPS: C shows the frames drawn a second in the HUD, and hides them"
+source = "tests/carts/play.s"
 open_bios = true
 frames = 460
 press = ["30:c:2", "200:right:200", "430:c:2"]

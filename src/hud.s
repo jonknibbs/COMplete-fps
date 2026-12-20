@@ -8,7 +8,8 @@
 ; the keys; $FF: not drawn yet).
 
 ; What the HUD shows now, into hud_dir (0 east, 1 south-east ... 6 north, 7 north-east;
-; with fps_on, $80 + the frame rate instead), hud_door (1: show the prompt, 2: "LOCKED", a locked door and no key) and hud_cell (the
+; with fps_on, $80 + the frame rate instead), hud_door (1: show the prompt, 2: "LOCKED", a
+; locked door and no key, 3: "A:EXIT", the exit ahead) and hud_cell (the
 ; player's cell, y * 16 + x).
 hud_state:
         mov r0, ticks           ; a second since the last count: the frames drawn in it
@@ -39,7 +40,10 @@ hud_state:
         mov r1, px
         or r0, r1
         mov hud_cell, r0
-        clr r6                  ; the prompt: a door ahead, shut or closing
+        mov r6, #3              ; the prompt: the exit ahead, "A:EXIT"
+        call exit_ahead
+        br z, .set
+        clr r6                  ;   or a door ahead, shut or closing
         call door_ahead
         br z, .set
         mov r0, dmove(rr8)
@@ -103,15 +107,19 @@ hud:    movw rr12, #hud0
         cmp r0, r1
         br z, .cell
         mov 1(rr12), r0
-        mov r2, #PROMPT_W       ; the prompt at lines 0 .., "LOCKED" at 2 * PROMPT_W .., or the
-        cmp r0, #0              ;   rounds' place at PROMPT_W ..
-        br z, .off
+        mov r3, #HUD_PROMPT_ROW
+        mov r2, #PROMPT_W       ; the prompt at lines 0 .., "LOCKED" at 2 * PROMPT_W .., the
+        cmp r0, #0              ;   rounds' place at PROMPT_W .., or "A:EXIT" at lines 0 ..
+        br z, .off              ;   of HUD_EXIT_ROW
         clr r2
         cmp r0, #1
         br z, .off
+        cmp r0, #3
+        br z, .exit
         mov r2, #2 * PROMPT_W
-.off:   mov r3, #HUD_PROMPT_ROW
-        mov r4, #PROMPT_W - 1
+        br .off
+.exit:  mov r3, #HUD_EXIT_ROW
+.off:   mov r4, #PROMPT_W - 1
         mov r5, #HUD_H - 1
         mov r6, #PROMPT_X
         mov r7, #HUD_Y
@@ -220,9 +228,9 @@ digit:  clr r2
         jmp blit
 
 ; Copy (r4 + 1) columns by (r5 + 1) rows of the HUD image, from line r2, row r3, to the
-; back page at column r6, row r7. Uses r3, r7.
+; back page at column r6, row r7. Uses r3, r7. `image`: the same from image bank DMBR.
 blit:   mov DMBR, #HUD_IMAGE
-        mov DMY1, r2
+image:  mov DMY1, r2
         mov DMX1, r3
         mov DMDY, r4
         mov DMDX, r5

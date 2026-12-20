@@ -6,8 +6,14 @@
 ; the pickups they reach (src/pickups.s); B shoots and the monsters move (src/monsters.s);
 ; A opens a door (src/doors.s), and the doors move; then the
 ; sound (src/sound.s). Health run out, the level starts again. C shows or hides the frame
-; rate.
-update: call read_input
+; rate; Menu goes back to the title. On the title, its own tick (src/title.s).
+update: mov r0, mode
+        cmp r0, #0
+        jmp nz, title_tick
+        call read_input
+        mov r0, quit            ; (the title's tick clears it)
+        cmp r0, #0
+        jmp nz, to_title
         mov r0, pad_new
         bbc r0, #PAD_C, .pose
         mov r0, fps_on
@@ -109,7 +115,10 @@ cell:   mov r9, r3
         ret
 
 ; ----------------------------------------------------------------- one frame
-render: pushw rr10
+render: mov r0, mode
+        cmp r0, #0
+        jmp nz, title_draw
+        pushw rr10
         pushw rr12
         pushw rr14
         call hud_state

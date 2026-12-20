@@ -4,11 +4,12 @@
 ; the block in the middle a grate (5).
 ; L is a locked door, into the room at 12-14, 1-4; K its key. a-i: a sprite of that type
 ; (art/sprite<n>.txt) standing in the cell, which is solid. M: a monster (out of sight of
-; the start). + a health pack, * a box of rounds.
+; the start). + a health pack, * a box of rounds. ^ the player's start (facing north); X
+; the exit, in the locked room's east wall.
 ################
 #..........3..+#
 #..22....M.3...#
-#..22......L.M.#
+#..22......L.M.X
 #..........3...#
 #......33333####
 #*.............#
@@ -19,5 +20,5 @@
 #4444..........#
 #ab............#
 #..4....33333K.#
-#..............#
+#.^............#
 ################

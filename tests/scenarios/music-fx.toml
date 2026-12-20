@@ -2,6 +2,7 @@
 # (channel 0) plays over the music (channel 1): SGC (register $40) $83. When it ends, only
 # its channel goes off: the music plays on ($82).
 description = "Music and effects: an effect ending leaves the music playing"
+source = "tests/carts/play.s"
 open_bios = true
 frames = 45
 press = ["10:up:60"]
