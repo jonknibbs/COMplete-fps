@@ -19,8 +19,9 @@ and the milestones.
   carts) and `START_AMMO`; test carts (`MENU = 0`) also their map (`GAME_BANK`), start pose
   (`START_X`, `START_Y`, `START_ANGLE`) and `LEVEL`. `tests/carts/play.s` is the first level
   played at once, for the game's own scenarios.
-- `music/theme.txt`: the tune (note names, lengths in eighths, `R` rests), made into
-  `music` by `tools/tables.py`.
+- `music/*.txt`: the tunes (note names, lengths in eighths, `R` rests): `theme.txt` the
+  first level's, `title.txt`, `halls.txt`, `depths.txt`; made into `music` and `tunes` by
+  `tools/tables.py` (`TUNES`; `LEVELS` names each level's).
 - `maps/*.txt`: 16x16 maps (`#`, 1-9 walls (1-5 have art); `D` doors, `L` locked, each with walls on two opposite sides; `a`-`i` sprites; `M` monsters, `N` brutes; `+`
   health packs, `*` rounds, `K` keys; `^ > v <` the start, `X` the exit), made into
   `map_<name>` by `tools/tables.py`: a bank each (from $26), all at $8000 (`GAME_MAP`),

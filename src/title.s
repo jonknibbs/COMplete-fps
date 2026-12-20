@@ -1,7 +1,8 @@
 ; The title screen and the levels. The release cart (MENU 1) starts on the title: the
 ; game's name and its levels (LEVELS in tools/tables.py), a cursor on the one chosen. Up and
 ; Down choose, A plays it. A at a level's exit (an 'X' wall, src/doors.s) plays the next,
-; and after the last, the title again. Menu, while playing, goes back to the title.
+; and after the last, the title again. Menu, while playing, goes back to the title. The
+; title and each level have their own tune (LEVELS, music/).
 ;
 ; `mode` is 1 on the title, 0 playing; `level` the level chosen or played. Each level's map
 ; is a bank of its own (`levels`), mapped at MMU4, and says where the player starts
@@ -58,13 +59,16 @@ title_draw:
         mov r6, #TITLE_CURSOR_X
         jmp image
 
-; Play level `level`: map its bank at MMU4, put the player at its start, and start it
-; (restart); neither page's view is known. Uses r0-r7.
+; Play level `level`: map its bank at MMU4, play its tune, put the player at its start,
+; and start it (restart); neither page's view is known. Uses r0-r7.
 play_level:
         clr r2
         mov r3, level
+        sll r3
         mov r0, levels(rr2)
         mov MMU4, r0
+        mov r0, levels + 1(rr2)
+        call play_tune
         clr r0
         mov mode, r0
         mov r0, GAME_MAP + MAP_START    ; x and y cells, at their middles
@@ -77,11 +81,12 @@ play_level:
         call restart
         jmp forget
 
-; Back to the title. Uses r0.
+; Back to the title, and its tune. Uses r0-r3.
 to_title:
         mov r0, #1
         mov mode, r0
-        ret
+        mov r0, #TITLE_TUNE
+        jmp play_tune
 
 ; A at the exit: the level is done, with a fanfare; on to the next, or after the last, the
 ; title with the first chosen. Uses r0-r7.

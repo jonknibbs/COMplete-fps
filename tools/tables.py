@@ -40,8 +40,11 @@ this module, so the model and the cart read the same tables.
   strip of their own, BG_LINE in the HUD's image), so half-heights h and 128 - h share an
   image line: a texture takes SET_BANKS (4) image banks. No texture uses pen 0, which
   PEN_DARK keeps as it is.
-- The music is music/theme.txt: `tempo N` (ticks an eighth), then notes (A4, G#4, R for a
-  rest) each with its length in eighths; it becomes `music` and channel 1's `music_wave`.
+- The music is music/<tune>.txt, a tune each (TUNES: the first level's, theme.txt, first;
+  the title's; each level's): `tempo N` (ticks an eighth), then notes (A4, G#4, R for a
+  rest) each with its length in eighths. They become `music`, one after another, each
+  ending in a loop back to its own start; `tunes` gives each one's start, and channel 1's
+  wave is `music_wave`.
 - The menu icon is art/icon.txt: 64x64 characters, the same pens.
 - The HUD's image (hud_image: its bar, minimaps, headings and prompt) is drawn from the
   maps and art/font.txt (5x5 glyphs), into an image bank after the sprites'.
@@ -174,7 +177,7 @@ SECURITY_GAP = 0x1673       # left out of it: the BIOS's security check (program
 FONT = ART / "font.txt"
 
 # ---- music
-MUSIC = ROOT / "music" / "theme.txt"
+MUSIC = ROOT / "music"
 CLOCK = 5_000_000           # the sound chip's: a tone of CLOCK / (32 (n - 1)) Hz
 NOTE_NAMES = {"C": -9, "D": -7, "E": -5, "F": -4, "G": -2, "A": 0, "B": 2}
 
@@ -190,11 +193,15 @@ MAP_START = 553             # where the player starts: x and y cells, angle (aft
 STARTS = {"^": 0xC0, ">": 0x00, "v": 0x40, "<": 0x80}   # the start's letter: the angle faced
 
 # ---- the levels, in order: map (maps/<name>.txt) and the name the title screen gives it
-LEVELS = (
-    ("start", "THE GATE"),
-    ("halls", "THE HALLS"),
-    ("depths", "THE DEPTHS"),
+LEVELS = (                  #   and its tune (music/<tune>.txt)
+    ("start", "THE GATE", "theme"),
+    ("halls", "THE HALLS", "halls"),
+    ("depths", "THE DEPTHS", "depths"),
 )
+TITLE_TUNE = "title"        # the title screen's tune
+TUNES = ("theme", TITLE_TUNE) + tuple(t for _, _, t in LEVELS if t not in ("theme", TITLE_TUNE))
+                            # by tune number: the first level's first (tune 0, which test carts
+                            #   play), then the title's, then the other levels'
 GAME_NAME = "DARK KEEP"     # the title screen's (and the cart's .title, src/engine.s)
 
 # ---- the title screen: an image bank (TITLE_BANK), lines 0-199 the screen, the cursor after
@@ -308,10 +315,10 @@ def note_constant(name: str) -> int:
     return n
 
 
-def music() -> list[tuple[int, int]]:
-    """music/theme.txt as (ticks, time constant; 0 for a rest)."""
+def music(tune: str = "theme") -> list[tuple[int, int]]:
+    """music/<tune>.txt as (ticks, time constant; 0 for a rest)."""
     tempo, out = 8, []
-    for ln in MUSIC.read_text().splitlines():
+    for ln in (MUSIC / f"{tune}.txt").read_text().splitlines():
         ln = ln.split(";")[0].split()
         if ln[:1] == ["tempo"]:
             tempo = int(ln[1])
@@ -319,10 +326,28 @@ def music() -> list[tuple[int, int]]:
         for name, eighths in zip(ln[::2], ln[1::2]):
             ticks = int(eighths) * tempo
             if not 0 < ticks < 256:
-                sys.exit(f"theme.txt: {name} {eighths}: a note is 1-255 ticks")
+                sys.exit(f"{tune}.txt: {name} {eighths}: a note is 1-255 ticks")
             out.append((ticks, 0 if name == "R" else note_constant(name)))
     if not out:
-        sys.exit("theme.txt: no notes")
+        sys.exit(f"{tune}.txt: no notes")
+    return out
+
+
+def tune_starts() -> list[int]:
+    """Each tune's first note's offset in `music`: 3 bytes a note, 3 more for its end."""
+    out, at = [], 0
+    for t in TUNES:
+        out.append(at)
+        at += 3 * len(music(t)) + 3
+    return out
+
+
+def tune_lines() -> list[str]:
+    out = []
+    for t, start in zip(TUNES, tune_starts()):
+        out.append(f"; music/{t}.txt")
+        out += [f"        .db {ticks}, ${n >> 8:02X}, ${n & 0xFF:02X}" for ticks, n in music(t)]
+        out.append(f"        .db 0, ${start >> 8:02X}, ${start & 0xFF:02X}")
     return out
 
 
@@ -504,7 +529,7 @@ def load_maps() -> dict[str, Map]:
         maps[path.stem] = Map(cells, solid, sprites, doors, locks, start)
     if not maps:
         sys.exit("no maps in maps/")
-    for name, _ in LEVELS:
+    for name, *_ in LEVELS:
         if name not in maps:
             sys.exit(f"LEVELS: no maps/{name}.txt")
         if not maps[name].start or exit_type() not in maps[name].cells:
@@ -740,7 +765,7 @@ def title_image() -> bytes:
         for y in range(TEX_H):
             img[x][y] = img[x][SCREEN_H - TEX_H + y] = brick[y][x % TEX_W]
     text(GAME_NAME, (SCREEN_W - width(GAME_NAME, 3)) // 2, 28, 3)
-    for k, (_, name) in enumerate(LEVELS):
+    for k, (_, name, _) in enumerate(LEVELS):
         text(f"{k + 1} {name}", TITLE_LIST_X, TITLE_LIST_ROW + TITLE_LIST_STEP * k, 2)
     hint = "A:START"
     text(hint, (SCREEN_W - width(hint, 2)) // 2, SCREEN_H - TEX_H - 20, 2)
@@ -891,7 +916,8 @@ def generate() -> str:
         f"PICK_REACH = ${PICK_REACH:02X}              ; taken this near on both axes",
         f"MAP_LOCKS = {MAP_LOCKS}               ; a map's locked doors (bit n: door n)",
         f"MAP_START = {MAP_START}               ; a map's start: x and y cells, angle",
-        f"LEVEL_N = {len(LEVELS)}                    ; the levels (`levels`: each one's map's bank)",
+        f"LEVEL_N = {len(LEVELS)}                    ; the levels (`levels`: each one's map's bank, tune)",
+        f"TITLE_TUNE = {TUNES.index(TITLE_TUNE)}                 ; the title's tune (`tunes`)",
         f"TITLE_IMAGE = ${title_bank() // 2:02X}              ; DMBR of the title screen: lines 0-199,",
         f"TITLE_CURSOR_LINE = {TITLE_CURSOR_LINE}       ;   the cursor's lines,",
         f"TITLE_CURSOR_W = {TITLE_CURSOR_W}",
@@ -975,17 +1001,19 @@ def generate() -> str:
         "spr_base:",
         *rows(spr_bases(), 16, ".db", byte),
         "",
-        ";; ---- the music (music/theme.txt, src/music.s): a note is its length in ticks, then",
-        ";; its time constant (high byte first; 0: a rest). A length of 0: back to the start.",
+        ";; ---- the music (music/<tune>.txt, src/music.s), the tunes one after another (TUNES): a",
+        ";; note is its length in ticks, then its time constant (high byte first; 0: a rest). A",
+        ";; length of 0: back to the tune's start, the offset after it (a word).",
         "music:",
-        *[f"        .db {t}, ${n >> 8:02X}, ${n & 0xFF:02X}" for t, n in music()],
-        "        .db 0",
+        *tune_lines(),
+        "tunes:                          ; by tune: its first note's offset in `music`",
+        *rows(tune_starts(), 8, ".dw", word),
         "music_wave:                     ; channel 1's: a triangle",
         *rows(triangle(), 16, ".db", byte),
         "",
-        ";; ---- the levels (LEVELS), in order: each one's map's bank",
-        "levels:",
-        *[f"        .db bank(map_{name})" for name, _ in LEVELS],
+        ";; ---- the levels (LEVELS), in order: each one's map's bank and its tune (`tunes`)",
+        "levels:                         ; (its bank, its tune)",
+        *[f"        .db bank(map_{name}), {TUNES.index(tune)}" for name, _, tune in LEVELS],
         "",
         "tables_end:",
         "        .if tables_end > $8000",

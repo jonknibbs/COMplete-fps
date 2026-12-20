@@ -31,8 +31,7 @@ start:  di
         mov MMU3, #bank(tables_start)   ; the tables and walk steps at 6000-7FFF
         call sound_init         ; the BIOS leaves sound as it was (after MMU3: music_wave)
         .if MENU
-        mov r0, #1              ; the title screen, the first level chosen
-        mov mode, r0
+        call to_title           ; the title screen, the first level chosen
         .else
         mov MMU4, #GAME_BANK    ; the level's map at 8000-9FFF (GAME_MAP)
         mov r0, #LEVEL

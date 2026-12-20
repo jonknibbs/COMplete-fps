@@ -641,10 +641,26 @@ title screen to choose one from.
   bytes to spare. The exit's strips take 4 image banks and the title 1: the cart ends at
   bank `$E9`, 11 image banks free.
 
+## A tune for each level (done)
+
+The title and each level play their own tune: `music/title.txt` (D minor, stately),
+`theme.txt` (the first level's, as before), `halls.txt` (E minor, driving) and
+`depths.txt` (C minor, slow and low), all original. `TUNES` packs them into `music` one
+after another, the first level's first (tune 0, at offset 0, so test carts and the music
+scenarios play it as before); each ends in a length of 0 and its own start's offset, so it
+loops on itself with no RAM for it. `tunes` gives each one's start, `levels` each level's
+tune beside its bank, and `play_tune` starts one on the next tick: `to_title` the title's,
+`play_level` the level's.
+
+**Tests:** `music-levels` (the title's first note, the halls' second, the title's again
+after Menu, and the title's tune coming round to its own start); `music`, `music-mute` and
+`music-fx` unchanged. Each part was tried broken (6 ways) and fails, but one: stopping the
+old note in `play_tune`, which the next tick's note does anyway, so it went. No RAM; the
+tables' bank holds the four tunes (342 bytes).
+
 ## Later
 
-More tunes (one a map); faster casting (above); multiplayer co-op; an external level
-creator.
+Faster casting (above); multiplayer co-op; an external level creator.
 
 Done: the menu icon, `art/icon.txt` (64x64 characters, one per pixel), packed by
 `tools/tables.py` into an image bank of its own (`$24`) and named by `.icon` in

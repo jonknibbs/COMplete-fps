@@ -76,7 +76,8 @@ PICK_KEY = 15                   ;   a key
 PICK_REACH = $A0              ; taken this near on both axes
 MAP_LOCKS = 542               ; a map's locked doors (bit n: door n)
 MAP_START = 553               ; a map's start: x and y cells, angle
-LEVEL_N = 3                    ; the levels (`levels`: each one's map's bank)
+LEVEL_N = 3                    ; the levels (`levels`: each one's map's bank, tune)
+TITLE_TUNE = 1                 ; the title's tune (`tunes`)
 TITLE_IMAGE = $74              ; DMBR of the title screen: lines 0-199,
 TITLE_CURSOR_LINE = 200       ;   the cursor's lines,
 TITLE_CURSOR_W = 12
@@ -462,9 +463,11 @@ mon_kinds:
 spr_base:
         .db $38, $3C, $40, $44, $48, $4C, $50, $54, $58, $5C, $60, $64, $68, $6C, $70
 
-;; ---- the music (music/theme.txt, src/music.s): a note is its length in ticks, then
-;; its time constant (high byte first; 0: a rest). A length of 0: back to the start.
+;; ---- the music (music/<tune>.txt, src/music.s), the tunes one after another (TUNES): a
+;; note is its length in ticks, then its time constant (high byte first; 0: a rest). A
+;; length of 0: back to the tune's start, the offset after it (a word).
 music:
+; music/theme.txt
         .db 16, $01, $64
         .db 8, $01, $2C
         .db 8, $00, $EE
@@ -499,15 +502,124 @@ music:
         .db 8, $01, $3D
         .db 48, $01, $64
         .db 16, $00, $00
-        .db 0
+        .db 0, $00, $00
+; music/title.txt
+        .db 20, $02, $15
+        .db 20, $01, $64
+        .db 20, $01, $C0
+        .db 20, $01, $0B
+        .db 30, $01, $2C
+        .db 10, $01, $64
+        .db 20, $01, $90
+        .db 20, $01, $C0
+        .db 20, $01, $DB
+        .db 20, $01, $90
+        .db 20, $01, $50
+        .db 20, $01, $0B
+        .db 60, $01, $1B
+        .db 20, $00, $00
+        .db 20, $01, $0B
+        .db 20, $00, $E1
+        .db 20, $00, $EE
+        .db 20, $01, $0B
+        .db 30, $01, $2C
+        .db 10, $01, $50
+        .db 20, $01, $64
+        .db 20, $01, $90
+        .db 20, $01, $C0
+        .db 20, $01, $DB
+        .db 20, $01, $90
+        .db 20, $01, $1B
+        .db 60, $01, $0B
+        .db 20, $00, $00
+        .db 0, $00, $69
+; music/halls.txt
+        .db 6, $01, $DB
+        .db 6, $01, $DB
+        .db 6, $01, $90
+        .db 6, $01, $DB
+        .db 6, $01, $64
+        .db 6, $01, $DB
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 6, $01, $DB
+        .db 6, $01, $DB
+        .db 6, $01, $90
+        .db 6, $01, $DB
+        .db 12, $01, $0B
+        .db 12, $01, $3D
+        .db 6, $01, $DB
+        .db 6, $01, $DB
+        .db 6, $01, $90
+        .db 6, $01, $DB
+        .db 6, $01, $64
+        .db 6, $01, $DB
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 12, $01, $90
+        .db 12, $01, $A7
+        .db 24, $01, $DB
+        .db 6, $01, $2C
+        .db 6, $01, $2C
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 12, $01, $3D
+        .db 12, $01, $90
+        .db 6, $01, $64
+        .db 6, $01, $64
+        .db 6, $01, $90
+        .db 6, $01, $A7
+        .db 12, $01, $90
+        .db 12, $01, $DB
+        .db 6, $01, $A7
+        .db 6, $01, $90
+        .db 6, $01, $64
+        .db 6, $01, $3D
+        .db 6, $01, $2C
+        .db 6, $01, $3D
+        .db 6, $01, $64
+        .db 6, $01, $A7
+        .db 36, $01, $DB
+        .db 12, $00, $00
+        .db 0, $00, $C0
+; music/depths.txt
+        .db 27, $02, $56
+        .db 9, $01, $F7
+        .db 18, $01, $90
+        .db 18, $01, $A7
+        .db 27, $01, $C0
+        .db 9, $01, $F7
+        .db 36, $02, $15
+        .db 27, $02, $56
+        .db 9, $01, $F7
+        .db 18, $01, $90
+        .db 18, $01, $50
+        .db 54, $01, $79
+        .db 18, $00, $00
+        .db 18, $01, $90
+        .db 18, $01, $79
+        .db 18, $01, $90
+        .db 18, $01, $C0
+        .db 27, $01, $F7
+        .db 9, $02, $15
+        .db 36, $02, $56
+        .db 18, $02, $7A
+        .db 18, $02, $15
+        .db 18, $01, $C0
+        .db 18, $02, $15
+        .db 54, $02, $56
+        .db 18, $00, $00
+        .db 0, $01, $50
+tunes:                          ; by tune: its first note's offset in `music`
+        .dw $0000, $0069, $00C0, $0150
 music_wave:                     ; channel 1's: a triangle
         .db $98, $BA, $DC, $FE, $10, $32, $54, $76, $67, $45, $23, $01, $EF, $CD, $AB, $89
 
-;; ---- the levels (LEVELS), in order: each one's map's bank
-levels:
-        .db bank(map_start)
-        .db bank(map_halls)
-        .db bank(map_depths)
+;; ---- the levels (LEVELS), in order: each one's map's bank and its tune (`tunes`)
+levels:                         ; (its bank, its tune)
+        .db bank(map_start), 0
+        .db bank(map_halls), 2
+        .db bank(map_depths), 3
 
 tables_end:
         .if tables_end > $8000
