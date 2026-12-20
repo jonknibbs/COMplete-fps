@@ -140,15 +140,7 @@ power_down:
 ; go back first, as it had them at launch. The open BIOS has no power-off: if the bytes there
 ; aren't the console's BIOS's, nothing happens. (As Ants vs Marbles does.) Uses r0-r2.
 power_off:
-        movw rr0, #BIOS_POWER_OFF
-        mov r2, (rr0)+          ; the console's BIOS: clr r0, then mov $0169, r0
-        or r2, (rr0)+
-        br nz, .no
-        mov r2, (rr0)+
-        cmp r2, #$39
-        br nz, .no
-        mov r2, @rr0
-        cmp r2, #$80
+        call console_bios
         br nz, .no
         di
         movw rr0, bios_t1
@@ -156,6 +148,20 @@ power_off:
         mov r0, bios_t1_bank
         mov TIMER1_BANK, r0
         jmp BIOS_POWER_OFF
+.no:    ret
+
+; Z set when the BIOS is the console's: its power-off's first bytes at BIOS_POWER_OFF
+; (`clr r0`, then `mov $0169, r0`), which the open BIOS hasn't. Uses r0-r2.
+console_bios:
+        movw rr0, #BIOS_POWER_OFF
+        mov r2, (rr0)+
+        or r2, (rr0)+
+        br nz, .no
+        mov r2, (rr0)+
+        cmp r2, #$39
+        br nz, .no
+        mov r2, @rr0
+        cmp r2, #$80
 .no:    ret
 
 ; Test carts only: the store as a console's BIOS leaves it (empty, signed; the open BIOS

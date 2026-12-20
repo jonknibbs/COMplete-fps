@@ -127,10 +127,29 @@ tick_irq:
         mov pads(rr2), r0
         jmp IRQ_TAIL
 
-; The UART's interrupt (the link cable: src/coop.s), through the BIOS's stub as Timer1's: a
-; byte in goes into rx_buf (dropped when it is full); the last byte out gone, the next from
-; tx_buf.
+; The UART's interrupt (the link cable: src/coop.s): a byte in goes into rx_buf (dropped
+; when it is full); the last byte out gone, the next from tx_buf. The two BIOSes' stubs come
+; in differently (src/coop.s's link_open installs the one that fits): the console's calls
+; it with MMU2 pushed, in the interrupted code's registers, so `link_irq_call` saves r0-r3
+; and returns; the emulator's open BIOS jumps to it in register bank $38, as to Timer1's,
+; so `link_irq` leaves by its tail.
+link_irq_call:
+        push r0
+        push r1
+        push r2
+        push r3
+        call uart_io
+        pop r3
+        pop r2
+        pop r1
+        pop r0
+        ret
+
 link_irq:
+        call uart_io
+        jmp IRQ_TAIL
+
+uart_io:
         clr r2
         bbc URTS, #0, .tx
         mov r0, URTR
@@ -153,7 +172,7 @@ link_irq:
         inc r3
         and r3, #TX_N - 1
         mov tx_tail, r3
-.done:  jmp IRQ_TAIL
+.done:  ret
 
 ; Neither VRAM page's view nor HUD is known: draw them whole (a sprite's record may be
 ; stale, which only marks columns not known again). Uses r0-r2.

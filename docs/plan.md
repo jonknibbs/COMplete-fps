@@ -849,9 +849,13 @@ is EXTRA RAM's (`other`, the handshake, the event rings, the UART's buffers: `F3
   ticks; on the other's it knows its role (the higher first), sends READY (`5A`) and its
   number once; with both, the first level starts, both players at its start. The same
   number on both fails (back to the title, to try again); B goes back. The UART runs at
-  22.3 kbaud from Timer0, its interrupt (`link_irq`, through the BIOS's stub at `0100`
-  and bank `A5`, as Timer1's) filling a 32-byte ring and sending another; the DMA's waits
-  now keep IE0 as it was (`push IE0`) so its interrupt survives a frame.
+  22.3 kbaud from Timer0, its interrupt (through the RAM vector `0100` and bank `A5`)
+  filling a 32-byte ring and sending another; the DMA's waits now keep IE0 as it was
+  (`push IE0`) so its interrupt survives a frame. The BIOSes' UART stubs differ: the
+  console's calls the handler (MMU2 pushed, the interrupted code's registers), so
+  `link_irq_call` saves r0-r3 and returns; the open BIOS's jumps to it in register bank
+  `$38` as Timer1's, so `link_irq` leaves by `jmp $2142`. `link_open` installs the one
+  that fits (`console_bios`, the check `power_off` makes).
 - **The game for two.** A monster goes for the nearer player (the larger axis distance,
   player 1 on a tie: `mon_one`), its blows heard only on that player's console (effects of
   the other player's part are quiet: `sfx_quiet`); a door doesn't shut on either player.
@@ -872,10 +876,15 @@ the view, its wake mask), `coop-monster` (the nearer player chased, the other ki
 starting again, the level going on, blows heard only by their console), `coop-exit` (the
 key, the locked door, a door held open by the other standing in it, the exit taking both
 on), `coop-menu`, `coop-their-menu`, `coop-lost`, `coop-tie` (and B, and 2 PLAYERS with
-EXTRA RAM off). `coop-two` in `tools/check.py` runs two consoles on `gc-cli link`: each
-holds its own pose and the other's as the other holds it. Each rule was tried broken (20
+EXTRA RAM off). `coop-two` in `tools/check.py` runs two consoles on `gc-cli link`, on the
+open BIOS and on the console's: each holds its own pose and the other's as the other holds
+it. Each rule was tried broken (20
 ways) and fails a check. The first two-console run caught both consoles choosing the same
-number (`ticks` xor `draws` barely changes on the title): it is `ticks` alone now.
+number (`ticks` xor `draws` barely changes on the title): it is `ticks` alone now. The
+first co-op commit ended the UART handler as Timer1's on both BIOSes: under the console's
+it unbalanced the stack and the console started again (the BIOS's "DATA FOUND" screen) the
+moment 2 PLAYERS was chosen, found in the desktop's Play both here; every scenario ran on
+the open BIOS. The console-BIOS run of `coop-two` is for that.
 
 **Not tried:** real hardware and a real cable; the link's speed against a real UART's
 timing; a byte lost on the cable (nothing resends: the consoles drift apart).

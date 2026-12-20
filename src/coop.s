@@ -68,9 +68,13 @@ link_open:
         movw uart_vec, rr0
         mov r0, UART_BANK
         mov uart_bank, r0
-        di
-        movw rr0, #link_irq
-        movw UART_VECTOR, rr0
+        call console_bios       ; its stub calls the handler; the open BIOS's jumps to it
+        br nz, .open            ;   (src/engine.s)
+        movw rr2, #link_irq_call
+        br .set
+.open:  movw rr2, #link_irq
+.set:   di
+        movw UART_VECTOR, rr2
         mov UART_BANK, #bank(link_irq)
         mov TM0D, #TM0_BAUD     ; the limit first: writing TM0C restarts the count
         mov TM0C, #TM0_ON

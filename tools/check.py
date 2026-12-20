@@ -17,8 +17,8 @@ additions, which this script turns into plain gc-cli keys in out/scenarios/:
                                        # carries on from the last); added to `link_send`
 
 Then `coop-two`: two consoles, the release cart in each, joined by gc-cli's link cable, link
-from the title and play a little; each must hold its own player and the other's as the other
-holds them (`link_check`).
+from the title and play a little, on the open BIOS and on the console's; each must hold its
+own player and the other's as the other holds them (`link_check`).
 
 It first checks that src/tables.s and editor/rules.txt are what tools/tables.py makes. With
 every scenario, once the level creator is built (editor/target/release), it also checks that
@@ -105,58 +105,62 @@ def link_each(text: str, where: str) -> str:
     return f"{head}link_send = [{listed}]\n{sep}{rest}"
 
 
-# Two consoles linked (`coop-two`): A and B choose EXTRA RAM (the erase notice, A) and 2
-# PLAYERS, B 7 frames after A (so their numbers differ: B, the later, goes first); then A
-# turns right 30 frames, B walks north 60 (stopped by the sprite at 2, 12 after 30 steps:
-# tools/model.py start 0280 0E80 C0 --walk 30). Each holds its pose, and the other's as the
-# other holds it; both still linked, playing.
+# Two consoles linked (`coop-two`), on each BIOS: A and B choose EXTRA RAM (the notice, A)
+# and 2 PLAYERS, B 7 frames after A (so their numbers differ: B, the later, goes first);
+# then A turns right 30 frames, B walks north 60 (stopped by the sprite at 2, 12 after 30
+# steps: tools/model.py start 0280 0E80 C0 --walk 30). Each holds its pose, and the other's
+# as the other holds it; both still linked, playing. The open BIOS runs the game at once;
+# the console's (gc-cli's default ROM folder, not in this repo) needs the launch tap and
+# shows the title 1100 frames on. Their UART stubs differ (src/engine.s, link_irq).
 LINK_PRESS = ["20:down:3", "35:down:3", "50:down:3", "65:a:3", "80:a:3", "95:down:3", "110:a:3"]
 LINK_A = ["200:right:30"]
 LINK_B = ["200:up:60"]
-LINK_FRAMES = 400
-LINK_POSE = {"a": "02800E80F8", "b": "02800D48C0"}
+LINK_RUNS = {   # BIOS: (gc-cli's --roms, frames before the title, frames, A's pose, B's)
+    "open": (EMULATOR / "demo", 0, 400, "02800E80F8", "02800D48C0"),
+    "console": (None, 1100, 1500, "02800E80F8", "02800D48C0"),
+}
 
 
 def link_check() -> str | None:
-    """Run the two consoles (see above); a failure's description, or None."""
+    """Run the two consoles on each BIOS (see above); a failure's description, or None."""
     cart, err = build(GAME_SOURCE)
     if err:
         return err
     syms = symbols(cart)
-    roms = EMULATOR / "demo"
-    shift = lambda p: (lambda f, *r: ":".join([str(int(f) + 7), *r]))(*p.split(":"))
-    cmd = [GC_CLI, "link", "--cart", cart, "--roms", roms, "--frames", str(LINK_FRAMES)]
-    for p in LINK_PRESS + LINK_A:
-        cmd += ["--press-a", p]
-    for p in [shift(p) for p in LINK_PRESS] + LINK_B:
-        cmd += ["--press-b", p]
-    states = {s: OUT / f"coop-two-{s}.state" for s in "ab"}
-    cmd += ["--save-state", states["a"], "--save-state-b", states["b"]]
-    r = subprocess.run(cmd, capture_output=True, text=True)
-    if r.returncode:
-        return f"gc-cli link failed: {r.stderr.strip()[-300:]}"
-    ram = {}
-    for s, state in states.items():
-        raw = OUT / f"coop-two-{s}.bin"
-        r = subprocess.run([GC_CLI, "dump", "--roms", roms, "--cart", cart, "--load-state", state,
-                            "--region", "ext", "--offset", "0", "--count", "8192", "-o", raw],
-                           capture_output=True, text=True)
-        if r.returncode:
-            return f"gc-cli dump failed: {r.stderr.strip()[-300:]}"
-        ram[s] = raw.read_bytes()
-
-    def read(s, label, n):
-        at = address(label, syms) - 0xE000
-        return ram[s][at:at + n].hex().upper()
-
     bad = []
-    for s, o in (("a", "b"), ("b", "a")):
-        want = {"px": LINK_POSE[s], "other": LINK_POSE[o], "coop": "01", "mode": "00",
-                "link_st": "03", "role": "01" if s == "a" else "00"}
-        for label, value in want.items():
-            got = read(s, label, len(value) // 2)
-            if got != value:
-                bad.append(f"{s.upper()} {label}={got} want {value}")
+    for bios, (roms, start, frames, pose_a, pose_b) in LINK_RUNS.items():
+        at = lambda p, d=0: (lambda f, *r: ":".join([str(int(f) + start + d), *r]))(*p.split(":"))
+        rom = ["--roms", roms] if roms else []
+        cmd = [GC_CLI, "link", "--cart", cart, *rom, "--frames", str(frames)]
+        if start:
+            cmd += ["--tap", "700:30:40:30"]
+        for p in LINK_PRESS + LINK_A:
+            cmd += ["--press-a", at(p)]
+        for p in [at(p, 7) for p in LINK_PRESS] + [at(p) for p in LINK_B]:
+            cmd += ["--press-b", p]
+        states = {s: OUT / f"coop-two-{bios}-{s}.state" for s in "ab"}
+        cmd += ["--save-state", states["a"], "--save-state-b", states["b"]]
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        if r.returncode:
+            return f"{bios} BIOS: gc-cli link failed: {r.stderr.strip()[-300:]}"
+        ram = {}
+        for s, state in states.items():
+            raw = OUT / f"coop-two-{bios}-{s}.bin"
+            r = subprocess.run([GC_CLI, "dump", *rom, "--cart", cart, "--load-state", state,
+                                "--region", "ext", "--offset", "0", "--count", "8192", "-o", raw],
+                               capture_output=True, text=True)
+            if r.returncode:
+                return f"{bios} BIOS: gc-cli dump failed: {r.stderr.strip()[-300:]}"
+            ram[s] = raw.read_bytes()
+        pose = {"a": pose_a, "b": pose_b}
+        for s, o in (("a", "b"), ("b", "a")):
+            want = {"px": pose[s], "other": pose[o], "coop": "01", "mode": "00",
+                    "link_st": "03", "role": "01" if s == "a" else "00"}
+            for label, value in want.items():
+                a = address(label, syms) - 0xE000
+                got = ram[s][a:a + len(value) // 2].hex().upper()
+                if got != value:
+                    bad.append(f"{bios} BIOS: {s.upper()} {label}={got} want {value}")
     return ", ".join(bad) or None
 
 
