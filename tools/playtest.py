@@ -41,6 +41,8 @@ LINK = ["20:down:3", "35:down:3", "50:down:3", "65:a:3", "80:a:3", "95:down:3", 
 B_LATE = 7                      # frames console B presses after A
 PLAY_FROM = 140                 # frames after the title: both playing
 EMU = []                        # more gc-cli options (--emu: e.g. --dma-timing)
+STATE = None                    # a save state at the title to start both from (--state)
+IDLE = None                     # a console that presses nothing once playing (--idle)
 BIOS = {   # gc-cli's --roms, frames before the title shows (the console's: the launch tap)
     "open": (EMULATOR / "demo", 0),
     "console": (None, 1100),
@@ -72,6 +74,12 @@ def script(rng: random.Random, start: int, frames: int) -> list[str]:
         elif r < 0.95:
             out.append(f"{f}:a:3")
             n = rng.randint(6, 20)
+        elif r < 0.98:            # the other buttons (but Menu and Power), as a player might
+            out.append(f"{f}:{rng.choice(['c', 'd', 'sound', 'pause'])}:3")
+            n = rng.randint(6, 20)
+        else:                     # the stylus (the desktop's click on a screen)
+            out.append(f"tap:{f}:{rng.randrange(200)}:{rng.randrange(160)}")
+            n = rng.randint(6, 20)
         f += n + rng.randint(0, 10)
     return out
 
@@ -84,22 +92,27 @@ def run(test: str, seed: int, bios: str, frames: int, sheet=None) -> list[str]:
         return [err]
     syms = symbols(cart)
     roms, title = BIOS[bios]
+    if STATE:           # at the title already, on the BIOS it was saved with
+        title = 0
     rom = ["--roms", str(roms)] if roms else []
     rng = random.Random(f"{test} {seed}")
     shift = lambda p, d: (lambda f, *r: ":".join([str(int(f) + d), *r]))(*p.split(":"))
     play = title + PLAY_FROM
+    play_a = script(rng, play + 30, frames - 30)
+    play_b = script(rng, play, frames)
     press_a = ([shift(p, title) for p in LINK] + [shift(p, play) for p in first]
-               + script(rng, play + 30, frames - 30))
-    press_b = [shift(p, title + B_LATE) for p in LINK] + script(rng, play, frames)
+               + ([] if IDLE == "a" else play_a))
+    press_b = [shift(p, title + B_LATE) for p in LINK] + ([] if IDLE == "b" else play_b)
     end = play + frames
     states = {s: OUT / f"playtest-{s}.state" for s in "ab"}
     cmd = [GC_CLI, "link", "--cart", str(cart), *rom, *EMU, "--frames", str(end)]
-    if title:
+    if STATE:
+        cmd += ["--load-state", str(STATE)]
+    elif title:
         cmd += ["--tap", "700:30:40:30"]
-    for p in press_a:
-        cmd += ["--press-a", p]
-    for p in press_b:
-        cmd += ["--press-b", p]
+    for side, presses in (("a", press_a), ("b", press_b)):
+        for p in presses:
+            cmd += [f"--tap-{side}", p[4:]] if p.startswith("tap:") else [f"--press-{side}", p]
     cmd += ["--save-state", str(states["a"]), "--save-state-b", str(states["b"])]
     if sheet:
         cmd += ["--sheet", str(sheet), "--every", str(max(1, (end - title) // 12))]
@@ -171,7 +184,7 @@ def single(level: int, seed: int, bios: str, frames: int, sheet=None) -> list[st
     if title:
         cmd += ["--tap", "700:30:40:30"]
     for p in press:
-        cmd += ["--press", p]
+        cmd += ["--tap", p[4:]] if p.startswith("tap:") else ["--press", p]
     if sheet:
         cmd += ["--sheet", str(sheet), "--every", str(max(1, frames // 12))]
     r = subprocess.run(cmd, capture_output=True, text=True)
@@ -205,8 +218,17 @@ def main() -> int:
     ap.add_argument("--emu", action="append", default=[],
                     help="a gc-cli option for the runs, e.g. --emu=--dma-timing (DMA taking "
                          "the time it takes on hardware)")
+    ap.add_argument("--idle", choices=["a", "b"],
+                    help="this console plays nothing (as the desktop's Play both here, its "
+                         "keyboard on the other)")
+    ap.add_argument("--state", help="start both consoles from this save state, at the title "
+                                    "(the game's cart, with --bios the BIOS it was saved on)")
     a = ap.parse_args()
     EMU.extend(a.emu)
+    global IDLE
+    IDLE = a.idle
+    global STATE
+    STATE = a.state
     tools_ok()
     failed = 0
     if a.single:
