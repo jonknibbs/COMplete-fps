@@ -32,7 +32,7 @@ tick_now:    .ds 1              ; the tick the logic is running
 pads:        .ds PAD_RING       ; the buttons at each tick, by tick % PAD_RING (tick_irq)
 
 ; --- the cast (src/cast.s), set up each frame
-pa8:         .ds 2              ; pa * 8: the view's centre in 2048ths of a turn
+pa16:        .ds 2              ; pa * 16: the view's centre in 4096ths of a turn (2 * 2048ths)
 fx:          .ds 1              ; x's fraction, and 256 minus it (0 meaning 256)
 fxn:         .ds 1
 fy:          .ds 1              ; the same for y
@@ -41,6 +41,10 @@ pidx:        .ds 1              ; the player's cell, y * 16 + x
 cast_x:      .ds 2              ; the pose of the last cast (cast_x $FFFF: none yet)
 cast_y:      .ds 2
 cast_a:      .ds 1
+hit_cell:    .ds 1              ; the ray just cast: the cell it hit, and the place across the
+hit_f:       .ds 1              ;   face (0-255, read left to right; `texel`)
+prev_cell:   .ds 1              ; the same for the even ray before it (`store`)
+prev_f:      .ds 1
 
 ; --- the sprites' projection (src/sprites.s)
 cmag:        .ds 1              ; |cos pa|, |sin pa| (0.8)

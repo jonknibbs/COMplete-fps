@@ -12,7 +12,8 @@ Prints the pose, then the 100 `heights` bytes and the 100 `texcols` bytes, each 
 string (a scenario's `ram = ["@heights=...", "@texcols=..."]`). A `heights` byte is the
 half-height in pixels (bits 0-6) and the shade (bit 7: the ray hit a y-side, a wall face
 running east-west); a `texcols` byte the texel column (bits 0-2) and the wall's type less 1
-(bits 3-6). The steps follow `cast` in src/cast.s line by line. A map with sprites adds
+(bits 3-6). The steps follow `cast` in src/cast.s line by line, odd rays between two that
+hit the same face averaged as `store` does. A map with sprites adds
 their `sproj` bytes and `sorder` (`project` in src/sprites.s). --chase N wakes every monster
 and walks it N ticks at the standing player (`monster` in src/monsters.s), then prints each
 sprite's x and y (`spx`, `spy`) and the tick each monster stopped, and places them there.
@@ -123,7 +124,7 @@ def cast_ray(cells: list[int], px: int, py: int, pa: int, i: int,
     texcol = (f >> 5) | ((v - 1) << 3)
     if K[i]:
         d = (d - frac(d, K[i])) & 0xFFFF
-    return T.hh_of(d) | shade, texcol
+    return T.hh_of(d) | shade, texcol, idx & 0xFF, f
 
 
 def signed(v: int) -> int:
@@ -268,9 +269,23 @@ def monster_step(cells: list[int], x: int, y: int, px: int, py: int,
 
 def cast(cells: list[int], px: int, py: int, pa: int,
          dopen: list[int] | None = None) -> tuple[list[int], list[int]]:
-    """The `heights` and `texcols` bytes for a pose (and the doors' dopen)."""
-    rays = [cast_ray(cells, px, py, pa, i, dopen) for i in range(T.RAYS)]
-    return [h for h, _ in rays], [t for _, t in rays]
+    """The `heights` and `texcols` bytes for a pose (and the doors' dopen). The even rays
+    and the last are cast; an odd ray whose neighbours hit the same face (the same cell,
+    shade and type, not a door's frame) takes their mean (`store` in src/cast.s), else it
+    is cast too."""
+    frame = (T.door_type()) << 3            # (FRAME_TYPE - 1) << 3
+    rays = [None] * T.RAYS
+    for e in range(0, T.RAYS, 2):
+        rays[e] = cast_ray(cells, px, py, pa, e, dopen)
+    rays[-1] = cast_ray(cells, px, py, pa, T.RAYS - 1, dopen)
+    for o in range(1, T.RAYS - 1, 2):
+        (ha, ta, ca, fa), (hb, tb, cb, fb) = rays[o - 1], rays[o + 1]
+        if ca == cb and not (ha ^ hb) & 0x80 and not (ta ^ tb) & 0x78 and ta & 0x78 != frame:
+            rays[o] = ((((ha & 0x7F) + (hb & 0x7F)) >> 1) | (ha & 0x80),
+                       (ta & 0x78) | (((fa + fb) >> 1) >> 5), None, None)
+        else:
+            rays[o] = cast_ray(cells, px, py, pa, o, dopen)
+    return [r[0] for r in rays], [r[1] for r in rays]
 
 
 def view(heights: list[int], rows: int = 20) -> str:

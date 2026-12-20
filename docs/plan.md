@@ -658,9 +658,55 @@ after Menu, and the title's tune coming round to its own start); `music`, `music
 old note in `play_tune`, which the next tick's note does anyway, so it went. No RAM; the
 tables' bank holds the four tunes (342 bytes).
 
+## Faster casting: rays in pairs (done)
+
+Turning, a frame drawn cost about 165k cycles of work, `cast` 106k of it (about 1,060 a ray:
+the angle 107, the quadrant's first crossings 70-90, the walk 150-500 by how far, the hit
+140, the fisheye fix 99), so most frames took two vblanks and one in six three: 27.3 frames
+a second at the start, 23.1 in the open box room, where the walks are long.
+
+- **Trimmed** (the same maths): the offsets' table holds twice each ray's offset and the
+  cast keeps `pa16`, so no shift a ray; `texcols` stored straight. A few cycles a ray: 27.6.
+  (Absolute and indexed loads only reach r0-r7, so `trig` and `ready` stay as they are.)
+- **Rays in pairs** (`store` in `src/cast.s`, `cast` in `tools/model.py`): only the even rays
+  and the last are always cast. After even ray e, if rays e - 2 and e hit the same face (the
+  same cell, `hit_cell` and `prev_cell`; the same shade and type; not a door's frame, whose
+  two faces share the door's cell), ray e - 1 between them hits it too: a unit cell can't fit
+  between two rays less than one cell apart, and rays 2 apart are under half a cell apart at
+  the far end of a 16x16 map (a door's closed part, met only between its flanking walls,
+  can't come between either). Its half-height is theirs halved, and its texel column comes
+  from the mean of their places across the face (`hit_f`, `prev_f`: 8 bits, not the 3 of
+  `texcols`, which put the texel's edge a ray off one time in six on near walls). Else it is
+  cast. On 1,500 random poses over five maps 42.5 of the 49 odd rays a frame were averaged;
+  against casting them, the drawn half-height was the same 88% of the time and a pixel short
+  the rest (2 pixels 7 times in 63,000), and near walls' texel column differed 2.7% of the
+  time, always at a texel's edge.
+- **Measured** (`gc-cli profile`, 640 frames turning right):
+
+| View | `cast` a frame | frames a second | frames taking 3 vblanks |
+|---|---|---|---|
+| The start (play.s), before | 105.7k | 27.3 | 54 of 292 |
+| The start, after | 80.5k | 29.1 | 16 of 311 |
+| By the grate (walls.s), before / after | | 25.9 / 28.0 | 85 / 40 |
+| The open box room (redraw.s), before / after | 134k / 99k | 23.1 / 29.9 | 145 / 0 |
+
+  Walking and turning at the start: 28.0. A frame is still two vblanks at best: `draw` is
+  about 53k turning, so a frame under one vblank (92.6k) would need `cast` under 30k.
+  Further: the same test across rays 4 apart (still under a cell apart, so the argument holds)
+  would average more, with a coarser texel column.
+- **Tests:** every scenario's `heights` and `texcols` bytes made again from the model (only
+  odd rays changed: 2-6 bytes a view); 22 pictures blessed again after looking at each beside
+  the build before: 4-276 pixels differ, a texel's edge a ray over, or a wall's edge a pixel
+  lower. Four scenarios that read a position mid-walk (`pickup`, `pickup-full`,
+  `monster-pack`, `monster-reopens`) see the logic a tick or two further on (or back) as the
+  frames' timing changed: the new values are on the model's same paths. Each part of `store`
+  was tried broken (11 ways) and fails.
+- **RAM:** `hit_cell`, `hit_f`, `prev_cell`, `prev_f` (and `pa8` is `pa16`): `ram_end` is
+  `$F7FB`, 5 bytes to spare.
+
 ## Later
 
-Faster casting (above); multiplayer co-op; an external level creator.
+Multiplayer co-op; an external level creator.
 
 Done: the menu icon, `art/icon.txt` (64x64 characters, one per pixel), packed by
 `tools/tables.py` into an image bank of its own (`$24`) and named by `.icon` in

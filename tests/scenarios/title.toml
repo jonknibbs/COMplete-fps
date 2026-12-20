@@ -36,4 +36,4 @@ hash = "F3C57364"
 frame = 280
 ram = ["@mode=00", "@level=02", "@px=0B80", "@py=0D80", "@pa=C0", "@ndoors=07", "@nspr=08",
        "@locks=05"]
-hash = "518306C7"
+hash = "61E1A4F7"

@@ -15,7 +15,7 @@ ram = ["@dmove=03", "@dopen=AF", "@spx=0856"]
 
 [[check]]
 frame = 310
-ram = ["@dmove=01", "@dopen=C7", "@spx=0844"]
+ram = ["@dmove=01", "@dopen=D7", "@spx=0844"]
 
 [[check]]
 frame = 380

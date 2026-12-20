@@ -7,8 +7,8 @@ frames = 21
 [[check]]
 frame = 20
 ram = ["@py=0C84", "@sproj=0F2B3A00114D5E00", "@sorder=0001"]
-hash = "A4398D5C"
+hash = "7BF82DBD"
 
 [[check]]
 frame = 21
-hash = "A4398D5C"
+hash = "7BF82DBD"

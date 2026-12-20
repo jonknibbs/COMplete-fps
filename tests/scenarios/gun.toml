@@ -18,9 +18,9 @@ ram = ["@gun=06", "@gun_pg=0001", "@ammo=0B"]
 [[check]]
 frame = 34
 ram = ["@gun=04", "@gun_pg=0101"]
-hash = "F83EF10D"
+hash = "EBE846B2"
 
 [[check]]
 frame = 40
 ram = ["@gun=00", "@gun_pg=0000"]
-hash = "AABC091C"
+hash = "B96ABEA3"

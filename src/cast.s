@@ -9,7 +9,12 @@
 ; between two crossings of x grid lines (deltaX), and of y grid lines (deltaY).
 ;
 ; Speed: memory moves to absolute addresses cost 15 cycles and indexed ones 11, so the ray
-; index stays in r15 (rr14, with r14 0) and the tables are read by it.
+; index stays in r15 (rr14, with r14 0) and the tables are read by it. And only the even
+; rays (and the last) are always cast: an odd ray whose neighbours hit the same face of the
+; same cell (a plain wall's or a door's) hits it too, so its half-height and texel column
+; are their mean (`store`), at a quarter of the cost. (A cell can't fit between two rays
+; less than one cell apart, and two rays 2 apart are under half a cell apart at the far end
+; of a 16x16 map; the two frames beside a door share its cell, so they are always cast.)
 
 ; (delta * r1) >> 8, as delta's high byte times r1 plus the high byte of its low byte times
 ; r1: into word register wd (dh, dl) from sh, sl. r1 is 0-255. Uses rr2.
@@ -115,8 +120,8 @@ cast:   movw rr0, px            ; the pose, against the last cast's
         mov r3, pa
         mov cast_a, r3
         clr r2
-        mult rr2, #8
-        movw pa8, rr2
+        mult rr2, #16
+        movw pa16, rr2
         mov r0, px + 1          ; the fractions, and 256 minus them
         mov fx, r0
         neg r0
@@ -132,12 +137,10 @@ cast:   movw rr0, px            ; the pose, against the last cast's
         mov pidx, r0
         movw rr14, #0           ; the ray
 cast_ray:
-        mov r3, ray_ofs_lo(rr14) ; ra = pa8 + ray_ofs
+        mov r3, ray_ofs_lo(rr14) ; rr2 = 2 * ra = pa16 + 2 * ray_ofs (the tables hold it doubled)
         mov r2, ray_ofs_hi(rr14)
-        movw rr0, pa8
+        movw rr0, pa16
         addw rr2, rr0
-        sll r3                  ; rr2 = 2 * ra
-        rlc r2
         mov r1, r2              ; r1 = q * 2: ra's bits 9-10
         srl r1
         and r1, #6
@@ -230,7 +233,10 @@ hit_y:  subw rr6, rr12
 face_y: bbc r1, #1, .shade      ; looking -y: as it is
         com r0
 .shade: mov r8, #$80
-texel:  swap r0                 ; u = f >> 5
+texel:  mov hit_f, r0            ; (for the odd ray between: `store`)
+        mov r1, r9
+        mov hit_cell, r1
+        swap r0                 ; u = f >> 5
         srl r0
         and r0, #7
         dec r7                  ; | (type - 1) << 3
@@ -293,15 +299,76 @@ hh_lookup:
         mov r0, #1
 
 ; Store the half-height r0 and shade r8 as this ray's `heights` byte, r9 as its `texcols`
-; byte; on to the next ray.
+; byte; on to the next ray. The rays go 0, 2, 1?, 4, 3?, ... 98, 97?, 99: after even ray e,
+; the odd ray before it is cast (r15 e - 1, then on to e + 2) unless rays e - 2 and e hit
+; the same face (the same cell, shade and type, not a door's frame): then its half-height
+; is theirs halved, and its texel column from the mean of their places across the face.
+        .if RAYS % 2
+        .error "the rays are cast in pairs"
+        .endif
 store:  or r0, r8
         mov heights(rr14), r0
-        mov r0, r9
-        mov texcols(rr14), r0
-        inc r15
+        mov r2, r9
+        mov texcols(rr14), r2
+        bbc r15, #0, .even
+        cmp r15, #RAYS - 1      ; an odd ray cast: the last, or on to the even after next
+        jmp z, project          ;   (and place the sprites)
+        add r15, #3
         cmp r15, #RAYS
-        jmp nz, cast_ray
-        jmp project             ; and place the sprites
+        br nz, .go
+        dec r15                 ; (after 97, 99)
+.go:    jmp cast_ray
+.even:  cmp r15, #0
+        br z, .keep             ; ray 0: none before it
+        mov r1, hit_cell        ; r0, r2: ray e's bytes; r1, r3: e - 2's
+        mov r3, prev_cell
+        cmp r1, r3
+        br nz, .full
+        mov r1, heights - 2(rr14)
+        mov r3, r0
+        xor r3, r1
+        bbs r3, #7, .full       ; the other shade
+        mov r3, texcols - 2(rr14)
+        xor r3, r2
+        and r3, #$78
+        br nz, .full            ; another type
+        mov r3, r2
+        and r3, #$78            ; r3 = the type's bits
+        cmp r3, #(FRAME_TYPE - 1) << 3
+        br z, .full             ; a door's frame (its two faces share the door's cell)
+        mov r4, r0
+        and r4, #$80
+        and r0, #$7F
+        and r1, #$7F
+        add r0, r1
+        srl r0
+        or r0, r4
+        mov heights - 1(rr14), r0
+        mov r0, hit_f           ; u = ((f + f') / 2) >> 5
+        mov r1, prev_f
+        add r0, r1
+        rrc r0
+        swap r0
+        srl r0
+        and r0, #7
+        or r0, r3
+        mov texcols - 1(rr14), r0
+.keep:  mov r0, hit_cell
+        mov prev_cell, r0
+        mov r0, hit_f
+        mov prev_f, r0
+        cmp r15, #RAYS - 2
+        br z, .last
+        add r15, #2             ; the next even ray
+        jmp cast_ray
+.last:  inc r15                 ; then the last, odd
+        jmp cast_ray
+.full:  mov r0, hit_cell        ; cast the odd ray before (e - 2's no longer needed)
+        mov prev_cell, r0
+        mov r0, hit_f
+        mov prev_f, r0
+        dec r15
+        jmp cast_ray
 
 ; A door is set into the middle of its cell, as Wolfenstein's: every door has walls on two
 ; opposite sides (tools/tables.py checks), so a ray enters its cell by an open face and meets
