@@ -182,12 +182,14 @@ my_n:        .ds 1              ; steps this console's events are known for (sen
 their_n:     .ds 1              ;   and the other's (received)
 stall_t:     .ds 1              ; ticks waiting for the other's events (LINK_LOST: lost)
 next_lvl:    .ds 1              ; 1: a player was at the exit: the next level after the step
+sums:        .ds RING           ; each step's checksum, by step % RING (src/coop.s: play tests)
 sfx_quiet:   .ds 1              ; 1: the step is running the other player's part: its effects
                                 ;   aren't heard here (play_sfx)
 my_in:       .ds 3 * RING       ; this console's events by step % RING: buttons, monsters
 their_in:    .ds 3 * RING       ;   seen, the shot (bits 0-3, 8: none; bit 7: Menu); the other's
-rx_part:     .ds 3              ; the other's events coming in,
-rx_got:      .ds 1              ;   bytes of them so far
+rx_part:     .ds 4              ; the other's packet coming in (PACKET: the step, events),
+rx_got:      .ds 1              ;   bytes of it so far
+rx_err:      .ds 1              ; the UART's errors (a byte lost) and packets out of step
 rx_buf:      .ds RX_N           ; bytes in (`link_irq`, the UART's interrupt)
 rx_head:     .ds 1              ;   the next the interrupt fills
 rx_tail:     .ds 1              ;   the next the loop takes

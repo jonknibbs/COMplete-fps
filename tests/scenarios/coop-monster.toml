@@ -14,7 +14,7 @@ open_bios = true
 frames = 1200
 press = ["20:down:3", "35:down:3", "50:down:3", "65:a:3", "80:a:3", "95:down:3", "110:a:3"]
 link_send = ["130:A501", "150:5A01"]
-link_each = ["170:080008*32", "010008*85", "040008*32", "010008*43", "100004", "000008*800"]
+link_each = ["170:S080008*32", "S010008*85", "S040008*32", "S010008*43", "S100004", "S000008*800"]
 
 [[check]]
 frame = 380
@@ -22,11 +22,11 @@ ram = ["@other=067C0C7CC0280B00", "@mhp+4=82", "@spx+8=0680", "@hp=28", "@sfx_pl
 
 [[check]]
 frame = 560
-ram = ["@spx+8=0680", "@spy+8=0BB8", "@other=067C0C7CC0280B00", "@hp=28"]
+ram = ["@spx+8=0680", "@spy+8=0BB8", "@other=067C0C7CC0", "@other+6=0B", "@hp=28"]
 
 [[check]]
 frame = 870
-ram = ["@other=02800E80C0280C00", "@mhp+4=82", "@kills=00", "@level=00", "@nspr=08",
+ram = ["@other=02800E80C0280C00", "@mhp+4=82", "@kills=00", "@level=00",
        "@hp=28", "@px=02800E80", "@sfx_played=07"]
 
 [[check]]

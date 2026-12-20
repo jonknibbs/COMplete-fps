@@ -559,7 +559,9 @@ copy:   mov DMPL, #PEN_LIGHT
         sll r3
         mov DMVP, r3
 ; Start a transfer with DMC = r7 and wait for it. The CPU halts until the DMA's request,
-; with every other interrupt masked meanwhile (Timer1's request waits, and is taken after).
+; with every other interrupt masked meanwhile (Timer1's request waits, and is taken after;
+; so does the UART's, while linked: the longest copy, the whole screen, is shorter than a
+; byte on the cable, so none is lost, as `gc-cli --dma-timing` estimates it).
 dma_go: di
         push IE0                ; (the UART's interrupt, while linked: src/coop.s)
         mov IE0, #IE0_DMA

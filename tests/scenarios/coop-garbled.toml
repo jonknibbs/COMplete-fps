@@ -1,0 +1,20 @@
+# A packet out of step on the link cable (src/coop.s): linked as in coop-link, the other
+# console's packets each start with the step they are for (2, 3, ...); the fifth says 9, as
+# if a byte had been lost or added on the way. Its step's events can't be trusted, nor any
+# after: the link has failed (rx_err 1), back to the title with a rattle, the link shut,
+# at the step it came for (6), the steps before it run.
+description = "Co-op: a packet out of step ends the link cleanly"
+open_bios = true
+frames = 240
+press = ["20:down:3", "35:down:3", "50:down:3", "65:a:3", "80:a:3", "95:down:3", "110:a:3"]
+link_send = ["130:A501", "150:5A01"]
+link_each = ["170:S000008*4", "09000008", "S000008*20"]
+
+[[check]]
+frame = 172
+ram = ["@mode=00", "@coop=01", "@rx_err=00"]
+
+[[check]]
+frame = 240
+ram = ["@mode=01", "@coop=00", "@link_st=00", "@rx_err=01", "@step=06", "@sfx_played=08",
+       "002E=00", "0010=00"]

@@ -1,11 +1,14 @@
 ; Co-op: two players on one level, a console each, joined by the link cable. Both consoles
 ; run the same steps of the game (lockstep): each step every player's events (its buttons,
 ; the monsters its view shows, the monster its shot would hit: `events`) go in, player 1's
-; first (`role` 0), and come out the same on both, so only the events cross the cable: 3
-; bytes a player a step. A console sends its player's events for step s + DELAY as it runs
-; step s, and runs a step only once it has the other's for it: the slower console sets the
-; pace for both (`coop_update`). Nothing a console draws feeds back into the game but
-; through its own events.
+; first (`role` 0), and come out the same on both, so only the events cross the cable: a
+; packet of 4 bytes a player a step, the step's number first (a byte lost or added on the
+; way shows: the link has failed, back to the title; so does an error the UART reports).
+; Each console keeps a checksum of the game after each step (`sums`): play tests compare
+; the two consoles' (tools/playtest.py). A console sends its player's events for step
+; s + DELAY as it runs step s, and runs a step only once it has the other's for it: the
+; slower console sets the pace for both (`coop_update`). Nothing a console draws feeds back
+; into the game but through its own events.
 ;
 ; Each console keeps its own player in the usual place (px, py, ...: what the view and the
 ; HUD show) and the other's in `other`; a step puts player 1 in the usual place (`trade`), runs
@@ -22,6 +25,7 @@
 ; (`link_irq`, src/engine.s) filling `rx_buf` and sending `tx_buf`. Nothing from the other
 ; for LINK_LOST ticks: the link is lost, back to the title.
 
+PACKET = 4                      ; a step's bytes on the cable: the step, then the events
 LINK_HELLO = $A5
 LINK_READY = $5A
 HELLO_EVERY = 30                ; ticks between HELLOs
@@ -81,7 +85,7 @@ link_open:
         mov URTC, #URTC_ON
         mov r0, URTR            ; nothing waiting, no errors
         mov r0, URTS
-        bset IE0, #3            ; the UART's interrupt
+        bset IE0, #3            ; the UART's interrupt (IE0_UART)
         ei
         mov r0, ticks           ; this console's number: the tick A was pressed on (two
         mov nonce, r0           ;   players never press it together but 1 time in 256)
@@ -96,7 +100,7 @@ link_close:
         cmp r0, #0
         br z, .done
         di
-        bclr IE0, #3
+        bclr IE0, #3            ; (IE0_UART)
         clr URTC
         clr TM0C
         movw rr0, uart_vec
@@ -235,8 +239,9 @@ link_draw:
 coop_start:
         mov r0, #1
         mov coop, r0
-        clr r0
+        mov r0, #COOP_LEVEL     ; (0 but in test carts)
         mov level, r0
+        clr r0
         mov step, r0
         mov r0, #DELAY
         mov my_n, r0
@@ -247,6 +252,15 @@ coop_start:
         mov their_in + 2, r0
         mov their_in + 5, r0
         call play_level         ; this console's player, and the level
+        .if COOP_X              ; (test carts: their own start)
+        movw rr0, #COOP_X
+        movw start_x, rr0
+        movw rr0, #COOP_Y
+        movw start_y, rr0
+        mov r0, #COOP_A
+        mov start_a, r0
+        call restart
+        .endif
         call trade               ; and the other's
         call respawn
         jmp trade
@@ -256,6 +270,9 @@ coop_start:
 ; link is lost, back to the title). Uses r0-r9.
 coop_update:
         call rx_events
+        mov r0, rx_err          ; a byte lost on the cable (or a packet out of step): the
+        cmp r0, #0              ;   games can't stay the same: the link has failed
+        jmp nz, .lost
         mov r0, my_n            ; this console's for step + DELAY, once
         mov r1, step
         sub r0, r1
@@ -280,7 +297,9 @@ coop_update:
         mov stall_t, r0
         jmp coop_step
 
-; The other's events, as they come in, into their_in (3 bytes a step). Uses r0-r5.
+; The other's packets, as they come in (PACKET bytes: the step, then its events), the
+; events into their_in (3 bytes a step); a packet for another step than the next counts in
+; rx_err (the link has failed). Uses r0-r5.
 rx_events:
         call rx_get
         br z, .done
@@ -289,18 +308,25 @@ rx_events:
         mov rx_part(rr4), r0
         inc r5
         mov rx_got, r5
-        cmp r5, #3
+        cmp r5, #PACKET
         br nz, rx_events
         clr r0
         mov rx_got, r0
-        mov r5, their_n         ; rr4 = 3 * (their_n % RING)
+        mov r0, rx_part         ; for the step expected? (a byte lost or added: no)
+        mov r1, their_n
+        cmp r0, r1
+        br z, .keep
+        mov r0, rx_err
+        inc r0
+        mov rx_err, r0
+.keep:  mov r5, their_n         ; rr4 = 3 * (their_n % RING)
         and r5, #RING - 1
         mult rr4, #3
-        mov r0, rx_part
-        mov their_in(rr4), r0
         mov r0, rx_part + 1
-        mov their_in + 1(rr4), r0
+        mov their_in(rr4), r0
         mov r0, rx_part + 2
+        mov their_in + 1(rr4), r0
+        mov r0, rx_part + 3
         mov their_in + 2(rr4), r0
         mov r0, their_n
         inc r0
@@ -332,7 +358,9 @@ send_events:
         mov r5, my_n
         and r5, #RING - 1
         mult rr4, #3
-        mov r0, ev_pad
+        mov r0, my_n            ; the packet: the step it is for,
+        call tx_put
+        mov r0, ev_pad          ;   then the events
         mov my_in(rr4), r0
         call tx_put
         mov r0, ev_wake
@@ -401,6 +429,7 @@ coop_step:
         call phase_c
         call trade
         call quiet_off
+        call checksum           ; (both consoles' must agree: tools/playtest.py)
         mov r0, role            ; this console's player back
         cmp r0, #0
         br z, .done
@@ -416,6 +445,56 @@ coop_step:
         mov next_lvl, r0
         call coop_next
 .snd:   jmp sound_tick
+
+; The game both consoles share, as it stands after a step (player 1 in the usual place),
+; summed into sums[step % RING]: each byte of the ranges `sum_list` lists, after a rotate.
+; Play tests compare the two consoles' (tools/playtest.py). Uses r0-r7.
+checksum:
+        movw rr4, #sum_list
+        clr r6
+.range: mov r0, (rr4)+          ; a range: its address and length (0: the end)
+        mov r1, (rr4)+
+        mov r7, (rr4)+
+        cmp r7, #0
+        br z, .done
+.byte:  rl r6
+        mov r2, (rr0)+
+        add r6, r2
+        dbnz r7, .byte
+        br .range
+.done:  clr r2
+        mov r3, step
+        and r3, #RING - 1
+        mov sums(rr2), r6
+        ret
+
+sum_list:
+        .dw px                  ; player 1: x, y, angle
+        .db 5
+        .dw hp                  ; and health, then the kills, rounds, keys and locks
+        .db 5
+        .dw other               ; player 2: as swap_list, x .. blocked
+        .db 10
+        .dw spx                 ; the map's sprites (not the slot after: the other player
+        .db 2 * MAX_SPRITES     ;   as each console draws it)
+        .dw spy
+        .db 2 * MAX_SPRITES
+        .dw stype
+        .db MAX_SPRITES
+        .dw mhp                 ; the monsters' health and timers
+        .db 2 * MAX_SPRITES
+        .dw ndoors              ; the doors
+        .db 1 + 3 * MAX_DOORS
+        .dw level
+        .db 1
+        .dw 0
+        .db 0
+        .if (mtime != mhp + MAX_SPRITES) | (locks != hp + 4)
+        .error "sum_list: its ranges aren't as ram.s lays them out"
+        .endif
+        .if dwait != ndoors + 1 + 2 * MAX_DOORS
+        .error "sum_list: its ranges aren't as ram.s lays them out"
+        .endif
 
 ; Player r9 (0: 1, 1: 2) in the usual place gets its events for the step (rr10): its
 ; buttons (held, and pressed since its last step's), its shot. Effects quiet unless it is

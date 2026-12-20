@@ -161,8 +161,14 @@ uart_io:
         cmp r3, r1
         br z, .tx               ; full: dropped
         mov rx_head, r3
-.tx:    mov r0, URTS            ; (errors cleared by reading it)
-        bbc r0, #1, .done
+.tx:    mov r0, URTS            ; errors (cleared by reading it): a byte lost, counted
+        mov r1, r0
+        and r1, #$1C
+        br z, .send
+        mov r1, rx_err
+        inc r1
+        mov rx_err, r1
+.send:  bbc r0, #1, .done
         mov r3, tx_tail
         mov r1, tx_head
         cmp r3, r1

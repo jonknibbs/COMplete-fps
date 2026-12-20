@@ -14,11 +14,15 @@ additions, which this script turns into plain gc-cli keys in out/scenarios/:
                                        # words read as written)
     link_each = ["170:010008*30", "100004"]   # link bytes, one lot a frame: here 010008 at
                                        # frames 170-199, then 100004 at 200 (the frame
-                                       # carries on from the last); added to `link_send`
+                                       # carries on from the last); added to `link_send`.
+                                       # "S010008": co-op's packet, the step first (from
+                                       # 2, DELAY, one more each S lot)
 
 Then `coop-two`: two consoles, the release cart in each, joined by gc-cli's link cable, link
 from the title and play a little, on the open BIOS and on the console's; each must hold its
-own player and the other's as the other holds them (`link_check`).
+own player and the other's as the other holds them (`link_check`). And `coop-play`: a short
+play test of each co-op start (tools/playtest.py, one seed, the open BIOS): both consoles
+still playing, keeping up, their games the same.
 
 It first checks that src/tables.s and editor/rules.txt are what tools/tables.py makes. With
 every scenario, once the level creator is built (editor/target/release), it also checks that
@@ -32,10 +36,12 @@ import subprocess
 import sys
 
 import editor_check
+import playtest
 import tables
 from common import EMULATOR, GAME_SOURCE, OUT, ROOT, GC_CLI, address, build, source_path, symbols, tools_ok
 
 SCENARIOS = ROOT / "tests" / "scenarios"
+PLAY_FRAMES = 600       # frames of play in each of coop-play's tests
 
 
 def ram_entries(entry: str, syms: dict[str, int], where: str) -> list[str]:
@@ -84,15 +90,18 @@ def link_each(text: str, where: str) -> str:
     m = re.search(r"^link_each\s*=\s*\[(.*?)\]\s*$", text, re.M | re.S)
     if not m:
         return text
-    sends, frame = [], None
+    sends, frame, step = [], None, 2
     for item in re.findall(r'"([^"]*)"', m.group(1)):
-        e = re.match(r"^(?:(\d+):)?([0-9A-Fa-f]+)(?:\*(\d+))?$", item.strip())
+        e = re.match(r"^(?:(\d+):)?(S?)([0-9A-Fa-f]+)(?:\*(\d+))?$", item.strip())
         if not e or (frame is None and e.group(1) is None):
-            sys.exit(f"{where}: bad link_each entry {item!r}, want [FRAME:]HEX[*N] (the first with FRAME)")
+            sys.exit(f"{where}: bad link_each entry {item!r}, want [FRAME:][S]HEX[*N] (the first with FRAME)")
         if e.group(1) is not None:
             frame = int(e.group(1))
-        for _ in range(int(e.group(3) or 1)):
-            sends.append(f"{frame}:{e.group(2).upper()}")
+        for _ in range(int(e.group(4) or 1)):
+            data = e.group(3).upper()
+            if e.group(2):
+                data, step = f"{step % 256:02X}{data}", step + 1
+            sends.append(f"{frame}:{data}")
             frame += 1
     text = text.replace(m.group(0), "")
     listed = ", ".join(f'"{x}"' for x in sends)
@@ -116,8 +125,8 @@ LINK_PRESS = ["20:down:3", "35:down:3", "50:down:3", "65:a:3", "80:a:3", "95:dow
 LINK_A = ["200:right:30"]
 LINK_B = ["200:up:60"]
 LINK_RUNS = {   # BIOS: (gc-cli's --roms, frames before the title, frames, A's pose, B's)
-    "open": (EMULATOR / "demo", 0, 400, "02800E80F8", "02800D48C0"),
-    "console": (None, 1100, 1500, "02800E80F8", "02800D48C0"),
+    "open": (EMULATOR / "demo", 0, 400, "02800E80FC", "02800D48C0"),
+    "console": (None, 1100, 1500, "02800E80FC", "02800D48C0"),
 }
 
 
@@ -176,13 +185,14 @@ def main() -> int:
         return 1
     paths = sorted(SCENARIOS.glob("*.toml"))
     two = not args or "coop-two" in args       # the two-console check (link_check)
-    named = [a for a in args if a != "coop-two"]
+    play = not args or "coop-play" in args     # the short play tests (tools/playtest.py)
+    named = [a for a in args if a not in ("coop-two", "coop-play")]
     if args:
         paths = [p for p in paths if p.stem in named]
         missing = set(named) - {p.stem for p in paths}
         if missing:
             sys.exit(f"no such scenario: {', '.join(sorted(missing))}")
-    if not paths and not two:
+    if not paths and not two and not play:
         print("no scenarios")
         return 1
     gen = OUT / "scenarios"
@@ -218,6 +228,15 @@ def main() -> int:
             failed += 1
         elif verbose:
             print("PASS coop-two")
+    if play:
+        for test in playtest.CARTS:
+            total += 1
+            problems = playtest.run(test, 1, "open", PLAY_FRAMES)
+            if problems:
+                print(f"FAIL coop-play {test}  {'; '.join(problems)}")
+                failed += 1
+            elif verbose:
+                print(f"PASS coop-play {test}")
     print(f"{total - failed}/{total} passed")
     if not args and editor_check.EDITOR.exists():     # the level creator, when it is built
         bad = editor_check.compare()

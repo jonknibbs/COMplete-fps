@@ -17,6 +17,10 @@ MUSIC_ON = 1                    ; 1: the music plays (test carts: 0, so effects 
 START_AMMO = 12                 ; rounds at the start (a shot takes one)
 STORE_FILL = 0                  ; test carts: Phone Book entries in the store (src/xram.s)
 STORE_JUNK = 0                  ;   and leftovers in EXTRA RAM's part
+COOP_LEVEL = 0                  ; the level co-op starts on (test carts: tests/carts/coop-*.s)
+COOP_X = 0                      ;   and its start (0: the map's; test carts: COOP_Y, COOP_A too)
+COOP_Y = 0
+COOP_A = 0
 
         .include "hw.s"
         .include "tables.s"

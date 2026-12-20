@@ -838,13 +838,17 @@ is EXTRA RAM's (`other`, the handshake, the event rings, the UART's buffers: `F3
   (`events`): the monsters it wakes (`ev_wake`, a bit each) and the one B would hit
   (`ev_shot`). The cast never feeds the game but through them.
 - **Lockstep.** Each console sends its events for step s + `DELAY` (2) as it runs step s,
-  3 bytes (buttons, wake mask, shot with Menu in bit 7), and runs a step only with the
-  other's for it; the slower console sets the pace for both. Each step every player's
+  4 bytes (the step's number, buttons, wake mask, shot with Menu in bit 7), and runs a step
+  only with the other's for it; the slower console sets the pace for both. Each step every player's
   events go in, player 1's first (`role` 0), so both consoles run the same steps and hold
   the same game. Each keeps its own player in the usual place (what the view and HUD
   show) and the other's in `other`; a step trades them (`trade`, the 16 bytes of
   `swap_list`) to run each phase for player 1 then player 2. Nothing in the game reads the
-  frame drawn but through the events.
+  frame drawn but through the events. A packet whose number isn't the step's (a byte lost
+  or added on the cable), or an error the UART reports (overrun, framing: `rx_err`), ends
+  co-op as a lost link does: back to the title, not two games drifting apart. Each console
+  keeps a checksum of the shared game after each of the last 8 steps (`sums`: both
+  players, the sprites and monsters, the doors, the level), for the play tests to compare.
 - **Linking.** Each sends HELLO (`A5`) and its number (the tick A was pressed on) every 30
   ticks; on the other's it knows its role (the higher first), sends READY (`5A`) and its
   number once; with both, the first level starts, both players at its start. The same
@@ -878,16 +882,31 @@ key, the locked door, a door held open by the other standing in it, the exit tak
 on), `coop-menu`, `coop-their-menu`, `coop-lost`, `coop-tie` (and B, and 2 PLAYERS with
 EXTRA RAM off). `coop-two` in `tools/check.py` runs two consoles on `gc-cli link`, on the
 open BIOS and on the console's: each holds its own pose and the other's as the other holds
-it. Each rule was tried broken (20
-ways) and fails a check. The first two-console run caught both consoles choosing the same
+it (the 4-byte packets moved A's turn: 30 ticks of it now, `FC`, where 28 were).
+`coop-garbled`: a packet with the wrong step number (rx_err, back to the title). Each rule
+was tried broken (20 ways) and fails a check. The first two-console run caught both consoles choosing the same
 number (`ticks` xor `draws` barely changes on the title): it is `ticks` alone now. The
 first co-op commit ended the UART handler as Timer1's on both BIOSes: under the console's
 it unbalanced the stack and the console started again (the BIOS's "DATA FOUND" screen) the
 moment 2 PLAYERS was chosen, found in the desktop's Play both here; every scenario ran on
 the open BIOS. The console-BIOS run of `coop-two` is for that.
 
+**Play tests** (`tools/playtest.py`, after a crash reported on the second level): two
+consoles on `gc-cli link`, each played by a seeded random player (walking, turning, B, A),
+co-op starting on each level (the test carts `coop-halls`, `coop-depths`, and `coop-exit`,
+by the first level's exit, A at once taking both to the halls: `COOP_LEVEL`, `COOP_X`,
+`COOP_Y`, `COOP_A`, 0 in the game). At the end both must still be in co-op on that level,
+no byte lost, the main loop keeping up (`ticks` against `done_ticks`), and the checksums
+the same for the steps both have run (else it says which bytes differ). `--single` plays
+one console alone on each level, chosen on the title. `tools/check.py` runs a 600-frame one
+of each level (`coop-play`). Run: 8 seeds of 2500 frames on each level on the open BIOS and
+4 on the console's, with `--dma-timing`, and 4 of 3000 alone: all 60 pass. The DMA's wait
+(`halt` with only the DMA's interrupt on) holds the UART's request a copy long; a copy is
+shorter than a byte at 22.3 kbaud (`--dma-timing`), and 30 bytes sent back to back while
+the link's notice (the longest copy) is drawn all arrive. The crash isn't found yet.
+
 **Not tried:** real hardware and a real cable; the link's speed against a real UART's
-timing; a byte lost on the cable (nothing resends: the consoles drift apart).
+timing; a resend of a lost byte (a lost byte ends co-op).
 
 ## Later
 
