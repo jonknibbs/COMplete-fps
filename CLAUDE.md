@@ -11,7 +11,7 @@ and the milestones. `docs/extended-ram.md`: using the BIOS's store for more RAM,
   `.chip`), `ram.s` (the RAM map, status block first), `engine.s` (the
   header, boot, Timer1, the main loop, input), `view.s` (`update`: turning and walking;
   `render`; `draw`: the DMA column pass and the sprites), `cast.s` (the ray caster),
-  `sprites.s` (placing the sprites for the pose), `doors.s` (A and the doors' ticks),
+  `sprites.s` (placing the monsters and things in the view's 8 slots for the pose), `doors.s` (A and the doors' ticks),
   `hud.s` (the bar under the view), `sound.s` (the sound effects), `music.s` (the
   music), `monsters.s` (the level's start, the monsters, B's shot), `pickups.s` (health
   packs and rounds), `xram.s` (EXTRA RAM: the BIOS's store, its notices, Power),
@@ -28,7 +28,7 @@ and the milestones. `docs/extended-ram.md`: using the BIOS's store for more RAM,
   first level's, `title.txt`, `halls.txt`, `depths.txt`; made into `music` and `tunes` by
   `tools/tables.py` (`TUNES`; `LEVELS` names each level's).
 - `maps/*.txt`: 16x16 maps (`#`, 1-9 walls (the `art/wall<n>.txt` there are); `D` doors, `L` locked, each with walls on two opposite sides; `a`-`i` sprites; `M` monsters, `N` brutes; `+`
-  health packs, `*` rounds, `K` keys; `^ > v <` the start, `X` the exit), made into
+  health packs, `*` rounds, `K` keys (at most 8 monsters, and 32 things: sprites and pickups); `^ > v <` the start, `X` the exit), made into
   `map_<name>` by `tools/tables.py`: a bank each (from $26), all at $8000 (`GAME_MAP`),
   mapped at MMU4. `LEVELS` in `tools/tables.py` lists the game's levels (start, halls,
   depths: each needs a start and an exit); the rest are test maps. A new map moves the
@@ -108,5 +108,5 @@ drawn) against `ticks` is the frame rate.
 - Registers: routines may change r0-r9; r10-r15 are kept unless the comment says otherwise.
 - Generated files (`src/tables.s`, `editor/rules.txt`) are made by their tool, never by hand.
 - `src/cast.s`, `src/sprites.s`, the monsters' walk in `src/monsters.s` and `tools/model.py`
-  are the same maths: change both, and the `ray-*`, `sprites`, `occlude`, `door*` and
+  are the same maths: change both, and the `ray-*`, `sprites`, `crowd`, `occlude`, `door*` and
   `monster*` scenarios' expected bytes come from the model.

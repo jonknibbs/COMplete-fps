@@ -31,7 +31,7 @@ ram = ["@mode=01", "@level=01", "@sfx_played=07"]
 [[check]]
 frame = 170
 ram = ["@mode=00", "@level=01", "@px=0180", "@py=0280", "@pa=00", "@start_x=0180028000",
-       "@hp=28", "@ammo=0C", "@ndoors=06", "@nspr=08", "@locks=10", "@keys=00"]
+       "@hp=28", "@ammo=0C", "@ndoors=06", "@nmon=03", "@locks=10", "@keys=00"]
 
 [[check]]
 frame = 230
@@ -40,6 +40,6 @@ hash = "5B30CDF8"
 
 [[check]]
 frame = 310
-ram = ["@mode=00", "@level=02", "@px=0B80", "@py=0D80", "@pa=C0", "@ndoors=07", "@nspr=08",
+ram = ["@mode=00", "@level=02", "@px=0B80", "@py=0D80", "@pa=C0", "@ndoors=07", "@nmon=04",
        "@locks=05"]
 hash = "61E1A4F7"

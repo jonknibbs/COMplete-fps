@@ -17,5 +17,5 @@ ram = ["@sfx=0C", "@mode=01", "@level=00"]
 
 [[check]]
 frame = 80
-ram = ["@mode=00", "@level=00", "@px=0280", "@py=0E80", "@pa=C0", "@hp=28", "@nspr=08",
+ram = ["@mode=00", "@level=00", "@px=0280", "@py=0E80", "@pa=C0", "@hp=28", "@nmon=03",
        "@ndoors=01", "@locks=01"]

@@ -10,9 +10,10 @@ this module, so the model and the cart read the same tables.
 - Maps are 16x16 text files in maps/ ('#' is wall type 1, 1-9 a wall of that type, '.'
   empty, a-i a sprite of type 1-9 standing at the cell's centre); each becomes the label
   map_<name>: the cells the rays see (256 bytes: sprites' cells are empty), then the cells
-  walking sees (256: sprites' cells are solid), then the sprites (a count, then x and y
-  cells and type for each; 32 bytes), then the doors (a count, then each one's cell, y *
-  16 + x). Every wall type used needs a texture, every sprite type art.
+  walking sees (256: sprites' cells are solid), then the monsters (MAP_MONS: a count, then x
+  and y cells and type for each), the doors (a count, then each one's cell, y * 16 + x),
+  the start, and the things, scenery and pickups (MAP_THINGS: a count, then x, y, type).
+  Every wall type used needs a texture, every sprite type art.
 - 'D' is a door: a cell whose faces show art/door.txt, slid open from the cart's `doors`.
   The rays and walking see it as $80 + its number (0-7, in reading order).
 - Sprites are art/sprite<type>.txt: 16 rows of 8 characters as the walls, '.' (pen 0)
@@ -120,7 +121,9 @@ BG_ROW = 64                 # the ceiling and floor: the icon's image bank, line
 # ---- sprites
 SPR_W = 8                   # sprite art: texel columns
 SPR_H = 16                  #   and rows
-MAX_SPRITES = 8             # in a map
+MAX_MONSTERS = 8            # in a map: monsters (RAM each: spx, spy, stype, mhp, mtime, mslot)
+MAX_THINGS = 32             #   and things, scenery and pickups (in the map; a bit each taken)
+VIEW_SLOTS = 8              # things and monsters placed on the view at once: the nearest seen
 MIN_DEPTH = 0x40            # nearer than this (8.8 cells), a sprite isn't drawn
 SCALE_CAP = 0x7FFF          # rays a cell at a distance (8.8), capped like half-heights
 
@@ -196,6 +199,8 @@ MAP_DOORS = 544             # where a map's door list starts
 MAP_MINI = 543              # a map's byte saying which minimap (its line in the HUD image)
 MAP_LOCKS = 542             # and its locked doors (bit n: door n), after the sprites
 MAP_START = 553             # where the player starts: x and y cells, angle (after the doors)
+MAP_MONS = 512              # a map's monsters: a count, then x, y cells and type
+MAP_THINGS = 556            # and its things (scenery, pickups): a count, then x, y, type
 STARTS = {"^": 0xC0, ">": 0x00, "v": 0x40, "<": 0x80}   # the start's letter: the angle faced
 
 # ---- the levels, in order: map (maps/<name>.txt) and the name the title screen gives it
@@ -525,12 +530,15 @@ def exit_type() -> int:
 
 
 class Map:
-    """A map: the cells the rays see, the cells walking sees, and the sprites (x and y
-    cells, type), row-major (index y * 16 + x)."""
+    """A map: the cells the rays see, the cells walking sees (row-major, index y * 16 + x),
+    the monsters and the things, scenery and pickups (x and y cells, type each, in reading
+    order)."""
 
-    def __init__(self, cells: list[int], solid: list[int], sprites: list[tuple[int, int, int]],
-                 doors: list[int], locks: int = 0, start: tuple[int, int, int] | None = None):
-        self.cells, self.solid, self.sprites, self.doors = cells, solid, sprites, doors
+    def __init__(self, cells: list[int], solid: list[int], monsters: list[tuple[int, int, int]],
+                 things: list[tuple[int, int, int]], doors: list[int], locks: int = 0,
+                 start: tuple[int, int, int] | None = None):
+        self.cells, self.solid, self.doors = cells, solid, doors
+        self.monsters, self.things = monsters, things
         self.locks = locks          # bit n: door n is locked (an 'L')
         self.start = start          # where the player starts: x and y cells, angle (or None)
 
@@ -596,21 +604,21 @@ def parse_map(name: str, text: str) -> Map:
             if ln.strip() and not ln.startswith(";")]
     if len(rows) != 16 or any(len(r) != 16 for r in rows):
         raise MapError(f"{name}: want 16 rows of 16 cells")
-    cells, solid, sprites, doors, locks, start = [], [], [], [], 0, None
+    cells, solid, monsters, things, doors, locks, start = [], [], [], [], [], 0, None
     for y, row in enumerate(rows):
         for x, ch in enumerate(row):
             if "a" <= ch <= "i":
                 t = ord(ch) - ord("a") + 1
                 if t > sprite_types:
                     raise MapError(f"{name}:{y + 1}: sprite type {t} has no art/sprite{t}.txt")
-                sprites.append((x, y, t))
+                things.append((x, y, t))
                 v = 0
             elif ch in "".join(k[1] for k in MON_KINDS):
                 kind = [k[1] for k in MON_KINDS].index(ch)
-                sprites.append((x, y, mon_type() + MON_FRAMES * kind))
+                monsters.append((x, y, mon_type() + MON_FRAMES * kind))
                 v = 0
             elif ch in "+*K":
-                sprites.append((x, y, pick_type() + "+*K".index(ch)))
+                things.append((x, y, pick_type() + "+*K".index(ch)))
                 v = 0
             elif ch in "DL":
                 if x in (0, 15) or y in (0, 15):
@@ -638,15 +646,17 @@ def parse_map(name: str, text: str) -> Map:
                 raise MapError(f"{name}:{y + 1}: the border must be wall (the rays stop there)")
             cells.append(v)
             solid.append(v or (1 if "a" <= ch <= "i" else 0))
-    if len(sprites) > MAX_SPRITES:
-        raise MapError(f"{name}: {len(sprites)} sprites, at most {MAX_SPRITES}")
+    if len(monsters) > MAX_MONSTERS:
+        raise MapError(f"{name}: {len(monsters)} monsters, at most {MAX_MONSTERS}")
+    if len(things) > MAX_THINGS:
+        raise MapError(f"{name}: {len(things)} things (sprites and pickups), at most {MAX_THINGS}")
     if len(doors) > MAX_DOORS:
         raise MapError(f"{name}: {len(doors)} doors, at most {MAX_DOORS}")
     wall = lambda i: 0 < cells[i] < DOOR_CELL
     for i in doors:             # set into its cell: a ray enters only by the open faces
         if not (wall(i - 16) and wall(i + 16) or wall(i - 1) and wall(i + 1)):
             raise MapError(f"{name}:{i // 16 + 1}: a door needs walls on two opposite sides")
-    return Map(cells, solid, sprites, doors, locks, start)
+    return Map(cells, solid, monsters, things, doors, locks, start)
 
 
 def level_problem(name: str, m: Map) -> str | None:
@@ -1043,11 +1053,14 @@ def generate() -> str:
         f"SPR_IMAGE = ${spr_bank() // 2:02X}                ; DMBR of the first sprite strips (type 1),",
         f"                                ;   SET_BANKS image banks a type",
         f"SPR_W = {SPR_W}                      ; sprite art columns",
-        f"MAX_SPRITES = {MAX_SPRITES}                ; sprites in a map, at most",
+        f"MAX_MONSTERS = {MAX_MONSTERS}               ; monsters in a map, at most",
+        f"MAX_THINGS = {MAX_THINGS}                ; things (scenery, pickups) in a map, at most",
+        f"VIEW_SLOTS = {VIEW_SLOTS}                 ; things and monsters on the view at once",
         f"MIN_DEPTH = ${MIN_DEPTH:02X}                ; a sprite nearer than this isn't drawn",
         f"GAME_MAP = ${MAP_WINDOW:04X}              ; the level's map, its bank at MMU4 (GAME_BANK)",
         f"MAP_SOLID = 256                 ; a map's cells walking sees, after the rays' cells",
-        f"MAP_SPRITES = 512               ; and its sprites: a count, then x, y cells and type",
+        f"MAP_MONS = {MAP_MONS}                ; and its monsters: a count, then x, y cells and type",
+        f"MAP_THINGS = {MAP_THINGS}              ; and its things: a count, then x, y cells and type",
         f"MAP_DOORS = {MAP_DOORS}               ; and its doors: a count, then each one's cell",
         f"MAP_MINI = {MAP_MINI}                ; and which minimap is its (a line of the HUD image)",
         f"HUD_IMAGE = ${hud_bank() // 2:02X}                ; DMBR of the HUD image (see tools/tables.py)",
@@ -1216,10 +1229,10 @@ def generate() -> str:
                 f"map_{name}:", *rows(m.cells, 16, ".db", byte),
                 ";; the cells walking sees: walls and sprites solid",
                 *rows(m.solid, 16, ".db", byte),
-                ";; the sprites: a count, then x, y (cells) and type for each",
-                f"        .db {len(m.sprites)}",
-                *[f"        .db {x}, {y}, {t}" for x, y, t in m.sprites],
-                f"        .ds {MAP_LOCKS - 512 - 1 - 3 * len(m.sprites)}, 0",
+                ";; the monsters: a count, then x, y (cells) and type for each",
+                f"        .db {len(m.monsters)}",
+                *[f"        .db {x}, {y}, {t}" for x, y, t in m.monsters],
+                f"        .ds {MAP_LOCKS - MAP_MONS - 1 - 3 * len(m.monsters)}, 0",
                 f"        .db ${m.locks:02X}                  ; its locked doors (bit n: door n)",
                 f"        .db {16 * k}                   ; its minimap's line in the HUD image",
                 ";; the doors: a count, then each one's cell (y * 16 + x)",
@@ -1227,7 +1240,10 @@ def generate() -> str:
                 *[f"        .db ${c:02X}" for c in m.doors],
                 f"        .ds {MAP_START - MAP_DOORS - 1 - len(m.doors)}, 0",
                 ";; where the player starts: x and y cells, angle (0 0 0: none, the test carts' own)",
-                "        .db {}, {}, ${:02X}".format(*(m.start or (0, 0, 0))), ""]
+                "        .db {}, {}, ${:02X}".format(*(m.start or (0, 0, 0))),
+                ";; the things, scenery and pickups: a count, then x, y (cells) and type for each",
+                f"        .db {len(m.things)}",
+                *[f"        .db {x}, {y}, {t}" for x, y, t in m.things], ""]
     out += [
         ";; The menu icon (with the view's ceiling and floor, ICON_BANK), the HUD's image and the",
         ";; textured strips are binary: out/strips.s, included by each entry file.",
@@ -1298,7 +1314,8 @@ def editor_rules() -> str:
         f"monsters {''.join(k[1] for k in MON_KINDS)}",
         "pickups +*K",
         f"art {' '.join([k[0] + '1' for k in MON_KINDS] + list(PICK_ART))}",
-        f"max_sprites {MAX_SPRITES}",
+        f"max_monsters {MAX_MONSTERS}",
+        f"max_things {MAX_THINGS}",
         f"max_doors {MAX_DOORS}",
         *[f"level {m} {t} {name}" for m, name, t in LEVELS],
         f"tunes {' '.join(TUNES)}",

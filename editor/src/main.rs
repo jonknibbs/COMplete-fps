@@ -504,7 +504,7 @@ impl Editor {
             }
             Ok(m) => {
                 ui.colored_label(good, "The cart takes it.");
-                ui.label(format!("Sprites, monsters and pickups: {} of {}.  Doors: {} of {}.", m.sprites, self.rules.max_sprites, m.doors, self.rules.max_doors));
+                ui.label(format!("Monsters: {} of {}.  Things: {} of {}.  Doors: {} of {}.", m.monsters, self.rules.max_monsters, m.things, self.rules.max_things, m.doors, self.rules.max_doors));
                 let verdict = rules::verdict(&name, &text, &self.rules);
                 if verdict != "ok" {
                     ui.colored_label(Color32::from_rgb(220, 170, 40), format!("Not a level yet: {verdict}"));

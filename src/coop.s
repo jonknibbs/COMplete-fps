@@ -475,21 +475,21 @@ sum_list:
         .db 5
         .dw other               ; player 2: as swap_list, x .. blocked
         .db 10
-        .dw spx                 ; the map's sprites (not the slot after: the other player
-        .db 2 * MAX_SPRITES     ;   as each console draws it)
+        .dw spx                 ; the map's monsters (not the slot after: the other player
+        .db 2 * MAX_MONSTERS    ;   as each console draws it)
         .dw spy
-        .db 2 * MAX_SPRITES
+        .db 2 * MAX_MONSTERS
         .dw stype
-        .db MAX_SPRITES
-        .dw mhp                 ; the monsters' health and timers
-        .db 2 * MAX_SPRITES
+        .db MAX_MONSTERS
+        .dw mhp                 ; the monsters' health and timers, the things taken
+        .db 2 * MAX_MONSTERS + MAX_THINGS / 8
         .dw ndoors              ; the doors
         .db 1 + 3 * MAX_DOORS
         .dw level
         .db 1
         .dw 0
         .db 0
-        .if (mtime != mhp + MAX_SPRITES) | (locks != hp + 4)
+        .if (mtime != mhp + MAX_MONSTERS) | (taken != mtime + MAX_MONSTERS) | (locks != hp + 4)
         .error "sum_list: its ranges aren't as ram.s lays them out"
         .endif
         .if dwait != ndoors + 1 + 2 * MAX_DOORS
@@ -551,14 +551,14 @@ coop_next:
         mov level, r0
         jmp to_title
 
-; The view in co-op: the other player as a sprite after the map's (its type PLAYER_TYPE),
+; The view in co-op: the other player as a monster after the map's (its type PLAYER_TYPE),
 ; placed each frame; `coop_unplace` takes it off again for the game's own count. Uses r0-r3.
 coop_place:
         mov r0, coop
         cmp r0, #0
         br z, .no
         clr r2
-        mov r3, nspr
+        mov r3, nmon
         mov r0, #PLAYER_TYPE
         mov stype(rr2), r0
         sll r3
@@ -566,9 +566,9 @@ coop_place:
         movw spx(rr2), rr0
         movw rr0, OTHER_PY
         movw spy(rr2), rr0
-        mov r0, nspr
+        mov r0, nmon
         inc r0
-        mov nspr, r0
+        mov nmon, r0
         mov r0, #1              ; place it again
         mov spr_moved, r0
 .no:    ret
@@ -577,9 +577,17 @@ coop_unplace:
         mov r0, coop
         cmp r0, #0
         br z, .no
-        mov r0, nspr
+        mov r0, nmon
         dec r0
-        mov nspr, r0
+        mov nmon, r0
+        clr r2                  ; and its entry cleared: each console's other player differs,
+        mov r3, r0              ;   and the game's state (`checksum`) mustn't
+        clr r0
+        mov stype(rr2), r0
+        sll r3
+        movw rr0, #0
+        movw spx(rr2), rr0
+        movw spy(rr2), rr0
 .no:    ret
 
 ; A on the title's 2 PLAYERS row: with EXTRA RAM on, link (mode 3); off, it rattles. Uses

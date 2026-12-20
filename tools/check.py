@@ -118,15 +118,17 @@ def link_each(text: str, where: str) -> str:
 # and 2 PLAYERS, B 7 frames after A (so their numbers differ: B, the later, goes first);
 # then A turns right 30 frames, B walks north 60 (stopped by the sprite at 2, 12 after 30
 # steps: tools/model.py start 0280 0E80 C0 --walk 30). Each holds its pose, and the other's
-# as the other holds it; both still linked, playing. The open BIOS runs the game at once;
+# as the other holds it; both still linked, playing. A's angle is checked against B's copy,
+# and as turned most of 30 ticks (F0-FC): how many ticks of a held button fall inside the
+# steps depends on the frames' timing, which every change to the drawing moves. The open BIOS runs the game at once;
 # the console's (gc-cli's default ROM folder, not in this repo) needs the launch tap and
 # shows the title 1100 frames on. Their UART stubs differ (src/engine.s, link_irq).
 LINK_PRESS = ["20:down:3", "35:down:3", "50:down:3", "65:a:3", "80:a:3", "95:down:3", "110:a:3"]
 LINK_A = ["200:right:30"]
 LINK_B = ["200:up:60"]
 LINK_RUNS = {   # BIOS: (gc-cli's --roms, frames before the title, frames, A's pose, B's)
-    "open": (EMULATOR / "demo", 0, 400, "02800E80FC", "02800D48C0"),
-    "console": (None, 1100, 1500, "02800E80FC", "02800D48C0"),
+    "open": (EMULATOR / "demo", 0, 400, "02800E80", "02800D48C0"),
+    "console": (None, 1100, 1500, "02800E80", "02800D48C0"),
 }
 
 
@@ -170,6 +172,10 @@ def link_check() -> str | None:
                 got = ram[s][a:a + len(value) // 2].hex().upper()
                 if got != value:
                     bad.append(f"{bios} BIOS: {s.upper()} {label}={got} want {value}")
+        turn = ram["a"][address("pa", syms) - 0xE000]
+        held = ram["b"][address("other", syms) + 4 - 0xE000]
+        if turn != held or not 0xF0 <= turn <= 0xFC:
+            bad.append(f"{bios} BIOS: A pa={turn:02X}, B holds {held:02X}, want F0-FC")
     return ", ".join(bad) or None
 
 

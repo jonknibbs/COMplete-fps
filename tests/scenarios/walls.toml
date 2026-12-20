@@ -1,7 +1,7 @@
 # The wall types (tests/carts/walls.s): on the first level from (14.5, 13.5) facing west,
 # brick (type 1, texcols $00-), stone (3, $10-), wood (4, $18-) and the grate (5, $20-),
 # each with its light and dark sides (the dark through PEN_DARK), and the key (a pickup)
-# lying close. heights, texcols and sproj from tools/model.py start 0E80 0D80 80.
+# lying close. heights, texcols, sproj and sart from tools/model.py start 0E80 0D80 80.
 # (Hash blessed after looking, 2026-12-19: the stone block close in the middle, its joints
 # black, the dark brick wall on the left, the grate far on the right, the key in front.)
 description = "Wall types: brick, stone, wood and grate in one view"
@@ -13,5 +13,6 @@ frames = 21
 frame = 20
 ram = ["@heights=A1A0A09F9E9D9D9C9C9B9A999998989796959594943939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393908080808080808080808080808080808088D8D8E8E",
        "@texcols=0001010202030304040506070700010203030406071010101010101011111111111111111212121212121213131313131313141414141414141415151515151515161616161616161717171717171718191A1B1C1D1E1F18191A1B1C1D1E1F1820202123",
-       "@sproj=000000000000000000000000075E64000000000007363D0007363D0057075E00"]
+       "@sproj=075E640007363D0007363D0057075E0000000000000000000000000000000000",
+       "@sart=0E01020F00000000"]
 hash = "0E9CA74A"

@@ -177,9 +177,10 @@ render: mov r0, mode
 ; and type, its texel column) over the wall's rows, through the pen map PEN_DARK on the
 ; dark side. The ceiling and floor beyond both walls never change.
 ;
-; Then the sprites, far to near, over the columns redrawn this frame: a sprite that moved
-; on the view (its `sproj` record differs from the page's) first marks its old and new
-; columns not known, so they are redrawn whole. Changes r10-r15.
+; Then the sprites, far to near, over the columns redrawn this frame: a view slot whose
+; sprite moved or changed (its `sproj` and `sart` differ from its record, `sdrawn`) first
+; marks its old and new columns not known on both pages, so they are redrawn whole: the
+; other page, two frames behind, also had them marked the frame between. Changes r10-r15.
 draw:   movw rr12, #drawn0
         mov r0, back_page
         cmp r0, #0
@@ -188,49 +189,60 @@ draw:   movw rr12, #drawn0
 .page:  mov r0, dframe          ; this frame's mark for `fresh`
         inc r0
         mov dframe, r0
-        clr r10                 ; r10 = the sprite, rr14 = 4 * it
+        clr r10                 ; r10 = the slot, r11 = 5 * it, rr14 = 4 * it
+        clr r11
         movw rr14, #0
-.spr:   mov r0, nspr
-        cmp r10, r0
+.spr:   cmp r10, #VIEW_SLOTS
         jmp z, .walls
-        movw rr8, rr12          ; rr8 = the page's record of it
-        addw rr8, rr14
+        clr r8                  ; rr8 = its record (sdrawn)
+        mov r9, r11
         mov r0, sproj(rr14)
-        mov r1, 2 * RAYS(rr8)
+        mov r1, sdrawn(rr8)
         cmp r0, r1
         br nz, .moved
         mov r0, sproj + 1(rr14)
-        mov r1, 2 * RAYS + 1(rr8)
+        mov r1, sdrawn + 1(rr8)
         cmp r0, r1
         br nz, .moved
         mov r0, sproj + 2(rr14)
-        mov r1, 2 * RAYS + 2(rr8)
+        mov r1, sdrawn + 2(rr8)
         cmp r0, r1
         br nz, .moved
         mov r0, sproj + 3(rr14)
-        mov r1, 2 * RAYS + 3(rr8)
+        mov r1, sdrawn + 3(rr8)
         cmp r0, r1
-        br z, .same
-.moved: mov r0, 2 * RAYS(rr8)   ; where it was
+        br nz, .moved
+        clr r6
+        mov r7, r10
+        mov r0, sart(rr6)
+        mov r1, sdrawn + 4(rr8)
+        cmp r0, r1
+        jmp z, .same
+.moved: mov r0, sdrawn(rr8)     ; where it was
         cmp r0, #0
         br z, .now
-        mov r2, 2 * RAYS + 1(rr8)
-        mov r3, 2 * RAYS + 2(rr8)
-        call unknown
+        mov r2, sdrawn + 1(rr8)
+        mov r3, sdrawn + 2(rr8)
+        call unknown2
 .now:   mov r0, sproj(rr14)     ; where it is
-        mov 2 * RAYS(rr8), r0
+        mov sdrawn(rr8), r0
         cmp r0, #0
         br z, .rest
         mov r2, sproj + 1(rr14)
         mov r3, sproj + 2(rr14)
-        call unknown
+        call unknown2
 .rest:  mov r0, sproj + 1(rr14)
-        mov 2 * RAYS + 1(rr8), r0
+        mov sdrawn + 1(rr8), r0
         mov r0, sproj + 2(rr14)
-        mov 2 * RAYS + 2(rr8), r0
+        mov sdrawn + 2(rr8), r0
         mov r0, sproj + 3(rr14)
-        mov 2 * RAYS + 3(rr8), r0
+        mov sdrawn + 3(rr8), r0
+        clr r6
+        mov r7, r10
+        mov r0, sart(rr6)
+        mov sdrawn + 4(rr8), r0
 .same:  inc r10
+        add r11, #5
         add r15, #4
         jmp .spr
 .walls: clr r4                  ; the gun: its frame changed on this page? (rr4: the page)
@@ -404,6 +416,19 @@ fill_run:
         pop r0
         ret
 
+; Mark both pages' columns r2 to r3 - 1 not known (a slot's sprite moved or changed: each
+; page must redraw them, whichever drew it last). Uses r0, r2, rr4.
+unknown2:
+        pushw rr12
+        push r2
+        movw rr12, #drawn0
+        call unknown
+        pop r2
+        movw rr12, #drawn1
+        call unknown
+        popw rr12
+        ret
+
 ; Mark the page's (rr12) columns r2 to r3 - 1 not known. Uses r0, r2, rr4.
 unknown:
         clr r4
@@ -422,11 +447,10 @@ unknown:
 ; place j across it) see-through over the rows it covers. Changes r10-r15.
 sprites:
         movw rr14, #0           ; r15: the place in sorder
-.each:  mov r0, nspr
-        cmp r15, r0
+.each:  cmp r15, #VIEW_SLOTS
         br nz, .one
         ret
-.one:   mov r0, sorder(rr14)    ; the sprite: r0 = k
+.one:   mov r0, sorder(rr14)    ; the slot: r0 = k
         clr r2                  ; rr2 = 4k: its sproj
         mov r3, r0
         sll r3
@@ -442,9 +466,9 @@ sprites:
         mov r9, r1              ; r9 = the ray after the last
         mov r1, sproj + 3(rr2)
         mov r12, r1             ; r12 = j, the place across the sprite
-        mov r3, r0              ; its type
+        mov r3, r0              ; its art
         clr r2
-        mov r5, stype(rr2)
+        mov r5, sart(rr2)
         clr r4                  ; r13 = its strips' first image bank
         mov r1, spr_base - 1(rr4)
         mov r13, r1

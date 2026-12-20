@@ -1,13 +1,13 @@
 # Co-op's exit (src/coop.s, `coop_next`) on the release cart, linked as in coop-link, the other
 # console scripted; no monster seen (their wake masks 0). The other player turns east and walks
 # along row 14 to x $0D84, north over the key (13, 13) to y $0640 under the wall, west to x
-# $0580, north to y $037C, east to the locked door (11, 3): A unlocks it with the key (locks 0)
-# and it opens (checked while the other waits there). Three shots at monster 2, standing in the
+# $0580, north to y $037C, east to the locked door (11, 3): A unlocks it with the key (taken: thing 4, locks 0)
+# and it opens (checked while the other waits there). Three shots at monster 1, standing in the
 # room at (13, 3), kill it (kills 1, 9 rounds left). The other steps into the doorway and waits
 # there: past DOOR_WAIT the door stays open, trying again each tick (dwait 1), as it does for
 # this console's player. Then it walks east over the monster to the exit's wall and presses A.
 # After that step both players are at the second level's start, the halls (1.5, 2.5) facing
-# east, whole, with 12 rounds; its doors and sprites as the map has them, its door 4 locked,
+# east, whole, with 12 rounds; its doors, monsters and things as the map has them, its door 4 locked,
 # the key gone with the first level; still linked. The steps go on to the last of the other's
 # events ($518).
 description = "Co-op: one player at the exit takes both on to the next level"
@@ -17,13 +17,13 @@ press = ["20:down:3", "35:down:3", "50:down:3", "65:a:3", "80:a:3", "95:down:3",
 link_send = ["130:A501", "150:5A01"]
 link_each = ["170:S080008*32", "S010008*235", "S040008*32", "S010008*180", "S040008*32",
              "S010008*171", "S080008*32", "S010008*59", "S080008*32", "S010008*120", "S800008",
-             "S000008*60", "S100002", "S000008", "S100002", "S000008", "S100002", "S010008*10",
+             "S000008*60", "S100001", "S000008", "S100001", "S000008", "S100001", "S010008*10",
              "S000008*200", "S010008*80", "S800008", "S000008*20"]
 
 [[check]]
 frame = 1150
-ram = ["@other=0AB4037C00280C00", "@keys=01", "@stype+7=00", "@locks=00", "@dopen=FF",
-       "@dmove=02", "@level=00", "@mhp+2=03"]
+ram = ["@other=0AB4037C00280C00", "@keys=01", "@taken=10", "@locks=00", "@dopen=FF",
+       "@dmove=02", "@level=00", "@mhp+1=03"]
 
 [[check]]
 frame = 1360
@@ -34,4 +34,4 @@ ram = ["@other=0B2C037C00280900", "@dopen=FF", "@dmove=02", "@dwait=01", "@kills
 frame = 1550
 ram = ["@mode=00", "@coop=01", "@link_st=03", "@level=01", "@step=18", "@next_lvl=00",
        "@px=01800280", "@pa=00", "@hp=28", "@ammo=0C", "@other=0180028000280C00",
-       "@ndoors=06", "@nspr=08", "@locks=10", "@keys=00", "@kills=01"]
+       "@ndoors=06", "@nmon=03", "@locks=10", "@keys=00", "@kills=01"]

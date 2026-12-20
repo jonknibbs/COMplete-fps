@@ -778,55 +778,69 @@ tables, `editor/rules.txt`), then reads the rules and art again. "Build the cart
 does. `cargo test` (12): art and shades read and written back, the list's order, the pen 0
 and shade rules, and a wall made a shade and back keeping its picture through undo.
 
-## More things a map (planned)
+## More things a map (done)
 
-A map holds at most 8 sprites, monsters and pickups together (`MAX_SPRITES`), and not for
-the art's sake: each one takes 22 bytes of RAM (`spx`, `spy`, `stype`, `mhp`, `mtime`,
-`sproj`, `sdepth`, `sorder` and its parts of `drawn0` and `drawn1`), 176 in all, with 5
-bytes free. Most of it needn't be by thing: scenery never changes, a pickup only goes, and
-only the things on the view need drawing state. So scenery and pickups stay in the map (in
-the cart), monsters keep their RAM, and the drawing state goes to 8 view slots: the 8
-nearest things seen.
+A map held at most 8 sprites, monsters and pickups together, and not for the art's sake:
+each took 22 bytes of RAM (`spx`, `spy`, `stype`, `mhp`, `mtime`, `sproj`, `sdepth`,
+`sorder` and its parts of `drawn0` and `drawn1`), and co-op had left none free. Scenery
+never changes, a pickup only goes, and only the things on the view need drawing state. So
+now a map has two lists: its monsters (`MAX_MONSTERS`, 8, in RAM as before) and its things,
+scenery and pickups (`MAX_THINGS`, 32, in the map, in the cart: `MAP_THINGS`, a bit each
+in `taken`); and the drawing state is by view slot (`VIEW_SLOTS`, 8): the nearest seen.
 
-| | Now | Planned |
+| | Before | Now |
 |---|---|---|
-| By thing: `spx`, `spy`, `stype`, `mhp`, `mtime` | 8 x 7 = 56 | monsters only, and `mslot`: 8 x 8 = 64 |
-| `sproj`, `sdepth`, `sorder` | 8 x 7 = 56 | by slot, and its art: 8 x 8 = 64 |
-| The pages' sprite records | 8 x 8 = 64 | one record by slot (`sproj` and art): 8 x 5 = 40 |
-| Pickups taken | | a bit each, up to 32: 4 |
-| **All** | **176** | **172** (9 bytes free) |
+| By monster: `spx`, `spy`, `stype` (9: the partner after them in co-op), `mhp`, `mtime` (8) | by sprite: 61 | 61, and `mslot` (9): 70 |
+| By slot: `sproj`, `sart`, `sdepth`, `sorder` | by sprite: 63 | 64 |
+| The drawn sprites' records | by page: 72 | by slot (`sdrawn`, `sproj` and `sart`): 40 |
+| Things taken | | 4 |
+| Scratch (`project`'s: the sprite being placed, slots filled) | | 5 more, 1 net |
+| **RAM free** | **0** | **17** |
 
-- **Maps:** two lists after `MAP_START`, in place of `MAP_SPRITES` (room for 8 only): the
-  monsters (`MAX_MONSTERS`, 8) and the things, scenery and pickups (`MAX_THINGS`, 32 to
-  start with), x and y cells and type each. `editor/rules.txt` gets both limits in place of
-  `max_sprites`; the editor counts each ("Monsters: n of 8. Things: n of 32.").
-- **Projection** (`project`): the monsters (RAM), then the things (the map; a pickup taken
-  passed over), each placed as now; the 8 nearest seen kept, the farthest kept giving way
-  when the slots are full. Each slot's `sproj`, depth and art, each monster's `mslot` (its
-  slot, $FF: not shown), then `sorder` over the slots as now.
-- **Drawing:** one record by slot, `sproj` and the art, instead of one by page: a slot that
-  changed marks its old and new columns not known on both pages. The other page still gets
-  every column it needs (it is two frames behind: the frame between marked its old place),
-  and a few more, only on the frame something changed. The art in the record also redraws a
-  monster that changes frame without moving (striking while the player stands still): its
-  `sproj` alone doesn't change, which looks like a bug now (check it first).
-- **Monsters:** `sees` and B's shot find a monster's place on the view by `mslot` instead
-  of `sproj` by its number; the rest is as it is. A far monster with no slot isn't seen, so
-  it doesn't wake by sight until it is among the 8 nearest.
-- **Pickups:** walked over from the map's list, taken by its bit (not `stype` 0);
-  `restart` clears the bits.
-- **Model:** `tools/model.py` chooses the slots the same way; the `sprites`, `occlude`,
-  `redraw`, `pickup*`, `monster*`, `brute` and `key` scenarios' bytes come from it again.
+- **Maps:** the monsters after the walking cells (`MAP_MONS`), the things after the start
+  (`MAP_THINGS`): x, y cells and type each, in reading order. `editor/rules.txt` has
+  `max_monsters` and `max_things` for `max_sprites`; the editor counts each ("Monsters: n
+  of 8. Things: n of 32.").
+- **Projection** (`project`, `place`): the monsters (and in co-op the other player after
+  them), then the things not taken, each placed as before; one seen takes the next free
+  slot or, the slots full, the farthest's (the first of equal depths) when it is nearer, a
+  monster it pushes out losing its `mslot`. Then `sorder` over the slots (an empty one depth
+  0). A thing behind the player for the quadrant (both of depth's terms negative) is passed
+  over with no multiply.
+- **Drawing:** one record by slot, `sproj` and the art: a slot that changed marks its old
+  and new columns not known on both pages (`unknown2`). The art in the record fixes a bug
+  found first: a monster striking while standing still (its art changing, its place not)
+  wasn't redrawn; the committed build before showed it walking (`monster` at 294).
+- **Monsters:** `sees` and `aim` find a monster on the view by its `mslot`; a monster with
+  no slot isn't seen, so it doesn't wake by sight until it is among the 8 nearest
+  (`crowd`). In co-op, `coop_unplace` clears the partner's entry again: each console's
+  partner differs, and the checksum (src/coop.s) covers the monsters' arrays whole.
+- **Pickups:** walked over from the map's list (scenery passed over by its type first),
+  taken by its bit (`bit_of`, a mask table); `restart` clears the bits.
+- **Model:** `tools/model.py` places and chooses the slots the same way (`project`,
+  `place_one`, `--taken`), printing `sproj`, `sart`, `sorder` and `mslot`.
 
-**Risks:** `project` now visits every thing in the map whenever the player moves or turns,
-four multiplies each: profile a map of 32 barrels early (`MAX_THINGS` comes from what it
-costs). If it costs too much, a thing whose offsets are both behind the player for the
-view's quadrant can be passed over with no multiply. More than 8 things on the view at once
-lose the farthest; another slot costs 13 bytes.
+**Cost** (`gc-cli profile`, 2026-12-20): turning and walking on the first level drew 185
+frames in 300 as before; a monster walking (`monster.s`) 216 in 240 where 220, a door and
+a monster (`lobby-door.s`) 322 in 380 where 326 (a slot's change marks both pages: a few
+more columns). The yard (`maps/yard.txt`: 32 things in rows, all ahead) is the worst: about
+14 frames a second walking up it, 4 vblanks a frame, ticks past MAX_CATCH_UP dropped. Of a
+frame there the cast is a third (the yard is open: long rays), drawing the 8 slots a sixth,
+and `place` 33 times about 57,000 cycles: some 43,000 more than a map of 8 things, half a
+frame. The levels hold 8 things or fewer, as before.
 
-**Tests to add:** a map with about 30 barrels (placed against the model), more than 8
-on the view (the farthest left out), and a monster changing frame while it stands still
-(redrawn).
+**Tests:** `crowd` (the yard: more than 8 things on the view, the 8 nearest in the slots as
+the model places them, a far monster pushed out of the slots and asleep though in plain
+view, then walked up to: slot 0, seen, awake; and a picture, blessed after looking);
+`monster` at 294 (the strike redrawn, a picture); the 25 scenarios that read the sprites'
+RAM moved to the new layout, their bytes from the model again (`sproj`, `sart`, `sorder`,
+`mslot`, the monsters' arrays, `taken`). Each new rule was tried broken (6 ways: dropping in
+place of pushing out the farthest, a pushed-out monster keeping its slot, a change marked on
+one page, the art left out of the record, taken things placed, the wrong quadrant culled)
+and fails a check. A few scenarios checked at frames the loop now reaches a tick earlier or
+later (`monster` 293, `monster-reopens` 310, `pickup` 203): checked a frame on, on the
+model's path. `coop-two` now checks the turn as both consoles hold it, F0-FC: how many ticks
+of a held button the steps take moves with every change to the drawing.
 
 ## EXTRA RAM (done)
 

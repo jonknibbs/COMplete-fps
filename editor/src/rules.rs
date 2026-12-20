@@ -23,7 +23,9 @@ pub struct Rules {
     pub pickups: String,
     /// The art for each monster and pickup letter, in that order (art/<name>.txt).
     pub art: Vec<String>,
-    pub max_sprites: usize,
+    pub max_monsters: usize,
+    /// Things: sprites (scenery) and pickups.
+    pub max_things: usize,
     pub max_doors: usize,
     /// (map, tune, name on the title)
     pub levels: Vec<(String, String, String)>,
@@ -42,7 +44,8 @@ impl Rules {
             monsters: String::new(),
             pickups: String::new(),
             art: vec![],
-            max_sprites: 0,
+            max_monsters: 0,
+            max_things: 0,
             max_doors: 0,
             levels: vec![],
             tunes: vec![],
@@ -60,7 +63,8 @@ impl Rules {
                 "monsters" => r.monsters = rest.to_string(),
                 "pickups" => r.pickups = rest.to_string(),
                 "art" => r.art = rest.split_whitespace().map(String::from).collect(),
-                "max_sprites" => r.max_sprites = num()?,
+                "max_monsters" => r.max_monsters = num()?,
+                "max_things" => r.max_things = num()?,
                 "max_doors" => r.max_doors = num()?,
                 "level" => {
                     let mut p = rest.splitn(3, ' ');
@@ -86,7 +90,9 @@ impl Rules {
 #[derive(Debug)]
 pub struct Map {
     pub cells: Vec<u32>,
-    pub sprites: usize,
+    pub monsters: usize,
+    /// Sprites (scenery) and pickups.
+    pub things: usize,
     pub doors: usize,
     pub start: Option<(usize, usize, u8)>,
 }
@@ -111,7 +117,8 @@ pub fn parse_map(name: &str, text: &str, r: &Rules) -> Result<Map, String> {
         return Err(format!("{name}: want 16 rows of 16 cells"));
     }
     let sprite_types = r.sprites.chars().count() as u32;
-    let (mut cells, mut doors, mut sprites, mut start) = (vec![], vec![], 0, None);
+    let (mut cells, mut doors, mut start) = (vec![], vec![], None);
+    let (mut monsters, mut things) = (0, 0);
     for (y, row) in rows.iter().enumerate() {
         for (x, &ch) in row.iter().enumerate() {
             let at = format!("{name}:{}", y + 1);
@@ -121,10 +128,13 @@ pub fn parse_map(name: &str, text: &str, r: &Rules) -> Result<Map, String> {
                 if t > sprite_types {
                     return Err(format!("{at}: sprite type {t} has no art/sprite{t}.txt"));
                 }
-                sprites += 1;
+                things += 1;
                 0
-            } else if r.monsters.contains(ch) || r.pickups.contains(ch) {
-                sprites += 1;
+            } else if r.monsters.contains(ch) {
+                monsters += 1;
+                0
+            } else if r.pickups.contains(ch) {
+                things += 1;
                 0
             } else if ch == 'D' || ch == 'L' {
                 if border {
@@ -157,8 +167,11 @@ pub fn parse_map(name: &str, text: &str, r: &Rules) -> Result<Map, String> {
             cells.push(v);
         }
     }
-    if sprites > r.max_sprites {
-        return Err(format!("{name}: {sprites} sprites, at most {}", r.max_sprites));
+    if monsters > r.max_monsters {
+        return Err(format!("{name}: {monsters} monsters, at most {}", r.max_monsters));
+    }
+    if things > r.max_things {
+        return Err(format!("{name}: {things} things (sprites and pickups), at most {}", r.max_things));
     }
     if doors.len() > r.max_doors {
         return Err(format!("{name}: {} doors, at most {}", doors.len(), r.max_doors));
@@ -169,7 +182,7 @@ pub fn parse_map(name: &str, text: &str, r: &Rules) -> Result<Map, String> {
             return Err(format!("{name}:{}: a door needs walls on two opposite sides", i / 16 + 1));
         }
     }
-    Ok(Map { cells, sprites, doors: doors.len(), start })
+    Ok(Map { cells, monsters, things, doors: doors.len(), start })
 }
 
 /// The first rule a map breaks, or that it can't be a level, or "ok" (what tools/tables.py's

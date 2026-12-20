@@ -13,10 +13,11 @@ string (a scenario's `ram = ["@heights=...", "@texcols=..."]`). A `heights` byte
 half-height in pixels (bits 0-6) and the shade (bit 7: the ray hit a y-side, a wall face
 running east-west); a `texcols` byte the texel column (bits 0-2) and the wall's type less 1
 (bits 3-6). The steps follow `cast` in src/cast.s line by line, odd rays between two that
-hit the same face averaged as `store` does. A map with sprites adds
-their `sproj` bytes and `sorder` (`project` in src/sprites.s). --chase N wakes every monster
-and walks it N ticks at the standing player (`monster` in src/monsters.s), then prints each
-sprite's x and y (`spx`, `spy`) and the tick each monster stopped, and places them there.
+hit the same face averaged as `store` does. A map with monsters or things adds the view's
+slots (`project` in src/sprites.s): `sproj`, `sart`, `sorder` and the monsters' `mslot`
+(--taken HEX: the things taken, bit n thing n). --chase N wakes every monster and walks it N
+ticks at the standing player (`monster` in src/monsters.s), then prints each monster's x and
+y (`spx`, `spy`) and the tick each stopped, and places them there.
 """
 
 import sys
@@ -138,53 +139,88 @@ def neg(v: int, sign: int) -> int:
 
 
 def placed(sprites: list[tuple[int, int, int]]) -> list[tuple[int, int, int]]:
-    """A map's sprites (x, y cells, type) where `sprites_init` stands them: x and y 8.8, at
-    their cells' centres."""
+    """A map's monsters or things (x, y cells, type) where they stand: x and y 8.8, at their
+    cells' centres."""
     return [((x << 8) | 0x80, (y << 8) | 0x80, t) for x, y, t in sprites]
 
 
-def project(sprites: list[tuple[int, int, int]], px: int, py: int, pa: int
-            ) -> tuple[list[int], list[int]]:
-    """`project` in src/sprites.s: each sprite's (x, y 8.8, type) `sproj` bytes (half-height,
-    first ray, ray after the last, first ray's place in it; all 0 when not seen) and
-    `sorder`. A sprite of type 0 (a pickup taken) is not seen."""
+def place_one(x: int, y: int, px: int, py: int, pa: int) -> tuple[list[int], int] | None:
+    """`place` in src/sprites.s: one sprite at (x, y 8.8) for the pose: its `sproj` bytes
+    (half-height, first ray, ray after the last, first ray's place in it) and its depth, or
+    None when not seen."""
     r, q = (pa * 8) & 511, pa >> 6
     smag, cmag = SIN[r], SIN[512 - r]
     if q & 1:
         smag, cmag = cmag, smag
     dsg, lsg = [0, 1, 3, 2][q], [1, 3, 2, 0][q]
-    proj, depths = [], []
-    for x, y, kind in sprites:
-        dx, dy = signed(x - px), signed(y - py)
-        sgn = (dx < 0) | (dy < 0) << 1
-        ax, ay = abs(dx), abs(dy)
+    dx, dy = signed(x - px), signed(y - py)
+    sgn = (dx < 0) | (dy < 0) << 1
+    ax, ay = abs(dx), abs(dy)
 
-        def terms(signs: int, xm: int, ym: int) -> int:
-            return (neg(frac(ax, xm), signs & 1) + neg(frac(ay, ym), signs & 2)) & 0xFFFF
+    def terms(signs: int, xm: int, ym: int) -> int:
+        return (neg(frac(ax, xm), signs & 1) + neg(frac(ay, ym), signs & 2)) & 0xFFFF
 
-        depth = terms(sgn ^ dsg, cmag, smag)
-        seen = None
-        if kind and not depth & 0x8000 and T.MIN_DEPTH <= depth < 0x4000:
-            lat = terms(sgn ^ lsg, smag, cmag)
-            lneg, lm = bool(lat & 0x8000), (-lat & 0xFFFF if lat & 0x8000 else lat)
-            h, sc = T.hh_of(depth), T.scale_of(depth)
-            xoff = ((lm >> 8) * (sc >> 8) << 8) + (lm >> 8) * (sc & 0xFF) \
-                + (lm & 0xFF) * (sc >> 8) + (((lm & 0xFF) * (sc & 0xFF)) >> 8)
-            if (lm >> 8) * (sc >> 8) < 0x74 and xoff < 0x7400:
-                xr = (xoff + 0x80) >> 8
-                left = T.RAYS // 2 + (-xr if lneg else xr) - (h >> 1)
-                x0, x1 = max(left, 0), min(left + h, T.RAYS)
-                if x1 > 0 and x0 < x1:
-                    seen = [h, x0, x1, x0 - left]
-        proj += seen or [0, 0, 0, 0]
-        depths.append(depth if seen else 0)
+    depth = terms(sgn ^ dsg, cmag, smag)
+    if depth & 0x8000 or not T.MIN_DEPTH <= depth < 0x4000:
+        return None
+    lat = terms(sgn ^ lsg, smag, cmag)
+    lneg, lm = bool(lat & 0x8000), (-lat & 0xFFFF if lat & 0x8000 else lat)
+    h, sc = T.hh_of(depth), T.scale_of(depth)
+    xoff = ((lm >> 8) * (sc >> 8) << 8) + (lm >> 8) * (sc & 0xFF) \
+        + (lm & 0xFF) * (sc >> 8) + (((lm & 0xFF) * (sc & 0xFF)) >> 8)
+    if (lm >> 8) * (sc >> 8) >= 0x74 or xoff >= 0x7400:
+        return None
+    xr = (xoff + 0x80) >> 8
+    left = T.RAYS // 2 + (-xr if lneg else xr) - (h >> 1)
+    x0, x1 = max(left, 0), min(left + h, T.RAYS)
+    if x1 <= 0 or x0 >= x1:
+        return None
+    return [h, x0, x1, x0 - left], depth
+
+
+class Placed:
+    """What `project` leaves: the view's slots' `sproj` bytes, `sart` and depths, `sorder`,
+    and each monster's slot (`mslot`, 0xFF: not on the view)."""
+
+    def __init__(self, proj: list[int], art: list[int], depth: list[int], order: list[int],
+                 mslot: list[int]):
+        self.proj, self.art, self.depth, self.order, self.mslot = proj, art, depth, order, mslot
+
+
+def project(monsters: list[tuple[int, int, int]], things: list[tuple[int, int, int]],
+            px: int, py: int, pa: int, taken: int = 0) -> Placed:
+    """`project` in src/sprites.s: the monsters (x, y 8.8, type), then the things not taken
+    (bit n of `taken`, thing n), each seen into the next free slot of VIEW_SLOTS or, all
+    full, in place of the farthest (the first of equal depths) when nearer; then `sorder`,
+    the slots far to near (an empty slot depth 0, equal depths in slot order)."""
+    n = T.VIEW_SLOTS
+    proj, art, depth = [0] * (4 * n), [0] * n, [0] * n
+    mslot = [0xFF] * (T.MAX_MONSTERS + 1)
+    fill = 0
+    cands = [(x, y, t, k) for k, (x, y, t) in enumerate(monsters)]
+    cands += [(x, y, t, None) for k, (x, y, t) in enumerate(things) if not taken >> k & 1]
+    for x, y, t, mon in cands:
+        got = place_one(x, y, px, py, pa)
+        if not got:
+            continue
+        sp, d = got
+        if fill < n:
+            s, fill = fill, fill + 1
+        else:
+            s = max(range(n), key=lambda j: (depth[j], -j))
+            if d >= depth[s]:
+                continue
+            mslot = [0xFF if v == s else v for v in mslot]
+        proj[4 * s:4 * s + 4], art[s], depth[s] = sp, t, d
+        if mon is not None:
+            mslot[mon] = s
     order: list[int] = []
-    for k in range(len(sprites)):
+    for k in range(n):
         j = len(order)
-        while j and depths[order[j - 1]] < depths[k]:
+        while j and depth[order[j - 1]] < depth[k]:
             j -= 1
         order.insert(j, k)
-    return proj, order
+    return Placed(proj, art, depth, order, mslot)
 
 
 def door(v: int, f: int, dopen: list[int] | None) -> tuple[int, int]:
@@ -308,7 +344,7 @@ def view(heights: list[int], rows: int = 20) -> str:
 
 def main() -> int:
     args = [a for a in sys.argv[1:] if not a.startswith("-")]
-    for opt in ("--walk", "--doors", "--chase"):
+    for opt in ("--walk", "--doors", "--chase", "--taken"):
         if opt in sys.argv:
             args.remove(sys.argv[sys.argv.index(opt) + 1])
     if len(args) != 4:
@@ -328,10 +364,12 @@ def main() -> int:
         a = (pa + 128) & 0xFF if "--back" in sys.argv else pa
         for _ in range(ticks):
             px, py = walk(maps[name].solid, px, py, a, dopen)
-    sprites = placed(maps[name].sprites)
+    sprites = placed(maps[name].monsters)
+    things = placed(maps[name].things)
+    taken = int(sys.argv[sys.argv.index("--taken") + 1], 16) if "--taken" in sys.argv else 0
     if "--chase" in sys.argv:
         ticks = int(sys.argv[sys.argv.index("--chase") + 1])
-        mons = [k for k, s in enumerate(sprites) if kind_of(s[2]) is not None]
+        mons = list(range(len(sprites)))
         stopped = {k: None for k in mons}
         for tick in range(1, ticks + 1):
             for k in mons:      # in the list's order, each seeing the others as moved
@@ -348,13 +386,15 @@ def main() -> int:
               "spy=" + "".join(f"{y:04X}" for _, y, _ in sprites),
               "stopped=" + ",".join(f"{stopped[k]}" for k in mons))
     hs, ts = cast(maps[name].cells, px, py, pa, dopen)
-    proj, order = project(sprites, px, py, pa)
+    v = project(sprites, things, px, py, pa, taken)
     print(f"px={px:04X} py={py:04X} pa={pa:02X}")
     print("".join(f"{h:02X}" for h in hs))
     print("".join(f"{t:02X}" for t in ts))
-    if maps[name].sprites:
-        print("".join(f"{b:02X}" for b in proj))
-        print("".join(f"{k:02X}" for k in order))
+    if sprites or things:
+        print("sproj=" + "".join(f"{b:02X}" for b in v.proj))
+        print("sart=" + "".join(f"{b:02X}" for b in v.art))
+        print("sorder=" + "".join(f"{k:02X}" for k in v.order))
+        print("mslot=" + "".join(f"{k:02X}" for k in v.mslot[:len(sprites)]))
     if "--view" in sys.argv:
         print(view(hs))
     return 0

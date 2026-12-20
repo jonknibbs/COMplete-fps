@@ -1,4 +1,4 @@
-; Monsters: a map's 'M's, sprites (src/sprites.s) that walk. A monster stands until the
+; Monsters: a map's 'M's and 'N's, sprites (src/sprites.s) that walk. One stands until the
 ; player sees it (its middle ray drawn over the wall: `sees`) or shoots it; then it walks
 ; at the player, MON_STEP a tick on each axis, sliding along walls as the player does
 ; (RADIUS from them; a door stops it until all the way open), never within MON_REACH of the
@@ -9,8 +9,9 @@
 ; at 0 lies dead (MON_DEAD: no longer solid). A shot takes a round (src/pickups.s has more).
 ; tools/model.py has the same steps.
 ;
-; By sprite k: spx, spy (8.8, where it stands), stype (its art), mhp (bits 0-6: health, 0
-; for a still sprite or a dead monster; bit 7: awake) and mtime (ticks to its next blow).
+; By monster k (the map's list, MAP_MONS): spx, spy (8.8, where it stands), stype (its art),
+; mhp (bits 0-6: health, 0 dead; bit 7: awake), mtime (ticks to its next blow), and mslot
+; (its view slot, src/sprites.s: $FF when not on the view).
 
 ; |rr6|, a signed word.
         .macro abs6
@@ -44,47 +45,52 @@ restart:
         br nz, .still
         movw rr0, #$FFFF        ; cast again
         movw cast_x, rr0
-; Every sprite where the map puts it, as its list says (x and y cells, type): at its cell's
-; centre, a monster asleep with MON_HP; and none placed on the view yet (sproj 0).
+; Every monster where the map puts it, as its list says (x and y cells, type): at its cell's
+; centre, asleep with its kind's health; the things not taken; and nothing on the view yet.
 sprites_init:
-        mov r0, GAME_MAP + MAP_SPRITES
-        mov nspr, r0
+        mov r0, GAME_MAP + MAP_MONS
+        mov nmon, r0
         clr r2                  ; rr2 = 3k: its entry in the list
         clr r3
         clr r4                  ; rr4 = 2k
         clr r5
         clr r6                  ; rr6 = k
         clr r7
-.each:  mov r0, nspr
+.each:  mov r0, nmon
         cmp r7, r0
-        br z, .proj
-        mov r0, GAME_MAP + MAP_SPRITES + 1(rr2)
+        br z, .view
+        mov r0, GAME_MAP + MAP_MONS + 1(rr2)
         mov r1, #$80
         movw spx(rr4), rr0
-        mov r0, GAME_MAP + MAP_SPRITES + 2(rr2)
+        mov r0, GAME_MAP + MAP_MONS + 2(rr2)
         movw spy(rr4), rr0
-        mov r0, GAME_MAP + MAP_SPRITES + 3(rr2)
+        mov r0, GAME_MAP + MAP_MONS + 3(rr2)
         mov stype(rr6), r0
-        clr r1                  ; a monster (a kind's first frame): its kind's health
-        cmp r0, #MON_TYPE
-        br c, .hp
-        cmp r0, #MON_TYPE + MON_FRAMES * MON_KIND_N
-        br nc, .hp
-        mov r1, #MK_HP
+        mov r1, #MK_HP          ; its kind's health
         call stat_of
-        mov r1, r0
-.hp:    mov mhp(rr6), r1
+        mov mhp(rr6), r0
         mov r1, #MON_WINDUP
         mov mtime(rr6), r1
         add r3, #3
         add r5, #2
         inc r7
         br .each
-.proj:  movw rr0, #sproj
+.view:  movw rr0, #sproj        ; nothing on the view
         clr r2
 .clr:   mov (rr0)+, r2
-        cmpw rr0, #sproj + 4 * SPR_SLOTS
+        cmpw rr0, #sproj + 4 * VIEW_SLOTS
         br nz, .clr
+        movw rr0, #taken        ; no thing taken
+.untake:
+        mov (rr0)+, r2
+        cmpw rr0, #taken + MAX_THINGS / 8
+        br nz, .untake
+        movw rr0, #mslot        ; no monster on the view
+        mov r2, #$FF
+.noslot:
+        mov (rr0)+, r2
+        cmpw rr0, #mslot + MON_SLOTS
+        br nz, .noslot
         mov r0, #1              ; place them
         mov spr_moved, r0
         ret
@@ -108,7 +114,7 @@ events: pushw rr14
         mov ev_wake, r0
         movw rr14, #0           ; rr14 = k
         mov r8, #1              ; r8: bit k
-.k:     mov r0, nspr
+.k:     mov r0, nmon
         cmp r15, r0
         br z, .aim
         mov r0, mhp(rr14)
@@ -139,7 +145,7 @@ monsters:
         clr r15
         clr r12                 ; rr12 = 2k
         clr r13
-.each:  mov r0, nspr
+.each:  mov r0, nmon
         cmp r15, r0
         br z, .done
         call mon_one            ; (in co-op, at the nearer player: src/coop.s)
@@ -334,14 +340,16 @@ stat_of:
         .error "stat_of finds a kind as (type - MON_TYPE) & $FC, 4 bytes a kind"
         .endif
 
-; Z clear when the player sees monster k (rr14): it is on the view (sproj), and at its
+; Z clear when the player sees monster k (rr14): it is on the view (mslot, sproj), and at its
 ; middle ray the wall is further (shorter) than it. As the last frame placed it. Uses
 ; r0-r7.
-sees:   clr r4                  ; rr4 = 4k
-        mov r5, r15
+sees:   mov r5, mslot(rr14)     ; its view slot ($FF: not on the view)
+        cmp r5, #$FF
+        br z, .done             ; (Z set: hidden)
+        clr r4                  ; rr4 = 4 * its slot
         sll r5
         sll r5
-        mov r0, sproj(rr4)      ; its half-height (0: not on the view)
+        mov r0, sproj(rr4)      ; its half-height
         cmp r0, #0
         br z, .done
         mov r1, sproj + 1(rr4)  ; its middle ray: (first + after) / 2
@@ -376,7 +384,7 @@ crowded:
         clr r9
         clr r4                  ; rr4 = 2j
         clr r5
-.j:     mov r6, nspr
+.j:     mov r6, nmon
         cmp r9, r6
         br z, .no
         cmp r9, r15
@@ -419,7 +427,7 @@ mon_in: clr r2                  ; rr2 = k
         clr r3
         clr r4                  ; rr4 = 2k
         clr r5
-.k:     mov r0, nspr
+.k:     mov r0, nmon
         cmp r3, r0
         br z, .no
         mov r0, mhp(rr2)
@@ -495,14 +503,18 @@ aim:    mov r6, heights + RAYS / 2
         mov r7, #$FF            ; r7: its monster ($FF: none)
         clr r2                  ; rr2 = k
         clr r3
-        clr r4                  ; rr4 = 4k
-        clr r5
-.k:     mov r0, nspr
+.k:     mov r0, nmon
         cmp r3, r0
         br z, .hit
         mov r0, mhp(rr2)
         and r0, #$7F
         br z, .next
+        mov r5, mslot(rr2)      ; on the view: rr4 = 4 * its slot
+        cmp r5, #$FF
+        br z, .next
+        clr r4
+        sll r5
+        sll r5
         mov r0, sproj + 1(rr4)  ; its first ray at the middle or left of it
         cmp r0, #RAYS / 2 + 1
         br nc, .next
@@ -515,6 +527,5 @@ aim:    mov r6, heights + RAYS / 2
         mov r6, r0
         mov r7, r3
 .next:  inc r3
-        add r5, #4
         br .k
 .hit:   ret

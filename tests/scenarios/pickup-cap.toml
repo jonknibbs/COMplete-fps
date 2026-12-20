@@ -1,6 +1,6 @@
 # A health pack heals no further than HP_MAX (tests/carts/monster.s, the lair): struck
 # down to $1C (28), the player turns south and walks over the pack: 28 + 15 is more than
-# 40, so hp is $28 (40), and the pack is taken (type 0).
+# 40, so hp is $28 (40), and the pack is taken (`taken` bit 0).
 description = "Pickups: a health pack heals up to HP_MAX, no more"
 source = "tests/carts/monster.s"
 open_bios = true
@@ -9,8 +9,8 @@ press = ["255:right:33", "295:up:90"]
 
 [[check]]
 frame = 294
-ram = ["@pa=42", "@hp=1C", "@stype=05070D0E"]
+ram = ["@pa=42", "@hp=1C", "@stype=0507", "@taken=00"]
 
 [[check]]
 frame = 400
-ram = ["@hp=28", "@stype=0506000E"]
+ram = ["@hp=28", "@stype=0506", "@taken=01"]

@@ -1,0 +1,33 @@
+# More things than the view has slots (tests/carts/crowd.s: the yard map, 32 things, the
+# most a map holds, and a monster at its far end). From the start, facing north up the
+# aisle, more than VIEW_SLOTS (8) things are on the view: the 8 nearest keep the slots
+# (sproj, sart, sorder as tools/model.py yard 0780 0E80 C0 places them). The monster, placed
+# first, gives way to nearer things (mslot $FF): with no slot it isn't seen, and it sleeps
+# though nothing hides it. Then Up for 150 frames. The yard is slow to draw (about 4
+# vblanks a frame, all its things in view), so the loop drops ticks beyond MAX_CATCH_UP: the
+# walk is checked on the model's path, not by the frames held. At 180, 113 ticks walked (py
+# $0934: tools/model.py yard 0780 0E80 C0 --walk 113), the monster still has no slot and
+# sleeps; from tick 131 it has slot 0, is seen and wakes (mhp $83), and the walk ends 145
+# ticks on (py $07B4: --walk 145).
+# (Hash blessed after looking, 2026-12-20, at 50: a barrel near on the left and a lamp near
+# on the right, smaller barrels and lamps behind them down the rows; the farthest rows, past
+# the 8 nearest, not drawn.)
+description = "View slots: the 8 nearest things seen; a monster with no slot isn't seen"
+source = "tests/carts/crowd.s"
+open_bios = true
+frames = 215
+press = ["60:up:150"]
+
+[[check]]
+frame = 50
+ram = ["@nmon=01", "@sproj=1D0724001D415E001100070A11192A00113B4C000C0713000C202C00115E6400",
+       "@sart=0102010201020102", "@sorder=0506020304070001", "@mslot=FF", "@mhp=03"]
+hash = "3BBF8BC4"
+
+[[check]]
+frame = 180
+ram = ["@py=0934", "@mslot=FF", "@mhp=03"]
+
+[[check]]
+frame = 215
+ram = ["@py=07B4", "@mslot=00", "@mhp=83"]

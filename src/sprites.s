@@ -1,8 +1,9 @@
-; Sprites: things standing in a cell (a barrel, a lamp) drawn as flat pictures that always
-; face the player, a cell wide and tall like a wall. `project` places each across the view
-; once a pose (after the rays); `draw` in src/view.s copies their columns over the walls,
-; far to near, where the wall behind is further than the sprite. tools/model.py is the
-; same maths in Python: change both.
+; Sprites: monsters and things standing in a cell (a barrel, a lamp, a pickup) drawn as
+; flat pictures that always face the player, a cell wide and tall like a wall. `project`
+; places each across the view once a pose (after the rays), keeping the VIEW_SLOTS nearest
+; seen in the view's slots; `draw` in src/view.s copies their columns over the walls, far
+; to near, where the wall behind is further than the sprite. tools/model.py is the same
+; maths in Python: change both.
 ;
 ; A sprite at offset (dx, dy) from the player (8.8 cells) is at depth = dx cos a + dy sin a
 ; along the view and lateral = -dx sin a + dy cos a across it (to the right). Its
@@ -40,9 +41,12 @@ term:   frac rr6, r6, r7, r4, r5
         addw rr6, rr0
         .endm
 
-; Place the sprites (spx, spy: src/monsters.s) for the pose: sproj, sdepth, and sorder (far
-; to near); a pickup taken (type 0) is not seen. Called by cast when the pose has changed
-; or a sprite moved. Changes every register.
+; Place the monsters (spx, spy: src/monsters.s; in co-op the other player after them) and
+; the map's things not taken (MAP_THINGS, `taken`) for the pose, in that order: each one
+; seen goes into a free view slot (sproj, sart, sdepth) or, all full, in place of the
+; farthest (the first of equal ones) if it is nearer; a monster's slot is its mslot. Then
+; sorder, the slots far to near. Called by cast when the pose has changed or a monster
+; moved. Changes every register.
 project:
         mov r3, pa              ; rr2 = 2r, rr6 = 2 (512 - r): r = (pa * 8) % 512
         clr r2
@@ -73,24 +77,70 @@ project:
         mov lsg, r0
         clr r0
         mov spr_moved, r0
-        clr r12                 ; rr12 = 2k: where the sprite stands
-        clr r13
-        clr r15                 ; r15 = k
-        clr r10                 ; rr10 = 4k: its sproj
-        clr r11
-.each:  mov r0, nspr
+        mov vfill, r0           ; the slots empty
+        movw rr0, #sproj
+        clr r2
+.empty: mov (rr0)+, r2          ; sproj, sart, sorder
+        cmpw rr0, #sorder + VIEW_SLOTS
+        br nz, .empty
+        movw rr0, #sdepth
+.empty2:
+        mov (rr0)+, r2
+        cmpw rr0, #sdepth + 2 * VIEW_SLOTS
+        br nz, .empty2
+        movw rr0, #mslot
+        mov r2, #$FF
+.empty3:
+        mov (rr0)+, r2
+        cmpw rr0, #mslot + MON_SLOTS
+        br nz, .empty3
+        clr r15                 ; r15 = k: the monsters
+.mon:   mov r0, nmon
+        cmp r15, r0
+        br z, .things
+        mov r0, r15
+        mov cmon, r0
+        clr r12                 ; rr12 = k, then 2k
+        mov r13, r15
+        mov r0, stype(rr12)
+        mov cart, r0
+        sll r13
+        movw rr4, spx(rr12)
+        movw rr6, spy(rr12)
+        call place
+        inc r15
+        br .mon
+.things:
+        clr r15                 ; r15 = k: the things
+.thing: mov r0, GAME_MAP + MAP_THINGS
         cmp r15, r0
         jmp z, sort
-        clr r4                  ; a pickup taken (type 0): not seen
-        mov r5, r15
-        mov r0, stype(rr4)
-        cmp r0, #0
-        jmp z, .unseen
-        movw rr4, spx(rr12)     ; dx = its x - px
-        movw rr0, px
+        mov r9, r15             ; taken: not seen
+        call bit_of
+        mov r0, taken(rr2)
+        and r0, r1
+        br nz, .tnext
+        clr r12                 ; rr12 = 3k: its entry
+        mov r13, r15
+        add r13, r15
+        add r13, r15
+        mov r0, GAME_MAP + MAP_THINGS + 3(rr12)
+        mov cart, r0
+        mov r0, #$FF
+        mov cmon, r0
+        mov r4, GAME_MAP + MAP_THINGS + 1(rr12)
+        mov r5, #$80
+        mov r6, GAME_MAP + MAP_THINGS + 2(rr12)
+        mov r7, #$80
+        call place
+.tnext: inc r15
+        jmp .thing
+
+; One sprite standing at (rr4, rr6), 8.8, with art `cart` (and monster `cmon`, $FF: a
+; thing): placed for the pose, and kept in a view slot if seen (`keep`). Keeps r15.
+place:  movw rr0, px            ; dx = its x - px
         subw rr4, rr0
-        movw rr6, spy(rr12)     ; dy
-        movw rr0, py
+        movw rr0, py            ; dy
         subw rr6, rr0
         clr r0                  ; their sizes and signs
         bbc r4, #7, .xpos
@@ -109,18 +159,18 @@ project:
         mov r1, dsg             ; depth = dx cos + dy sin
         xor r0, r1
         mov r8, r0
-        terms cmag, smag
+        cmp r0, #3              ; both terms negative: behind, no need to multiply
+        br nz, .depth
+        ret
+.depth: terms cmag, smag
         bbc r6, #7, .ahead
-        jmp .unseen             ; behind
+        ret                     ; behind
 .ahead:
         cmpw rr6, #MIN_DEPTH    ; too near
         jmp c, .unseen
         cmpw rr6, #$4000        ; too far
         jmp nc, .unseen
-        clr r8                  ; rr8 = 2k: its sdepth
-        mov r9, r15
-        sll r9
-        movw sdepth(rr8), rr6
+        movw cdepth, rr6
         mov r0, sgn             ; lateral = -dx sin + dy cos
         mov r1, lsg
         xor r0, r1
@@ -134,10 +184,7 @@ project:
         mov r0, #$80
 .lpos:  mov lneg, r0
         movw latm, rr6
-        clr r8
-        mov r9, r15
-        sll r9
-        movw rr4, sdepth(rr8)
+        movw rr4, cdepth
         call lookup             ; r0 = the half-height, rr6 = the scale (8.8)
         mov shh, r0
         movw rr4, latm          ; |lateral| * scale >> 8 (8.8 rays): r4 Lh, r5 Ll, r6 Sh, r7 Sl
@@ -196,33 +243,77 @@ project:
         jmp nc, .unseen         ; all right of the view
         movw rr6, rr4           ; r7 = its place in the sprite: first - left
         subw rr6, rr0
-        mov r0, shh
-        mov sproj(rr10), r0
-        mov sproj + 1(rr10), r5
-        mov sproj + 2(rr10), r3
-        mov sproj + 3(rr10), r7
-        br .next
-.unseen:
-        clr r0
-        mov sproj(rr10), r0
-        mov sproj + 1(rr10), r0
-        mov sproj + 2(rr10), r0
-        mov sproj + 3(rr10), r0
-        clr r8
-        mov r9, r15
-        sll r9
-        movw rr0, #0
-        movw sdepth(rr8), rr0
-.next:  inc r15
+; Seen: half-height shh, first ray r5, the ray after its last r3, place r7, depth cdepth.
+; Into the next free slot, or in place of the farthest if it is nearer.
+        mov r0, vfill
+        cmp r0, #VIEW_SLOTS
+        br nc, .full
+        mov r2, r0              ; r2 = the slot
+        inc r0
+        mov vfill, r0
+        br .put
+.full:  clr r2                  ; the farthest: r2, its depth rr8
+        movw rr8, sdepth
+        mov r4, #1              ; r4 = the slot looked at, j; rr12 = 2j
+        clr r12
+        mov r13, #2
+.far:   cmp r4, #VIEW_SLOTS
+        br z, .cmp
+        movw rr10, sdepth(rr12)
+        cmpw rr10, rr8
+        br c, .farn             ; nearer
+        br z, .farn             ; as far: the first stays
+        mov r2, r4
+        movw rr8, rr10
+.farn:  inc r4
         add r13, #2
-        add r11, #4
-        jmp .each
+        br .far
+.cmp:   movw rr0, cdepth        ; nearer than the farthest?
+        cmpw rr0, rr8
+        br c, .out
+.unseen:
+        ret
+.out:   clr r8                  ; its monster, if one, leaves the view
+.who:   cmp r8, #MON_SLOTS
+        br z, .put
+        clr r0
+        mov r1, r8
+        movw rr10, rr0
+        mov r0, mslot(rr10)
+        cmp r0, r2
+        br nz, .whon
+        mov r0, #$FF
+        mov mslot(rr10), r0
+.whon:  inc r8
+        br .who
+.put:   clr r0                  ; r2 = the slot: its sproj, sart, sdepth
+        mov r1, r2
+        movw rr10, rr0          ; rr10 = the slot
+        sll r1
+        movw rr8, rr0           ; rr8 = 2 * it
+        sll r1
+        movw rr12, rr0          ; rr12 = 4 * it
+        mov r0, shh
+        mov sproj(rr12), r0
+        mov sproj + 1(rr12), r5
+        mov sproj + 2(rr12), r3
+        mov sproj + 3(rr12), r7
+        mov r0, cart
+        mov sart(rr10), r0
+        movw rr0, cdepth
+        movw sdepth(rr8), rr0
+        mov r0, cmon            ; a monster's slot
+        cmp r0, #$FF
+        br z, .done
+        clr r8
+        mov r9, r0
+        mov mslot(rr8), r2
+.done:  ret
 
-; sorder: the sprites by sdepth, far to near (an insertion sort: equal depths keep the
-; map's order).
+; sorder: the slots by sdepth, far to near (an insertion sort: equal depths keep the
+; slots' order; an empty slot is depth 0).
 sort:   clr r15                 ; k
-.k:     mov r0, nspr
-        cmp r15, r0
+.k:     cmp r15, #VIEW_SLOTS
         br z, .done
         clr r8                  ; rr6 = sdepth[k]
         mov r9, r15

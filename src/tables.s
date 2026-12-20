@@ -15,7 +15,7 @@ TEXTURES = 8                   ; textures: the wall types (art/wall1.txt ...),
 DOOR_TYPE = 6                  ;   then the door's (art/door.txt)
 FRAME_TYPE = 7                 ;   and its frame's (art/frame.txt),
 EXIT_TYPE = 8                  ;   and the exit's, a wall (art/exit.txt)
-TEX_IMAGE = $18                ; DMBR of the first strips: type 1's;
+TEX_IMAGE = $19                ; DMBR of the first strips: type 1's;
 SET_BANKS = 4                  ;   each type takes SET_BANKS image banks, 16 pairs each
 PAIRS = 64                     ; half-heights h and 2 * PAIRS - h share a strip line
 BG_IMAGE = $12                ; the ceiling and floor: image bank BG_IMAGE,
@@ -28,14 +28,17 @@ GUN_H = 48
 GUN_LINE = 64                  ;   its frames from this line of BG_IMAGE,
 GUN_W = 32                     ;   GUN_W lines each
 GUN_FLASH = 6                  ; ticks the firing frame shows after a shot
-SPR_IMAGE = $38                ; DMBR of the first sprite strips (type 1),
+SPR_IMAGE = $39                ; DMBR of the first sprite strips (type 1),
                                 ;   SET_BANKS image banks a type
 SPR_W = 8                      ; sprite art columns
-MAX_SPRITES = 8                ; sprites in a map, at most
+MAX_MONSTERS = 8               ; monsters in a map, at most
+MAX_THINGS = 32                ; things (scenery, pickups) in a map, at most
+VIEW_SLOTS = 8                 ; things and monsters on the view at once
 MIN_DEPTH = $40                ; a sprite nearer than this isn't drawn
 GAME_MAP = $8000              ; the level's map, its bank at MMU4 (GAME_BANK)
 MAP_SOLID = 256                 ; a map's cells walking sees, after the rays' cells
-MAP_SPRITES = 512               ; and its sprites: a count, then x, y cells and type
+MAP_MONS = 512                ; and its monsters: a count, then x, y cells and type
+MAP_THINGS = 556              ; and its things: a count, then x, y cells and type
 MAP_DOORS = 544               ; and its doors: a count, then each one's cell
 MAP_MINI = 543                ; and which minimap is its (a line of the HUD image)
 HUD_IMAGE = $11                ; DMBR of the HUD image (see tools/tables.py)
@@ -79,7 +82,7 @@ MAP_LOCKS = 542               ; a map's locked doors (bit n: door n)
 MAP_START = 553               ; a map's start: x and y cells, angle
 LEVEL_N = 3                    ; the levels (`levels`: each one's map's bank, tune)
 TITLE_TUNE = 1                 ; the title's tune (`tunes`)
-TITLE_IMAGE = $78              ; DMBR of the title screen: lines 0-199,
+TITLE_IMAGE = $79              ; DMBR of the title screen: lines 0-199,
 TITLE_CURSOR_LINE = 200       ;   the cursor's lines,
 TITLE_CURSOR_W = 12
 TITLE_CURSOR_H = 10
@@ -90,9 +93,9 @@ TITLE_ROWS = 5                 ;   rows to choose from: the levels, EXTRA RAM, 2
 TITLE_WORD_LINE = 212         ;   the words OFF (rows 0-9) and ON (12-21),
 TITLE_WORD_W = 34             ;   as wide as the widest,
 TITLE_WORD_X = 164            ;   at this screen column after EXTRA RAM
-NOTICE_INFO = $79              ; DMBR of the notices: EXTRA RAM turns on,
-NOTICE_ERASE = $7A             ;   or erasing the Phone Book first,
-NOTICE_LINK = $7B              ;   and 2 PLAYERS waiting for the other
+NOTICE_INFO = $7A              ; DMBR of the notices: EXTRA RAM turns on,
+NOTICE_ERASE = $7B             ;   or erasing the Phone Book first,
+NOTICE_LINK = $7C              ;   and 2 PLAYERS waiting for the other
 XRAM_START = $F300             ; EXTRA RAM: from here to the store's signature
 HUD_EXIT_ROW = 112             ; the HUD image's "A:EXIT" (lines 0 .. PROMPT_W - 1)
 HUD_KEY_LINE = 132              ; the HUD's key icon (16 lines; 16 more: none)
@@ -107,7 +110,7 @@ DOOR_CELL = $80               ; a door's cell value: DOOR_CELL + its number
 DOOR_STEP = 8                  ; how far a door slides a tick, 1/256 cells
 DOOR_WAIT = 180                ; ticks a door stays open
 
-        .chip 2M               ; banks $20-$F7
+        .chip 2M               ; banks $20-$F9
 
         .bank $21               ; mapped at MMU3 by `start`
         .org $6000
@@ -470,15 +473,15 @@ mon_kinds:
 ;; ---- by sprite type from 1: the DMBR of its first strips (each type's strips take
 ;; SET_BANKS image banks)
 spr_base:
-        .db $38, $3C, $40, $44, $48, $4C, $50, $54, $58, $5C, $60, $64, $68, $6C, $70, $74
+        .db $39, $3D, $41, $45, $49, $4D, $51, $55, $59, $5D, $61, $65, $69, $6D, $71, $75
 
 ;; ---- by wall type from 1 (textures, door, frame, exit, then the shades), 4 bytes: the
 ;; DMBR of its strips' first image bank, its light side's pen map, its dark side's, 0. A
 ;; shade copies type 1's strips through a pen map that makes every pen its own.
 wall_draw:
-        .db $18, $E4, $F8, $00, $1C, $E4, $F8, $00, $20, $E4, $F8, $00, $24, $E4, $F8, $00
-        .db $28, $E4, $F8, $00, $2C, $E4, $F8, $00, $30, $E4, $F8, $00, $34, $E4, $F8, $00
-        .db $18, $AA, $FF, $00, $18, $FF, $FF, $00
+        .db $19, $E4, $F8, $00, $1D, $E4, $F8, $00, $21, $E4, $F8, $00, $25, $E4, $F8, $00
+        .db $29, $E4, $F8, $00, $2D, $E4, $F8, $00, $31, $E4, $F8, $00, $35, $E4, $F8, $00
+        .db $19, $AA, $FF, $00, $19, $FF, $FF, $00
 
 ;; ---- the music (music/<tune>.txt, src/music.s), the tunes one after another (TUNES): a
 ;; note is its length in ticks, then its time constant (high byte first; 0: a rest). A
@@ -681,11 +684,9 @@ map_box:
         .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
         .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
-;; the sprites: a count, then x, y (cells) and type for each
-        .db 2
-        .db 8, 6, 1
-        .db 10, 7, 2
-        .ds 23, 0
+;; the monsters: a count, then x, y (cells) and type for each
+        .db 0
+        .ds 29, 0
         .db $00                  ; its locked doors (bit n: door n)
         .db 0                   ; its minimap's line in the HUD image
 ;; the doors: a count, then each one's cell (y * 16 + x)
@@ -693,6 +694,10 @@ map_box:
         .ds 8, 0
 ;; where the player starts: x and y cells, angle (0 0 0: none, the test carts' own)
         .db 0, 0, $00
+;; the things, scenery and pickups: a count, then x, y (cells) and type for each
+        .db 2
+        .db 8, 6, 1
+        .db 10, 7, 2
 
 ;; maps/depths.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
         .bank $27
@@ -731,17 +736,13 @@ map_depths:
         .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $01, $00, $01
         .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
-;; the sprites: a count, then x, y (cells) and type for each
-        .db 8
-        .db 4, 2, 15
+;; the monsters: a count, then x, y (cells) and type for each
+        .db 4
         .db 13, 2, 9
         .db 2, 3, 5
-        .db 2, 6, 13
-        .db 11, 6, 14
         .db 12, 7, 5
         .db 3, 11, 9
-        .db 13, 13, 3
-        .ds 5, 0
+        .ds 17, 0
         .db $05                  ; its locked doors (bit n: door n)
         .db 16                   ; its minimap's line in the HUD image
 ;; the doors: a count, then each one's cell (y * 16 + x)
@@ -756,6 +757,12 @@ map_depths:
         .ds 1, 0
 ;; where the player starts: x and y cells, angle (0 0 0: none, the test carts' own)
         .db 11, 13, $C0
+;; the things, scenery and pickups: a count, then x, y (cells) and type for each
+        .db 4
+        .db 4, 2, 15
+        .db 2, 6, 13
+        .db 11, 6, 14
+        .db 13, 13, 3
 
 ;; maps/hall.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
         .bank $28
@@ -794,7 +801,7 @@ map_hall:
         .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
         .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
-;; the sprites: a count, then x, y (cells) and type for each
+;; the monsters: a count, then x, y (cells) and type for each
         .db 0
         .ds 29, 0
         .db $00                  ; its locked doors (bit n: door n)
@@ -805,6 +812,8 @@ map_hall:
         .ds 7, 0
 ;; where the player starts: x and y cells, angle (0 0 0: none, the test carts' own)
         .db 0, 0, $00
+;; the things, scenery and pickups: a count, then x, y (cells) and type for each
+        .db 0
 
 ;; maps/halls.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
         .bank $29
@@ -843,17 +852,12 @@ map_halls:
         .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $01, $00, $00, $00, $08
         .db $01, $00, $00, $00, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $01
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
-;; the sprites: a count, then x, y (cells) and type for each
-        .db 8
+;; the monsters: a count, then x, y (cells) and type for each
+        .db 3
         .db 11, 2, 9
-        .db 3, 4, 1
-        .db 10, 6, 13
         .db 3, 8, 5
         .db 11, 8, 5
-        .db 1, 10, 14
-        .db 3, 13, 15
-        .db 11, 13, 2
-        .ds 5, 0
+        .ds 20, 0
         .db $10                  ; its locked doors (bit n: door n)
         .db 48                   ; its minimap's line in the HUD image
 ;; the doors: a count, then each one's cell (y * 16 + x)
@@ -867,6 +871,13 @@ map_halls:
         .ds 2, 0
 ;; where the player starts: x and y cells, angle (0 0 0: none, the test carts' own)
         .db 1, 2, $00
+;; the things, scenery and pickups: a count, then x, y (cells) and type for each
+        .db 5
+        .db 3, 4, 1
+        .db 10, 6, 13
+        .db 1, 10, 14
+        .db 3, 13, 15
+        .db 11, 13, 2
 
 ;; maps/lair.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
         .bank $2A
@@ -905,13 +916,11 @@ map_lair:
         .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
         .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
-;; the sprites: a count, then x, y (cells) and type for each
-        .db 4
+;; the monsters: a count, then x, y (cells) and type for each
+        .db 2
         .db 2, 2, 5
         .db 8, 8, 5
-        .db 2, 12, 13
-        .db 2, 13, 14
-        .ds 17, 0
+        .ds 23, 0
         .db $00                  ; its locked doors (bit n: door n)
         .db 64                   ; its minimap's line in the HUD image
 ;; the doors: a count, then each one's cell (y * 16 + x)
@@ -919,6 +928,10 @@ map_lair:
         .ds 8, 0
 ;; where the player starts: x and y cells, angle (0 0 0: none, the test carts' own)
         .db 0, 0, $00
+;; the things, scenery and pickups: a count, then x, y (cells) and type for each
+        .db 2
+        .db 2, 12, 13
+        .db 2, 13, 14
 
 ;; maps/lobby.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
         .bank $2B
@@ -957,15 +970,11 @@ map_lobby:
         .db $01, $00, $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01, $00, $01
         .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
-;; the sprites: a count, then x, y (cells) and type for each
-        .db 6
+;; the monsters: a count, then x, y (cells) and type for each
+        .db 2
         .db 14, 3, 5
-        .db 2, 7, 3
-        .db 13, 7, 4
         .db 8, 10, 9
-        .db 2, 13, 4
-        .db 13, 13, 3
-        .ds 11, 0
+        .ds 23, 0
         .db $00                  ; its locked doors (bit n: door n)
         .db 80                   ; its minimap's line in the HUD image
 ;; the doors: a count, then each one's cell (y * 16 + x)
@@ -974,6 +983,12 @@ map_lobby:
         .ds 7, 0
 ;; where the player starts: x and y cells, angle (0 0 0: none, the test carts' own)
         .db 0, 0, $00
+;; the things, scenery and pickups: a count, then x, y (cells) and type for each
+        .db 4
+        .db 2, 7, 3
+        .db 13, 7, 4
+        .db 2, 13, 4
+        .db 13, 13, 3
 
 ;; maps/pack.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
         .bank $2C
@@ -1012,13 +1027,12 @@ map_pack:
         .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
         .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
-;; the sprites: a count, then x, y (cells) and type for each
-        .db 4
+;; the monsters: a count, then x, y (cells) and type for each
+        .db 3
         .db 12, 3, 5
         .db 8, 8, 5
         .db 11, 8, 5
-        .db 3, 9, 15
-        .ds 17, 0
+        .ds 20, 0
         .db $02                  ; its locked doors (bit n: door n)
         .db 96                   ; its minimap's line in the HUD image
 ;; the doors: a count, then each one's cell (y * 16 + x)
@@ -1028,6 +1042,9 @@ map_pack:
         .ds 6, 0
 ;; where the player starts: x and y cells, angle (0 0 0: none, the test carts' own)
         .db 0, 0, $00
+;; the things, scenery and pickups: a count, then x, y (cells) and type for each
+        .db 1
+        .db 3, 9, 15
 
 ;; maps/shade.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
         .bank $2D
@@ -1066,7 +1083,7 @@ map_shade:
         .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
         .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
-;; the sprites: a count, then x, y (cells) and type for each
+;; the monsters: a count, then x, y (cells) and type for each
         .db 0
         .ds 29, 0
         .db $00                  ; its locked doors (bit n: door n)
@@ -1076,6 +1093,8 @@ map_shade:
         .ds 8, 0
 ;; where the player starts: x and y cells, angle (0 0 0: none, the test carts' own)
         .db 0, 0, $00
+;; the things, scenery and pickups: a count, then x, y (cells) and type for each
+        .db 0
 
 ;; maps/start.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
         .bank $2E
@@ -1114,17 +1133,12 @@ map_start:
         .db $01, $00, $00, $04, $00, $00, $00, $00, $03, $03, $03, $03, $03, $00, $00, $01
         .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
-;; the sprites: a count, then x, y (cells) and type for each
-        .db 8
-        .db 14, 1, 13
+;; the monsters: a count, then x, y (cells) and type for each
+        .db 3
         .db 9, 2, 5
         .db 13, 3, 5
-        .db 1, 6, 14
         .db 6, 7, 5
-        .db 1, 12, 1
-        .db 2, 12, 2
-        .db 13, 13, 15
-        .ds 5, 0
+        .ds 20, 0
         .db $01                  ; its locked doors (bit n: door n)
         .db 128                   ; its minimap's line in the HUD image
 ;; the doors: a count, then each one's cell (y * 16 + x)
@@ -1133,6 +1147,13 @@ map_start:
         .ds 7, 0
 ;; where the player starts: x and y cells, angle (0 0 0: none, the test carts' own)
         .db 2, 14, $C0
+;; the things, scenery and pickups: a count, then x, y (cells) and type for each
+        .db 5
+        .db 14, 1, 13
+        .db 1, 6, 14
+        .db 1, 12, 1
+        .db 2, 12, 2
+        .db 13, 13, 15
 
 ;; maps/vault.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
         .bank $2F
@@ -1171,7 +1192,7 @@ map_vault:
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
         .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
-;; the sprites: a count, then x, y (cells) and type for each
+;; the monsters: a count, then x, y (cells) and type for each
         .db 1
         .db 14, 4, 5
         .ds 26, 0
@@ -1183,6 +1204,91 @@ map_vault:
         .ds 7, 0
 ;; where the player starts: x and y cells, angle (0 0 0: none, the test carts' own)
         .db 0, 0, $00
+;; the things, scenery and pickups: a count, then x, y (cells) and type for each
+        .db 0
+
+;; maps/yard.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type
+        .bank $30
+        .org $8000
+map_yard:
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+;; the cells walking sees: walls and sprites solid
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $01, $00, $01, $00, $01, $00, $01, $00, $01, $00, $01, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $01, $00, $01, $00, $01, $00, $01, $00, $01, $00, $01, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $01, $00, $01, $00, $01, $00, $01, $00, $01, $00, $01, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $01, $00, $01, $00, $01, $00, $01, $00, $01, $00, $01, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $01, $00, $01, $00, $01, $00, $01, $00, $01, $00, $01, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+        .db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
+;; the monsters: a count, then x, y (cells) and type for each
+        .db 1
+        .db 7, 1, 5
+        .ds 26, 0
+        .db $00                  ; its locked doors (bit n: door n)
+        .db 160                   ; its minimap's line in the HUD image
+;; the doors: a count, then each one's cell (y * 16 + x)
+        .db 0
+        .ds 8, 0
+;; where the player starts: x and y cells, angle (0 0 0: none, the test carts' own)
+        .db 0, 0, $00
+;; the things, scenery and pickups: a count, then x, y (cells) and type for each
+        .db 32
+        .db 2, 3, 1
+        .db 4, 3, 2
+        .db 6, 3, 1
+        .db 8, 3, 2
+        .db 10, 3, 1
+        .db 12, 3, 2
+        .db 2, 5, 2
+        .db 4, 5, 1
+        .db 6, 5, 2
+        .db 8, 5, 1
+        .db 10, 5, 2
+        .db 12, 5, 1
+        .db 2, 7, 1
+        .db 4, 7, 2
+        .db 6, 7, 1
+        .db 8, 7, 2
+        .db 10, 7, 1
+        .db 12, 7, 2
+        .db 2, 9, 2
+        .db 4, 9, 1
+        .db 6, 9, 2
+        .db 8, 9, 1
+        .db 10, 9, 2
+        .db 12, 9, 1
+        .db 2, 11, 1
+        .db 4, 11, 2
+        .db 6, 11, 1
+        .db 8, 11, 2
+        .db 10, 11, 1
+        .db 12, 11, 2
+        .db 3, 13, 13
+        .db 11, 13, 14
 
 ;; The menu icon (with the view's ceiling and floor, ICON_BANK), the HUD's image and the
 ;; textured strips are binary: out/strips.s, included by each entry file.

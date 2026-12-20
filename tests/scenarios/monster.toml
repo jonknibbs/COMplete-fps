@@ -1,6 +1,7 @@
 # Monsters (src/monsters.s), on the lair map (tests/carts/monster.s): monster 1 stands 6
 # cells ahead of the player at (8.5, 8.5), monster 0 behind them at (2.5, 2.5). The first
-# frame places monster 1 as tools/model.py lair 0280 0880 00 does (sproj 0F 2B 3A 00), the
+# frame places monster 1 in view slot 0 as tools/model.py lair 0280 0880 00 does (sproj 0F 2B
+# 3A 00, mslot FF 00), the
 # player sees it (in front of the wall at its middle ray) and the next tick it wakes (mhp
 # bit 7) and walks west, MON_STEP a tick, its two frames (types 5 and 6) 8 ticks each by
 # the tick count. It stops MON_REACH from the player, at x $0340 (tools/model.py lair 0280
@@ -8,7 +9,10 @@
 # 6 health a blow (hp $28 = 40 at first), each showing its attacking frame (type 7) for
 # MON_SHOW ticks. The HUD's bar follows hp on both pages. Six blows leave 4; the seventh
 # takes it to 0, not under (by frame 515), and the level starts again: hp 40, both
-# monsters back where they started, asleep. Monster 0 sleeps throughout. The picture at
+# monsters back where they started, asleep. Monster 0 sleeps throughout. At 294 it strikes
+# standing still: its art changes, its place doesn't, and its view slot's record (sproj and
+# sart) still has it redrawn (picture blessed after looking, 2026-12-20: its striking frame,
+# arms out, where the committed build before view slots still showed it walking). The picture at
 # 300 (the monster close, between blows, hp 28, 12 rounds) is blessed after looking,
 # 2026-12-19.
 description = "Monsters: wake on sight, walk to the player, stop short, strike; health out, restart"
@@ -18,7 +22,7 @@ frames = 515
 
 [[check]]
 frame = 9
-ram = ["@sproj=000000000F2B3A00", "@mhp=0303", "@spx=02800880", "@hp=28"]
+ram = ["@sproj=0F2B3A00", "@sart=05", "@mslot=FF00", "@mhp=0303", "@spx=02800880", "@hp=28"]
 
 [[check]]
 frame = 10
@@ -37,8 +41,9 @@ frame = 240
 ram = ["@spx=02800340", "@spy=02800880", "@hp=28", "@sfx_played=00", "@mhp=0383"]
 
 [[check]]
-frame = 293
-ram = ["@mtime=142A", "@stype=0507"]
+frame = 294
+ram = ["@mtime=1429", "@stype=0507"]
+hash = "915566BA"
 
 [[check]]
 frame = 300

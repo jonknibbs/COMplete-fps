@@ -19,7 +19,7 @@ hash = "0C51BDDF"
 [[check]]
 frame = 30
 ram = ["@sfx=0C", "@level=01", "@mode=00", "@px=0180", "@py=0280", "@pa=00", "@start_x=0180028000",
-       "@hp=28", "@ammo=0C", "@nspr=08", "@ndoors=06", "@locks=10", "@hud_door=00"]
+       "@hp=28", "@ammo=0C", "@nmon=03", "@ndoors=06", "@locks=10", "@hud_door=00"]
 
 [[check]]
 frame = 60
