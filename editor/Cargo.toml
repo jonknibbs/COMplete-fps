@@ -1,0 +1,17 @@
+[package]
+name = "darkkeep-editor"
+version = "0.1.0"
+edition = "2021"
+description = "Dark Keep's level creator: draw maps with the game's art, check them, walk them, save them to maps/"
+publish = false
+
+[[bin]]
+name = "darkkeep-editor"
+path = "src/main.rs"
+
+[dependencies]
+eframe = "0.31"
+rfd = "0.15"
+
+[profile.release]
+opt-level = 3

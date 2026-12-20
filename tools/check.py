@@ -13,7 +13,9 @@ additions, which this script turns into plain gc-cli keys in out/scenarios/:
     ram = ["@px=0480"]                 # or several bytes, from the address on (big-endian
                                        # words read as written)
 
-It first checks that src/tables.s is what tools/tables.py makes.
+It first checks that src/tables.s and editor/rules.txt are what tools/tables.py makes. With
+every scenario, once the level creator is built (editor/target/release), it also checks that
+it judges maps as tables.py does (tools/editor_check.py).
 
 A failing check writes out/fail/<scenario>_<frame>.png. Exit status 0 when all pass.
 """
@@ -22,6 +24,7 @@ import re
 import subprocess
 import sys
 
+import editor_check
 import tables
 from common import GAME_SOURCE, OUT, ROOT, GC_CLI, address, build, source_path, symbols, tools_ok
 
@@ -75,6 +78,9 @@ def main() -> int:
     if tables.TABLES.read_text() != tables.generate():
         print("STALE src/tables.s: run python tools/tables.py")
         return 1
+    if tables.EDITOR_RULES.read_text() != tables.editor_rules():
+        print("STALE editor/rules.txt: run python tools/tables.py")
+        return 1
     paths = sorted(SCENARIOS.glob("*.toml"))
     if args:
         paths = [p for p in paths if p.stem in args]
@@ -109,6 +115,12 @@ def main() -> int:
                 print(line)
                 failed += line.startswith(("FAIL", "ERR"))
     print(f"{len(paths) - failed}/{len(paths)} passed")
+    if not args and editor_check.EDITOR.exists():     # the level creator, when it is built
+        bad = editor_check.compare()
+        for b in bad[:10]:
+            print(b)
+        print(f"editor: {'agrees with tables.py' if not bad else f'{len(bad)} maps judged otherwise'}")
+        failed += len(bad)
     return 1 if failed else 0
 
 

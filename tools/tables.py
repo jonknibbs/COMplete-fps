@@ -68,6 +68,7 @@ ART = ROOT / "art"
 ICON = ART / "icon.txt"
 STRIPS_DIR = ROOT / "out" / "strips"
 STRIPS_S = ROOT / "out" / "strips.s"
+EDITOR_RULES = ROOT / "editor" / "rules.txt"
 
 # ---- the view
 SCREEN_W = 200              # the screen's pixels
@@ -465,75 +466,98 @@ def tex_bank() -> int:
     return bank + (bank & 1)
 
 
-def load_maps() -> dict[str, Map]:
-    """Every maps/*.txt: 16 rows of 16 cells."""
+class MapError(Exception):
+    """A map that breaks a rule: the message names the file and the row (of the 16)."""
+
+
+def parse_map(name: str, text: str) -> Map:
+    """One map's text (maps/<name>, '; ' lines comments): 16 rows of 16 cells. Raises
+    MapError. The level editor (editor/src/rules.rs) checks the same rules with the same
+    messages."""
     types = len(walls())
     sprite_types = mon_type() - 1
+    rows = [ln.rstrip("\n") for ln in text.splitlines()
+            if ln.strip() and not ln.startswith(";")]
+    if len(rows) != 16 or any(len(r) != 16 for r in rows):
+        raise MapError(f"{name}: want 16 rows of 16 cells")
+    cells, solid, sprites, doors, locks, start = [], [], [], [], 0, None
+    for y, row in enumerate(rows):
+        for x, ch in enumerate(row):
+            if "a" <= ch <= "i":
+                t = ord(ch) - ord("a") + 1
+                if t > sprite_types:
+                    raise MapError(f"{name}:{y + 1}: sprite type {t} has no art/sprite{t}.txt")
+                sprites.append((x, y, t))
+                v = 0
+            elif ch in "".join(k[1] for k in MON_KINDS):
+                kind = [k[1] for k in MON_KINDS].index(ch)
+                sprites.append((x, y, mon_type() + MON_FRAMES * kind))
+                v = 0
+            elif ch in "+*K":
+                sprites.append((x, y, pick_type() + "+*K".index(ch)))
+                v = 0
+            elif ch in "DL":
+                if x in (0, 15) or y in (0, 15):
+                    raise MapError(f"{name}:{y + 1}: no doors in the border")
+                v = DOOR_CELL + len(doors)
+                if ch == "L":
+                    locks |= 1 << len(doors)
+                doors.append(y * 16 + x)
+            elif ch == ".":
+                v = 0
+            elif ch in STARTS:
+                if start:
+                    raise MapError(f"{name}:{y + 1}: a second start")
+                start, v = (x, y, STARTS[ch]), 0
+            elif ch == "X":
+                v = exit_type()
+            elif ch == "#":
+                v = 1
+            elif ch.isdigit() and ch != "0":
+                v = int(ch)
+            else:
+                raise MapError(f"{name}:{y + 1}: bad cell {ch!r}")
+            if v == 0 and (x in (0, 15) or y in (0, 15)):
+                raise MapError(f"{name}:{y + 1}: the border must be wall (the rays stop there)")
+            if types < v < DOOR_CELL and ch != "X":
+                raise MapError(f"{name}:{y + 1}: wall type {v} has no art/wall{v}.txt")
+            cells.append(v)
+            solid.append(v or (1 if "a" <= ch <= "i" else 0))
+    if len(sprites) > MAX_SPRITES:
+        raise MapError(f"{name}: {len(sprites)} sprites, at most {MAX_SPRITES}")
+    if len(doors) > MAX_DOORS:
+        raise MapError(f"{name}: {len(doors)} doors, at most {MAX_DOORS}")
+    wall = lambda i: 0 < cells[i] < DOOR_CELL
+    for i in doors:             # set into its cell: a ray enters only by the open faces
+        if not (wall(i - 16) and wall(i + 16) or wall(i - 1) and wall(i + 1)):
+            raise MapError(f"{name}:{i // 16 + 1}: a door needs walls on two opposite sides")
+    return Map(cells, solid, sprites, doors, locks, start)
+
+
+def level_problem(name: str, m: Map) -> str | None:
+    """Why map `name` can't be a level (in LEVELS), or None."""
+    if not m.start or exit_type() not in m.cells:
+        return f"{name}.txt: a level needs a start (^ > v <) and an exit (X)"
+    return None
+
+
+def load_maps() -> dict[str, Map]:
+    """Every maps/*.txt (parse_map)."""
     maps = {}
     for path in sorted(MAPS.glob("*.txt")):
-        rows = [ln.rstrip("\n") for ln in path.read_text().splitlines()
-                if ln.strip() and not ln.startswith(";")]
-        if len(rows) != 16 or any(len(r) != 16 for r in rows):
-            sys.exit(f"{path.name}: want 16 rows of 16 cells")
-        cells, solid, sprites, doors, locks, start = [], [], [], [], 0, None
-        for y, row in enumerate(rows):
-            for x, ch in enumerate(row):
-                if "a" <= ch <= "i":
-                    t = ord(ch) - ord("a") + 1
-                    if t > sprite_types:
-                        sys.exit(f"{path.name}:{y + 1}: sprite type {t} has no art/sprite{t}.txt")
-                    sprites.append((x, y, t))
-                    v = 0
-                elif ch in "".join(k[1] for k in MON_KINDS):
-                    kind = [k[1] for k in MON_KINDS].index(ch)
-                    sprites.append((x, y, mon_type() + MON_FRAMES * kind))
-                    v = 0
-                elif ch in "+*K":
-                    sprites.append((x, y, pick_type() + "+*K".index(ch)))
-                    v = 0
-                elif ch in "DL":
-                    if x in (0, 15) or y in (0, 15):
-                        sys.exit(f"{path.name}:{y + 1}: no doors in the border")
-                    v = DOOR_CELL + len(doors)
-                    if ch == "L":
-                        locks |= 1 << len(doors)
-                    doors.append(y * 16 + x)
-                elif ch == ".":
-                    v = 0
-                elif ch in STARTS:
-                    if start:
-                        sys.exit(f"{path.name}:{y + 1}: a second start")
-                    start, v = (x, y, STARTS[ch]), 0
-                elif ch == "X":
-                    v = exit_type()
-                elif ch == "#":
-                    v = 1
-                elif ch.isdigit() and ch != "0":
-                    v = int(ch)
-                else:
-                    sys.exit(f"{path.name}:{y + 1}: bad cell {ch!r}")
-                if v == 0 and (x in (0, 15) or y in (0, 15)):
-                    sys.exit(f"{path.name}:{y + 1}: the border must be wall (the rays stop there)")
-                if types < v < DOOR_CELL and ch != "X":
-                    sys.exit(f"{path.name}:{y + 1}: wall type {v} has no art/wall{v}.txt")
-                cells.append(v)
-                solid.append(v or (1 if "a" <= ch <= "i" else 0))
-        if len(sprites) > MAX_SPRITES:
-            sys.exit(f"{path.name}: {len(sprites)} sprites, at most {MAX_SPRITES}")
-        if len(doors) > MAX_DOORS:
-            sys.exit(f"{path.name}: {len(doors)} doors, at most {MAX_DOORS}")
-        wall = lambda i: 0 < cells[i] < DOOR_CELL
-        for i in doors:             # set into its cell: a ray enters only by the open faces
-            if not (wall(i - 16) and wall(i + 16) or wall(i - 1) and wall(i + 1)):
-                sys.exit(f"{path.name}:{i // 16 + 1}: a door needs walls on two opposite sides")
-        maps[path.stem] = Map(cells, solid, sprites, doors, locks, start)
+        try:
+            maps[path.stem] = parse_map(path.name, path.read_text())
+        except MapError as e:
+            sys.exit(str(e))
     if not maps:
         sys.exit("no maps in maps/")
     for name, *_ in LEVELS:
         if name not in maps:
             sys.exit(f"LEVELS: no maps/{name}.txt")
-        if not maps[name].start or exit_type() not in maps[name].cells:
-            sys.exit(f"{name}.txt: a level needs a start (^ > v <) and an exit (X)")
+        if level_problem(name, maps[name]):
+            sys.exit(level_problem(name, maps[name]))
+    if TITLE_LIST_ROW + TITLE_LIST_STEP * len(LEVELS) > SCREEN_H - TEX_H - 20:
+        sys.exit("LEVELS: more than the title screen lists")
     return maps
 
 
@@ -1099,14 +1123,37 @@ def ensure_strips() -> None:
     stamp.write_text(want)
 
 
+def editor_rules() -> str:
+    """editor/rules.txt: what the level editor (editor/, in Rust) needs of the cart's rules
+    beyond the art it reads itself: the map letters, the limits, the levels and the tunes."""
+    out = [
+        "; Generated by tools/tables.py: the cart's map rules for the level editor (editor/).",
+        f"walls {len(walls())}",
+        f"sprites {''.join(chr(ord('a') + t) for t in range(mon_type() - 1))}",
+        f"monsters {''.join(k[1] for k in MON_KINDS)}",
+        "pickups +*K",
+        f"art {' '.join([k[0] + '1' for k in MON_KINDS] + list(PICK_ART))}",
+        f"max_sprites {MAX_SPRITES}",
+        f"max_doors {MAX_DOORS}",
+        *[f"level {m} {t} {name}" for m, name, t in LEVELS],
+        f"tunes {' '.join(TUNES)}",
+    ]
+    return "\n".join(out) + "\n"
+
+
 def main() -> int:
     text = generate()
+    rules = editor_rules()
     if "--check" in sys.argv:
         if not TABLES.exists() or TABLES.read_text() != text:
             print("STALE src/tables.s: run python tools/tables.py")
             return 1
+        if not EDITOR_RULES.exists() or EDITOR_RULES.read_text() != rules:
+            print("STALE editor/rules.txt: run python tools/tables.py")
+            return 1
         return 0
     TABLES.write_text(text)
+    EDITOR_RULES.write_text(rules)
     ensure_strips()
     return 0
 

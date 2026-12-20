@@ -704,9 +704,47 @@ a second at the start, 23.1 in the open box room, where the walks are long.
 - **RAM:** `hit_cell`, `hit_f`, `prev_cell`, `prev_f` (and `pa8` is `pa16`): `ram_end` is
   `$F7FB`, 5 bytes to spare.
 
+## A level creator (done)
+
+`editor/` is a program of its own, in Rust (eframe and rfd, as the emulator's desktop app):
+`cargo build --release --manifest-path editor/Cargo.toml`, then
+`editor/target/release/darkkeep-editor [maps/x.txt]`. It paints a 16x16 map with the game's
+own art (read from `art/` as it starts: wall types, doors, locked doors, the exit, the
+starts by heading, sprites, monsters and pickups, each named in the palette), with undo,
+and opens and saves `maps/*.txt` (the notes, the file's `;` lines, kept above the rows).
+As it is drawn it says:
+
+- whether the cart would take it: the same rules as `parse_map` in `tools/tables.py`, the
+  first broken one in the same words (`rules.rs`); the counts of sprites and doors against
+  their limits; and whether it can be a level (a start and an exit, `level_problem`);
+- whether a level can be finished (beyond the cart's rules): walking from the start through
+  floor, doors, monsters and pickups, a locked door with no key, a key only behind a locked
+  door, an exit that can't be reached;
+- whether it is one of the game's levels (`LEVELS`), its name on the title and its tune.
+
+**Walk round it:** a view of the map as the game draws it (200 x 144, the LCD's four pens,
+walls' dark sides, doors set into their cells between frames, sprites a cell square),
+walked with the arrows or WASD and Space for the door ahead. It is in floats, a preview, not
+the cart's 8.8 maths (`tools/model.py` is that): from the first level's start it matches the
+cart's picture but for a pixel's rounding here and there.
+
+**The rules it shares:** what it can't read from `art/` (the map letters, the limits, the
+levels and tunes) `tools/tables.py` writes to `editor/rules.txt`, a generated file (stale
+fails `tables.py --check` and `check.py`). `tables.py`'s maps are now read by `parse_map`,
+which raises `MapError`, and `level_problem` (the build exits on either, as before).
+
+**Tests:** `tools/editor_check.py` runs `darkkeep-editor --check` on every map and 400
+broken copies (cells changed, starts and exits lost or doubled, rows cut short, long or lost,
+doors around the limit) and compares each verdict with `tables.py`'s; `check.py` runs it
+after the scenarios once the editor is built (409 agree). `cargo test` (7): the game's levels
+can be finished, walled-off exits, locked doors and keys, solid sprites against monsters and
+pickups; walls, sprites and shut doors stopping the walker, open doors not; a ray at a shut
+door (in the middle of its cell), its frame (dark), through it opened, and walls' heights by
+distance. Each was tried broken (7 ways: the reach's locked doors, the door's depth, shut doors walked through, the frame's side, heights; the cart's rules' limits and border) and fails.
+
 ## Later
 
-Multiplayer co-op; an external level creator.
+Multiplayer co-op.
 
 Done: the menu icon, `art/icon.txt` (64x64 characters, one per pixel), packed by
 `tools/tables.py` into an image bank of its own (`$24`) and named by `.icon` in
