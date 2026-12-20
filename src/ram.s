@@ -33,31 +33,11 @@ pads:        .ds PAD_RING       ; the buttons at each tick, by tick % PAD_RING (
 
 ; --- the cast (src/cast.s), set up each frame
 pa16:        .ds 2              ; pa * 16: the view's centre in 4096ths of a turn (2 * 2048ths)
-fx:          .ds 1              ; x's fraction, and 256 minus it (0 meaning 256)
-fxn:         .ds 1
-fy:          .ds 1              ; the same for y
-fyn:         .ds 1
-pidx:        .ds 1              ; the player's cell, y * 16 + x
 cast_x:      .ds 2              ; the pose of the last cast (cast_x $FFFF: none yet)
 cast_y:      .ds 2
 cast_a:      .ds 1
-hit_cell:    .ds 1              ; the ray just cast: the cell it hit, and the place across the
-hit_f:       .ds 1              ;   face (0-255, read left to right; `texel`)
-prev_cell:   .ds 1              ; the same for the even ray before it (`store`)
-prev_f:      .ds 1
 
 ; --- the sprites' projection (src/sprites.s)
-cmag:        .ds 1              ; |cos pa|, |sin pa| (0.8)
-smag:        .ds 1
-dsg:         .ds 1              ; the signs of depth's terms for this quadrant (bit 0: x's,
-lsg:         .ds 1              ;   bit 1: y's), and of lateral's
-sgn:         .ds 1              ; the sprite's offset: bit 0 x negative, bit 1 y negative
-sdx:         .ds 2              ;   and its size on each axis (8.8)
-sdy:         .ds 2
-acc:         .ds 2              ; a sum's first term
-latm:        .ds 2              ; |lateral| (8.8), and its sign (bit 7)
-lneg:        .ds 1
-shh:         .ds 1              ; the half-height
 sdepth:      .ds 2 * MAX_SPRITES ; depth by sprite (8.8; 0 when not seen), for the sort
 
 ; --- the doors (src/doors.s), by door
@@ -65,17 +45,11 @@ ndoors:      .ds 1              ; the map's doors
 dopen:       .ds MAX_DOORS      ; how far open: 0 shut, $FF open (passable), in 1/256 cells
 dmove:       .ds MAX_DOORS      ; 0 still, 1 opening, 2 open (waiting), 3 closing
 dwait:       .ds MAX_DOORS      ; ticks left open
-sv4:         .ds 2              ; the cast's walk, kept while a ray hits a door it may
-                                ;   pass: sideX (y hits) or sideY (x hits), deltaX, deltaY
-sv10:        .ds 2
-sv12:        .ds 2
-svd:         .ds 2              ;   and the distance where it entered the door's cell
 
 dframe:      .ds 1              ; frames drawn, mod 256: `fresh` marks
 fresh:       .ds RAYS           ; dframe where draw redrew the ray's column this frame
 
 ; --- the drawing (src/view.s): what each VRAM page holds, by ray: `heights` bytes, then
-; `texcols` bytes ($FF there: not known, draw the whole column)
 ; `texcols` bytes ($FF there: not known, draw the whole column), then the sprites' `sproj`
 drawn0:      .ds 2 * RAYS + 4 * MAX_SPRITES
 drawn1:      .ds 2 * RAYS + 4 * MAX_SPRITES
@@ -92,8 +66,6 @@ mus_pos:     .ds 2              ; the music (src/music.s): its next note (offset
 mus_t:       .ds 1              ;   ticks left of the one playing,
 mus_loops:   .ds 1              ;   and times round (mod 256)
 mus_on:      .ds 1              ;   1: it plays (MUSIC_ON)
-ox:          .ds 2              ; the position before this tick's walk
-oy:          .ds 2
 
 ; --- the sprites where they stand, and the monsters (src/monsters.s), by sprite
 spx:         .ds 2 * MAX_SPRITES ; x, y (8.8)
@@ -103,8 +75,6 @@ mhp:         .ds MAX_SPRITES    ; a monster's health (bits 0-6; 0: dead, or no m
                                 ;   7 set once awake
 mtime:       .ds MAX_SPRITES    ; ticks to its next blow
 spr_moved:   .ds 1              ; 1: a sprite moved or changed: place them again (`project`)
-mstep:       .ds 1              ; 1: the monster being moved has moved this tick
-mstep_n:     .ds 1              ;   and its kind's step (step_of)
 hp:          .ds 1              ; the player's health, 0-HP_MAX
 kills:       .ds 1              ; monsters killed (mod 256)
 ammo:        .ds 1              ; the player's rounds, 0-AMMO_MAX
@@ -123,6 +93,53 @@ quit:        .ds 1              ; not 0: Menu was pressed (tick_irq): back to th
 start_x:     .ds 2              ; where the level starts the player (restart): x, y (8.8)
 start_y:     .ds 2
 start_a:     .ds 1              ;   and angle
+
+; --- scratch, overlaid: the render's cast (src/cast.s) and its sprites' projection
+; (src/sprites.s, run after the cast), and the logic tick's (walking, the monsters), never
+; at once: the tick and the frame take turns in the main loop, and nothing is kept between
+; one cast or tick and the next
+scratch:
+fx:          .ds 1              ; x's fraction, and 256 minus it (0 meaning 256)
+fxn:         .ds 1
+fy:          .ds 1              ; the same for y
+fyn:         .ds 1
+pidx:        .ds 1              ; the player's cell, y * 16 + x
+hit_cell:    .ds 1              ; the ray just cast: the cell it hit, and the place across the
+hit_f:       .ds 1              ;   face (0-255, read left to right; `texel`)
+prev_cell:   .ds 1              ; the same for the even ray before it (`store`)
+prev_f:      .ds 1
+sv4:         .ds 2              ; the cast's walk, kept while a ray hits a door it may
+                                ;   pass: sideX (y hits) or sideY (x hits), deltaX, deltaY
+sv10:        .ds 2
+sv12:        .ds 2
+svd:         .ds 2              ;   and the distance where it entered the door's cell
+scratch_cast:
+        .org scratch
+cmag:        .ds 1              ; |cos pa|, |sin pa| (0.8)
+smag:        .ds 1
+dsg:         .ds 1              ; the signs of depth's terms for this quadrant (bit 0: x's,
+lsg:         .ds 1              ;   bit 1: y's), and of lateral's
+sgn:         .ds 1              ; the sprite's offset: bit 0 x negative, bit 1 y negative
+sdx:         .ds 2              ;   and its size on each axis (8.8)
+sdy:         .ds 2
+acc:         .ds 2              ; a sum's first term
+latm:        .ds 2              ; |lateral| (8.8), and its sign (bit 7)
+lneg:        .ds 1
+shh:         .ds 1              ; the half-height
+scratch_project:
+        .org scratch
+mstep:       .ds 1              ; 1: the monster being moved has moved this tick
+mstep_n:     .ds 1              ;   and its kind's step (step_of)
+ox:          .ds 2              ; the position before this tick's walk
+oy:          .ds 2
+scratch_tick:
+        .if scratch_project > scratch_cast
+        .error "scratch: the cast's part must be the largest"
+        .endif
+        .if scratch_tick > scratch_cast
+        .error "scratch: the cast's part must be the largest"
+        .endif
+        .org scratch_cast
 
 hud0:        .ds 6              ; and the HUD's hud_dir, hud_door, hud_cell, hp, ammo, keys
 hud1:        .ds 6              ;   ($FF: not drawn)
