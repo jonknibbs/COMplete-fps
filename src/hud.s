@@ -83,16 +83,11 @@ hud:    movw rr12, #hud0
         br z, .door
         mov @rr12, r0
         bbc r0, #7, .head
-        and r0, #$7F            ; the frame rate, in the heading's place (from FPS_X, apart
-        mov r6, #FPS_X          ;   from "HP")
+        and r0, #$7F            ; the frame rate, in the heading's place
+        mov r6, #FPS_X
         call digits
         br .door
-.head:  push r0                 ; the frame rate's first columns blank, if it was there
-        mov r1, #10
-        mov r6, #FPS_X
-        call digit
-        pop r0
-        clr r2                  ; heading d: lines DIR_W * d ..
+.head:  clr r2                  ; heading d: lines DIR_W * d ..
         mov r3, r0
         mult rr2, #DIR_W
         mov r2, r3
@@ -194,7 +189,10 @@ hud:    movw rr12, #hud0
 
 ; Number r0 (0-99) as two digits from screen column r6 of the HUD, the tens blank under
 ; 10. Uses r0-r7.
-FPS_X = DIR_X - 4
+FPS_X = DIR_X                  ; the two digits just cover the heading, and it them
+        .if DIR_W != 24
+        .error "the heading not two digits wide"
+        .endif
         .if FPS_X < MINI_X + 16
         .error "the frame rate over the map"
         .endif

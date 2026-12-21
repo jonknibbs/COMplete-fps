@@ -491,13 +491,14 @@ HUD, in the heading's place: `hud_state` counts, once each 60 Timer1 ticks (`fps
 frames drawn since the last count (`draws`' low byte against `fps_d`) into `fps`, and
 while `fps_on` sets `hud_dir` to $80 + `fps`, so the HUD's usual comparison with the pages'
 records draws it when it changes. The two digits (the rounds' routine, now `digits`) start
-at `FPS_X`, 4 columns left of the heading, clear of "HP"; the heading blanks those columns
-when it comes back. 0 until the first second has been counted.
+at `FPS_X`, the heading's own column: the two (24 columns each) cover each other wholly.
+(They started 4 columns left of it once, and a wide heading's end, NE's or E's, stayed.) 0 until the first second has been counted.
 
 **RAM:** 4 bytes: `ram_end` is `$F7E9`, 23 bytes to spare.
 
 **Tests:** `fps` (hidden at the start; shown, 60 standing and 30 turning, in both pages'
-records; hidden again, the heading back; two pictures blessed after looking). Every check
+records; hidden again, the heading back; two pictures blessed after looking); `fps-wide` (shown over
+SW, none of it left). Every check
 was tried against a broken copy of its code (6 ways) and fails.
 
 ## More wall and sprite types (done)
