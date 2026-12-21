@@ -132,12 +132,10 @@ tick_irq:
         jmp IRQ_TAIL
 
 ; The UART's interrupt (the link cable: src/coop.s): a byte in goes into rx_buf (dropped
-; when it is full); the last byte out gone, the next from tx_buf. The two BIOSes' stubs come
-; in differently (src/coop.s's link_open installs the one that fits): the console's calls
-; it with MMU2 pushed, in the interrupted code's registers, so `link_irq_call` saves r0-r3
-; and returns; the emulator's open BIOS jumps to it in register bank $38, as to Timer1's,
-; so `link_irq` leaves by its tail.
-link_irq_call:
+; when it is full); the last byte out gone, the next from tx_buf. The BIOS's stub calls it
+; with MMU2 pushed, in the interrupted code's registers (the console's, and the emulator's
+; open BIOS since the studio's 2026-12-21 one), so it saves r0-r3 and returns.
+link_irq:
         push r0
         push r1
         push r2
@@ -148,10 +146,6 @@ link_irq_call:
         pop r1
         pop r0
         ret
-
-link_irq:
-        call uart_io
-        jmp IRQ_TAIL
 
 uart_io:
         clr r2

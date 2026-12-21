@@ -1,9 +1,9 @@
-; The shades' room (maps/shade.txt) from (6.8, 9.5), facing north: slate (6) and pitch (7),
-; shades, each with its light and dark sides; brick behind them.
-GAME_BANK = bank(map_shade)
-START_X = $06CC
-START_Y = $0980
-START_ANGLE = $C0
+; The painted wall (wall 8: brick with a painting) in maps/decal.txt, from (7.5, 6.25) facing
+; west a little south (angle $7C): a block of it close, both sides, and the west wall behind.
+GAME_BANK = bank(map_decal)
+START_X = $0780
+START_Y = $0640
+START_ANGLE = $7C
 MENU = 0                        ; straight into play (src/main.s)
 LEVEL = 0                       ; the level it counts as: an exit goes on to LEVEL + 1
 DOOR_START = $00                ; how far open every door starts ($FF: open)

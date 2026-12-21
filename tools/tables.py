@@ -41,11 +41,17 @@ this module, so the model and the cart read the same tables.
   darker: the DMA's pen map (PEN_DARK) darkens the light side's strips as they copy. A
   strip holds only the rows the view shows of the wall (the ceiling and floor come from a
   strip of their own, BG_LINE in the HUD's image), so half-heights h and 128 - h share an
-  image line: a texture takes SET_BANKS (4) image banks. No texture uses pen 0, which
-  PEN_DARK keeps as it is.
+  image line. No texture uses pen 0, which PEN_DARK keeps as it is.
+- The strips are stored by texel column, not by texture: each column that differs (in its
+  pens, or in the colours colour/colours.txt gives them, so the colour pack can tell them
+  apart) once, wherever it appears (tex_columns). Eight columns make a set of SET_BANKS (4)
+  image banks. `col_bank` and `col_line`, in every map's bank (COLS_AT), say by `texcols`
+  byte (8 * (type - 1) + u) where its column's strips are, so a wall that is another with
+  a picture on it costs only its new columns.
 - A wall file can instead be a shade, the one line `shade L D`: a plain wall, pen L on its
   light side and D on its dark. A shade has no strips: it copies type 1's through a pen map
-  making every pen L (or D), so it costs the cart 4 bytes (wall_draw). Its type comes after
+  making every pen L (or D), so it costs the cart 2 bytes (wall_draw; its columns in
+  col_bank and col_line are type 1's). Its type comes after
   the exit's, so adding one moves no other type.
 - The music is music/<tune>.txt, a tune each (TUNES: the first level's, theme.txt, first;
   the title's; each level's): `tempo N` (ticks an eighth), then notes (A4, G#4, R for a
@@ -63,8 +69,10 @@ entry file's folder, which differs between src/main.s and the test carts, so out
 names them by absolute path, and each entry file includes out/strips.s by its own path.
 """
 
+import fnmatch
 import hashlib
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -76,6 +84,7 @@ ICON = ART / "icon.txt"
 STRIPS_DIR = ROOT / "out" / "strips"
 STRIPS_S = ROOT / "out" / "strips.s"
 EDITOR_RULES = ROOT / "editor" / "rules.txt"
+COLOURS = ROOT / "colour" / "colours.txt"   # the colour pack's source (tools/colour.py)
 
 # ---- the view
 SCREEN_W = 200              # the screen's pixels
@@ -112,6 +121,8 @@ IMAGE = 0x4000              # bytes in an image bank
 MAP_BANK = 0x26             # the first map's cart bank: a bank each, every map at MAP_WINDOW
 MAP_WINDOW = 0x8000         #   (MMU4 maps the level's): GAME_MAP
 MUSIC_AT = 0x9000           # the music, in every map's bank (always one at MMU4): `music`
+COLS_AT = 0x8F00            # where each texel column's strips are, in every map's bank too:
+                            #   `col_bank` here, `col_line` COLS_AT + 128 (col_strips)
 PAIRS = (MAX_H + 1) // 2    # strip lines a texel column: half-heights h and 128 - h share one
 SET_BANKS = PAIRS // 16     # image banks a texture (or sprite type) takes: 16 pairs each
 GUN_W = 32                 # the gun's picture (art/gun1.txt, gun2.txt): screen columns
@@ -464,6 +475,7 @@ def tune_starts() -> list[int]:
 
 def tune_lines() -> list[str]:
     assert sum(3 * len(music(t)) + 3 for t in TUNES) <= MAP_WINDOW + 0x2000 - MUSIC_AT, "the music outgrows a map's bank"
+    assert MAP_WINDOW + MAP_THINGS + 1 + 3 * MAX_THINGS <= COLS_AT and COLS_AT + 256 <= MUSIC_AT
     out = []
     for t, start in zip(TUNES, tune_starts()):
         out.append(f"; music/{t}.txt")
@@ -563,14 +575,86 @@ PEN_DARK = pen_map([0, 2, 3, 3])    #   and each one darker but 0
 
 
 def wall_draw() -> list[int]:
-    """By wall type from 1 (textures, door, frame, exit, shades), 4 bytes: the DMBR of its
-    strips' first image bank, the pen maps for its light side and its dark side, 0."""
+    """By wall type from 1 (textures, door, frame, exit, shades), 2 bytes: the pen maps for
+    its light side and its dark side (its strips are by column: col_strips)."""
     out = []
-    for t in range(1, len(textures()) + 1):
-        out += [tex_bank() // 2 + (t - 1) * SET_BANKS, PEN_LIGHT, PEN_DARK, 0]
+    for _ in textures():
+        out += [PEN_LIGHT, PEN_DARK]
     for light, dark in shades():
-        out += [tex_bank() // 2, pen_map([light] * 4), pen_map([dark] * 4), 0]
+        out += [pen_map([light] * 4), pen_map([dark] * 4)]
     return out
+
+
+def texture_names() -> list[str]:
+    """The art behind each texture with strips (textures()), by type from 1."""
+    walls = [f"wall{k}" for k, w in enumerate(wall_files(), 1) if not isinstance(w, tuple)]
+    return walls + ["door", "frame", "exit"]
+
+
+COLOUR_AREA = re.compile(r"(\d+)(?:-(\d+))?:(\d+)(?:-(\d+))?=(\S+)")   # u-u:v-v=ramp
+
+
+def art_colours(name: str, art: list[list[int]]) -> list[list[str]]:
+    """The ramp colour/colours.txt gives each pixel of texture `name` (art: its pens, [v][u]),
+    from its first `art` line whose pattern names it: the line's ramp, or its pen's own
+    (`+=ramp`), or an area's (`u0-u1:v0-v1=ramp`, texel columns and rows, the last that
+    holds it). tools/colour.py reads the file in full, and checks it."""
+    for line in COLOURS.read_text().splitlines():
+        f = line.split("#", 1)[0].split()
+        if len(f) >= 3 and f[0] == "art" and fnmatch.fnmatchcase(name, f[1]):
+            pens, areas = [f[2]] * 4, []
+            for o in f[3:]:
+                pen, _, ramp = o.partition("=")
+                if pen in ".-+#":
+                    pens[".-+#".index(pen)] = ramp
+                elif m := COLOUR_AREA.fullmatch(o):
+                    u0, u1, v0, v1 = (int(g) if g else None for g in m.groups()[:4])
+                    areas.append((u0, u1 if u1 is not None else u0, v0, v1 if v1 is not None else v0, m[5]))
+            out = [[pens[pen] for pen in row] for row in art]
+            for u0, u1, v0, v1, ramp in areas:
+                for v in range(v0, v1 + 1):
+                    for u in range(u0, u1 + 1):
+                        if v < len(out) and u < len(out[v]):
+                            out[v][u] = ramp
+            return out
+    return [[""] * len(row) for row in art]
+
+
+def tex_columns() -> tuple[list[tuple[list[int], str]], list[list[int]]]:
+    """The texel columns with strips, each once: (pens top first, their pixels' ramps by
+    colour/colours.txt) in the order they first appear; and by texture type from 1, each of
+    its TEX_W columns' place in that list. Two columns are one when their pens and their
+    ramps are the same."""
+    columns, where, places = [], {}, []
+    for tex, name in zip(textures(), texture_names()):
+        colours = art_colours(name, tex)
+        places.append([])
+        for u in range(TEX_W):
+            pens = [tex[v][u] for v in range(TEX_H)]
+            ramps = [colours[v][u] for v in range(TEX_H)]
+            key = (tuple(pens), tuple(ramps))
+            if key not in where:
+                where[key] = len(columns)
+                columns.append((pens, ramps))
+            places[-1].append(where[key])
+    return columns, places
+
+
+def tex_sets() -> int:
+    """The textures' sets of strips: TEX_W columns each, SET_BANKS image banks."""
+    return -(-len(tex_columns()[0]) // TEX_W)
+
+
+def col_strips() -> tuple[list[int], list[int]]:
+    """By `texcols` byte (8 * (type - 1) + u: textures, then shades, whose columns are type
+    1's), where its column's strips are: the DMBR of their first image bank (col_bank), and
+    their first line (col_line; half-height h's is strip_line[h] more)."""
+    _, places = tex_columns()
+    places += [places[0]] * len(shades())
+    assert len(places) * TEX_W <= 128, "the types outgrow col_bank"
+    flat = [c for p in places for c in p]
+    return ([tex_bank() // 2 + (c // TEX_W) * SET_BANKS for c in flat],
+            [(c % TEX_W) * RAY_W for c in flat])
 
 
 def textures() -> list[list[list[int]]]:
@@ -783,13 +867,20 @@ def seen(h: int, pens: list[int]) -> list[int]:
     return pens[STRIP_HORIZON - n:STRIP_HORIZON + n]
 
 
-def pair_line(p: int, column_of) -> bytes:
-    """Strip line p (1-64): half-height p's seen rows from row 0, then 128 - p's from row 2p
-    (p 64: alone). column_of(h) gives a half-height's whole column."""
+def pair_pens(p: int, column_of) -> list:
+    """Strip line p's (1-64) pixels, as many as it uses: half-height p's seen rows from row
+    0, then 128 - p's from row 2p (p 64: alone). column_of(h) gives a half-height's whole
+    column (`strip`: of pens, or of anything a texel column holds, as tools/colour.py's)."""
     pens = seen(p, column_of(p))
     if p < PAIRS:
         pens += seen(2 * PAIRS - p, column_of(2 * PAIRS - p))
     assert len(pens) <= LINE * 4
+    return pens
+
+
+def pair_line(p: int, column_of) -> bytes:
+    """Strip line p (pair_pens), packed, its unused rows pen 0."""
+    pens = pair_pens(p, column_of)
     return pack(pens + [0] * (LINE * 4 - len(pens)))
 
 
@@ -802,14 +893,17 @@ def strip_place(h: int) -> tuple[int, int, int]:
     return (p - 1) // 16, ((p - 1) % 16) * 16, 0 if h <= PAIRS else 2 * p
 
 
-def strip_bank(tex: list[list[int]], part: int) -> bytes:
-    """Image bank `part` (0-3) of a texture: pairs 16 * part + 1 .. + 16, each 16 lines:
-    texel column u at lines 2u and 2u+1 (the ray's two screen columns). Light side only:
-    the dark side is the pen map PEN_DARK's as it copies."""
+def strip_bank(columns: list[list[int] | None], part: int) -> bytes:
+    """Image bank `part` (0-3) of a set of TEX_W texel columns (tex_columns; None: none, pen
+    0): pairs 16 * part + 1 .. + 16, each 16 lines: column k at lines 2k and 2k+1 (the ray's
+    two screen columns). Light side only: the dark side is the pen map PEN_DARK's as it
+    copies."""
     out = bytearray()
     for p in range(16 * part + 1, 16 * part + 17):
-        for u in range(TEX_W):
-            column = [tex[v][u] for v in range(TEX_H)]
+        for column in columns:
+            if column is None:
+                out += bytes(LINE * RAY_W)
+                continue
             out += pair_line(p, lambda h: strip(h, column)) * RAY_W
     assert len(out) == IMAGE
     return bytes(out)
@@ -840,7 +934,7 @@ def sprite_bank(art: list[list[int]], part: int) -> bytes:
 
 def spr_bank() -> int:
     """The first sprite image bank's cart bank: after the wall strips."""
-    return tex_bank() + len(textures()) * SET_BANKS * 2
+    return tex_bank() + tex_sets() * SET_BANKS * 2
 
 
 def hud_bank() -> int:
@@ -1090,13 +1184,15 @@ def title_bank() -> int:
 
 
 def strip_banks() -> list[tuple[int, bytes]]:
-    """(cart bank, 16 KiB) for every strips' image bank: by texture, then part; then by
+    """(cart bank, 16 KiB) for every strips' image bank: by set of texel columns, then part; then by
     sprite type, then part; then the HUD's and the icon's."""
     out = []
     bank = tex_bank()
-    for tex in textures():
+    columns = [pens for pens, _ in tex_columns()[0]]
+    columns += [None] * (tex_sets() * TEX_W - len(columns))
+    for k in range(0, len(columns), TEX_W):
         for part in range(SET_BANKS):
-            out.append((bank, strip_bank(tex, part)))
+            out.append((bank, strip_bank(columns[k:k + TEX_W], part)))
             bank += 2
     for t, art in enumerate(sprite_art(), 1):
         for part in range(sets_of(t)):
@@ -1160,8 +1256,8 @@ def generate() -> str:
         f"DOOR_TYPE = {door_type()}                  ;   then the door's (art/door.txt)",
         f"FRAME_TYPE = {door_type() + 1}                 ;   and its frame's (art/frame.txt),",
         f"EXIT_TYPE = {exit_type()}                  ;   and the exit's, a wall (art/exit.txt)",
-        f"TEX_IMAGE = ${tex_bank() // 2:02X}                ; DMBR of the first strips: type 1's;",
-        f"SET_BANKS = {SET_BANKS}                  ;   each type takes SET_BANKS image banks, 16 pairs each",
+        f"TEX_IMAGE = ${tex_bank() // 2:02X}                ; DMBR of the first strips (col_bank says whose);",
+        f"SET_BANKS = {SET_BANKS}                  ;   each set of TEX_W columns takes SET_BANKS image banks, 16 pairs each",
         f"PAIRS = {PAIRS}                     ; half-heights h and 2 * PAIRS - h share a strip line",
         f"BG_IMAGE = ${ICON_BANK // 2:02X}                ; the ceiling and floor: image bank BG_IMAGE,",
         f"BG_ROW = {BG_ROW}                    ;   lines 0-199, rows BG_ROW + screen row",
@@ -1330,9 +1426,9 @@ def generate() -> str:
         "spr_base:",
         *rows(spr_bases(), 16, ".db", byte),
         "",
-        ";; ---- by wall type from 1 (textures, door, frame, exit, then the shades), 4 bytes: the",
-        ";; DMBR of its strips' first image bank, its light side's pen map, its dark side's, 0. A",
-        ";; shade copies type 1's strips through a pen map that makes every pen its own.",
+        ";; ---- by wall type from 1 (textures, door, frame, exit, then the shades), 2 bytes: its",
+        ";; light side's pen map, its dark side's (its strips: col_bank, col_line). A shade copies",
+        ";; type 1's strips through a pen map that makes every pen its own.",
         "wall_draw:",
         *rows(wall_draw(), 16, ".db", byte),
         "",
@@ -1354,6 +1450,7 @@ def generate() -> str:
         "",
         ";; ---- the maps, a bank each, all at MAP_WINDOW (GAME_MAP): MMU4 maps the level's",
     ]
+    banks, lines = col_strips()
     for k, (name, m) in enumerate(load_maps().items()):
         out += [f";; maps/{name}.txt: 16x16, row-major (y * 16 + x); 0 is empty, 1-9 a wall type",
                 f"        .bank ${MAP_BANK + k:02X}",
@@ -1376,6 +1473,14 @@ def generate() -> str:
                 ";; the things, scenery and pickups: a count, then x, y (cells) and type for each",
                 f"        .db {len(m.things)}",
                 *[f"        .db {x}, {y}, {t}" for x, y, t in m.things],
+                ";; where each texel column's strips are (col_strips), by `texcols` byte: the DMBR",
+                ";; of their first image bank, then their first line. The same in every map's bank",
+                f"        .org ${COLS_AT:04X}",
+                *(["col_bank:"] if k == 0 else []),
+                *rows(banks, 16, ".db", byte),
+                f"        .org ${COLS_AT + 128:04X}",
+                *(["col_line:"] if k == 0 else []),
+                *rows(lines, 16, ".db", byte),
                 ";; the music (music/<tune>.txt, src/music.s), the tunes one after another (TUNES):",
                 ";; a note is its length in ticks, then its time constant (high byte first; 0: a",
                 ";; rest); a length of 0: back to the tune's start, the offset after it (a word). The",
@@ -1393,9 +1498,9 @@ def generate() -> str:
 
 def strips_stamp() -> str:
     """What the strips are made from: this script, the art (the textures, sprites, monster,
-    pickups, font) and the maps (the HUD's minimaps)."""
+    pickups, font), the maps (the HUD's minimaps) and the colours (which columns are one)."""
     h = hashlib.sha256(Path(__file__).read_bytes())
-    for path in sorted(ART.glob("*.txt")) + sorted(MAPS.glob("*.txt")):
+    for path in sorted(ART.glob("*.txt")) + sorted(MAPS.glob("*.txt")) + [COLOURS]:
         h.update(path.name.encode() + path.read_bytes())
     return h.hexdigest()
 
@@ -1421,12 +1526,13 @@ def ensure_strips() -> None:
         *rows([strip_place(h)[2] for h in range(MAX_H + 1)], 16, ".db", byte),
         "",
         ";; Then the textured wall strips, one image bank a file, by",
-        ";; absolute path (gcs reads .incbin files from the entry file's folder). Texture t",
-        ";; (1 up; the door last), half-height h, texel column u: pair p = h (h <= PAIRS) or",
-        ";; 2 * PAIRS - h, image bank TEX_IMAGE + (t - 1) * SET_BANKS + (p - 1) / 16, lines",
-        ";; ((p - 1) % 16) * 16 + 2u, + 1, from row 0 (h <= PAIRS) or 2p. Each holds only the",
+        ";; absolute path (gcs reads .incbin files from the entry file's folder). Each texel",
+        ";; column that differs once, TEX_W a set (tex_columns). A wall's `texcols` byte c (type",
+        ";; t, column u: 8 * (t - 1) + u) at half-height h: pair p = h (h <= PAIRS) or",
+        ";; 2 * PAIRS - h, image bank col_bank[c] + (p - 1) / 16, lines col_line[c] +",
+        ";; ((p - 1) % 16) * 16, + 1, from row 0 (h <= PAIRS) or 2p. Each holds only the",
         ";; rows the view shows of the wall; the dark side is PEN_DARK's as it copies. Sprite",
-        ";; types the same way from spr_base[type].",
+        ";; types as one set each, art column u at lines + 2u, from spr_base[type].",
     ]
     for bank, data in strip_banks():
         parts = [(0, data)]

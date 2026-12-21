@@ -1,2 +1,20 @@
-; Wall type 7: pitch, a shade (no strips of its own: one pen on each side), as wall6.txt.
-shade # #
+; Wall type 7: the riveted panel with a hazard plate on its upper half, yellow and black
+; chevrons. 16 rows of 8, as wall1.txt. Columns 0 and 7 are the panel's (wall2.txt), and the
+; plate is the same mirrored (1 as 6, 2 as 5, 3 as 4): 3 new columns. colour/colours.txt
+; colours it (columns 1-6, rows 1-7) with the exit's ramp, `switch`.
+--------
+--####--
+---##---
+-#----#-
+-##--##-
+--####--
+---##---
+-#----#-
+-+----+-
+-++++++-
+-++++++-
+-++++++-
+-++++++-
+-+#++#+-
+-++++++-
+--------

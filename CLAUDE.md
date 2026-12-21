@@ -37,7 +37,7 @@ and the milestones. `docs/extended-ram.md`: using the BIOS's store for more RAM,
   depths: each needs a start and an exit); the rest are test maps. A new map moves the
   strips up a bank: the 2M cart has room for one more.
 - `art/`: `icon.txt`, the menu icon (64x64 characters, `.` `-` `+` `#` for pens 0-3);
-  `wall1.txt`-`wall7.txt`, the walls by map digit: a texture (8x16, light side) or a shade,
+  `wall1.txt`-`wall9.txt`, the walls by map digit: a texture (8x16, light side) or a shade,
   the one line `shade L D` (a pen each side, no strips: `wall_draw`'s pen maps; types after
   the exit's, `wall_types`; wall1 must be a texture);
   `door.txt`, the door; `frame.txt`, the walls beside a door; `exit.txt`, the exit's switch; `sprite1.txt`... the sprites by type (8x16, `.` see-through);
@@ -46,8 +46,18 @@ and the milestones. `docs/extended-ram.md`: using the BIOS's store for more RAM,
   co-op; `gun1.txt`, `gun2.txt`, the gun held
   and firing (32x48, `-` shows white);
   `font.txt`, the HUD's and the title's 5x5 font (A-Z). Packed by `tools/tables.py`.
+- `colour/colours.txt`: the colour pack's source (a ramp of 4 colours for each picture in
+  `art/` (an area of a wall may take its own: `1-6:1-7=painting`) and each part of the HUD's, icon's, title's and notices' image banks, `PARTS` in
+  `tools/colour.py`), which writes `out/colour/COMplete FPS (2026) (Homebrew).gcpack` for the
+  current cart (generated, not committed: a COMplete emulator `.gcpack`, by the cart's CRC;
+  `release.py` ships it). Everything on screen is DMA'd from the image banks, so the pack
+  colours their source pixels. `check.py`'s `colour` check runs `colour.py --check` (every
+  screen in `VIEWS` wholly coloured); a new picture or image bank part needs a line, a new
+  screen a view. `--screenshots` writes `docs/images/colour/`.
 - `out/strips/*.bin`, `out/strips.s`: the wall, door and sprite strips (4 image banks a
-  type: only the rows the view shows, half-heights h and 128 - h sharing a line), the
+  set of 8 columns: only the rows the view shows, half-heights h and 128 - h sharing a line;
+  the walls' by texel column, each that differs in pens or colours once, `tex_columns`,
+  found by `col_bank` and `col_line` at `$8F00` in every map's bank; a sprite type a set), the
   HUD's image, the title screen's and the icon's bank (with the view's ceiling and floor), and first the
   strips' place by half-height, in the code's bank (a 2M cart, to bank $AD; the HUD at
   $22-$23 but for the security check's byte, which gcs needs free there),
@@ -74,8 +84,8 @@ and the milestones. `docs/extended-ram.md`: using the BIOS's store for more RAM,
 - `tools/`: `check.py` (build and test), `build.py` (tables, then the game's cart, no tests),
   `run.py` (build, then play in `gc-desktop`: the game, or `--map NAME` at once from its start), `tables.py` (writes `src/tables.s`, `editor/rules.txt` and the
   strips from the maps and the art), `editor_check.py` (the editor's verdicts on maps and level lists against
-  `tables.py`'s), `release.py` (the release's files in `out/release/`: the cart as `COMplete FPS (2026) (Homebrew).tgc`
-  and notes from `CHANGELOG.md`; `docs/release.md` has the steps), `social.py` (`docs/social-preview.png`, the
+  `tables.py`'s), `colour.py` (the colour pack), `release.py` (the release's files in `out/release/`: the cart as `COMplete FPS (2026) (Homebrew).tgc`,
+  its `.gcpack`, and notes from `CHANGELOG.md`; `docs/release.md` has the steps), `social.py` (`docs/social-preview.png`, the
   README's banner and the repo's social preview, from `docs/images/`), `model.py`
   (the ray caster, doors, sprites and walking in Python: the exact values scenarios
   assert), `peek.py`
