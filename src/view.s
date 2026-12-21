@@ -296,25 +296,24 @@ draw:   movw rr12, #drawn0
         mov r7, r11
         sll r7
         mov DMY2, r7            ; to screen columns 2i, 2i+1
-        clr r4                  ; then the wall: its type's record in wall_draw (4 bytes a
-        mov r5, r1              ;   type), rr4 = 4 * (type - 1); its strips, half-height h's
-        srl r5                  ;   (strip_bank, strip_line, strip_row) from its first
-        and r5, #$7C            ;   image bank
-        clr r2
-        mov r3, r0
+        clr r4                  ; then the wall: its type's record in wall_draw (2 bytes a
+        mov r5, r1              ;   type), rr4 = 2 * (type - 1)
+        srl r5
+        srl r5
+        and r5, #$3E
+        mov r7, wall_draw(rr4)  ; its pen map: the light side's,
+        bbc r0, #7, .light
+        mov r7, wall_draw + 1(rr4)  ;   or the dark side's (a texture's: each pen one darker)
+.light: mov DMPL, r7
+        mov r5, r1              ; its strips: its column's (rr4 = the texcols byte; col_bank
+        clr r2                  ;   and col_line, in the map's bank), half-height h's in
+        mov r3, r0              ;   them (strip_bank, strip_line, strip_row)
         and r3, #$7F            ; rr2 = h
         mov r7, strip_bank(rr2)
-        add r7, wall_draw(rr4)
+        add r7, col_bank(rr4)
         mov DMBR, r7
-        mov r7, wall_draw + 1(rr4)  ; its pen map: the light side's,
-        bbc r0, #7, .light
-        mov r7, wall_draw + 2(rr4)  ;   or the dark side's (a texture's: each pen one darker)
-.light: mov DMPL, r7
-        mov r5, r1              ; lines + 2u
-        sll r5
-        and r5, #$0E
         mov r7, strip_line(rr2)
-        or r7, r5
+        or r7, col_line(rr4)
         mov DMY1, r7
         mov r4, strip_row(rr2)
         mov r2, #HORIZON        ; rows HORIZON - n .. HORIZON + n (as `copy` does, here for speed)

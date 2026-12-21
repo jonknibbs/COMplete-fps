@@ -9,7 +9,7 @@
 # they are; turning to face them wakes them, they come and kill the player, and the level
 # starts again with the door locked, no key, and the key back where it lay. At 28 the
 # door, set into its cell, from tools/model.py pack 0380 06C0 C0: its plane east-west,
-# between the frames on the walls either side (texcols $30-$37).
+# between the frames on the walls either side (texcols $50-$57).
 # (Hashes blessed after looking, 2026-12-19: at frame 28 the door's dark planks filling the
 # view, the bar under it with the map, N, the health bar and LOCKED; at 115 the whole door,
 # dark in its frame, between dark brick walls, and the bar with 12 rounds and the key.)
@@ -23,7 +23,7 @@ press = ["30:a:3", "50:down:60", "130:up:90", "230:a:3", "400:right:40"]
 frame = 28
 ram = ["@hud_door=02", "@hud0=060263", "@hud1=060263", "@locks=02", "@keys=00", "@stype=050505", "@taken=00",
        "@heights=63605F5D5B59575553514F4C4A484745C5C5C5C5C6C5C5C5C5C5C6C5C5C5C5C5C6C5C5C5C5C5C5C5C5C5C6C6C6C5C5C5C5C5C5C5C5C5C5C5C6C6C6C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C6C54547484A4C4F51535557595B5D5F6063",
-       "@texcols=30313131313131323232323233333333282828282828282829292929292929292A2A2A2A2A2A2A2A2A2B2B2B2B2B2B2B2B2B2C2C2C2C2C2C2C2C2C2D2D2D2D2D2D2D2D2E2E2E2E2E2E2E2E2E2F2F2F2F2F2F2F2F34343434353535353536363636363637"]
+       "@texcols=50515151515151525252525253535353484848484848484849494949494949494A4A4A4A4A4A4A4A4A4B4B4B4B4B4B4B4B4B4C4C4C4C4C4C4C4C4C4D4D4D4D4D4D4D4D4E4E4E4E4E4E4E4E4E4F4F4F4F4F4F4F4F54545454555555555556565656565657"]
 hash = "4774462A"
 
 [[check]]

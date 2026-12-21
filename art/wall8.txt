@@ -1,0 +1,20 @@
+; Wall type 8: brick with a painting on its upper half, a mountain over a lake in a dark
+; frame. 16 rows of 8, as wall1.txt. Columns 0 and 7 are brick's own, so they share its
+; strips; rows 0 and 8-15 are brick's, so columns 1-6 are each new: 6 columns, 48 KiB.
+; colour/colours.txt colours columns 1-6, rows 1-7 (the painting) with a ramp of their own.
+-+++-+++
+-######+
+-#----#+
+-#+--+#-
++#----#+
++#+--+#+
++#-++-#+
+-######-
+-+++-+++
+-+++-+++
+-+++-+++
+--------
+++-+++-+
+++-+++-+
+++-+++-+
+--------

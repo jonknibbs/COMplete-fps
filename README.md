@@ -59,6 +59,39 @@ the open BIOS in COMplete's
 If you have dumps of your own console's BIOS, you can load those instead. The console's menu
 boots first: tap the cart's icon to start the game.
 
+### In colour
+
+Each release also has a colour pack for COMplete, `COMplete.FPS.2026.Homebrew.gcpack`: brick,
+stone, wood and steel walls under a slate ceiling, red monsters, violet brutes, green barrels,
+an amber HUD and an orange title. The Game.com's screen is four greys, so the colour is the
+emulator's: the cart is the same either way.
+
+1. Download the `.gcpack` from the same release as the cart (a pack fits one build of the
+   cart: the release notes give the name to install it as, the cart's CRC32).
+2. Copy it into COMplete's `colour-packs` folder (create it if it isn't there), named
+   `<CRC>.gcpack`: `%APPDATA%\COMplete\colour-packs` on Windows,
+   `~/Library/Application Support/COMplete/colour-packs` on macOS,
+   `~/.config/complete-gamecom/colour-packs` on Linux, or `settings/colour-packs` beside a
+   portable install.
+3. Open the cart: the pack loads with it. **Video → Colour packs** turns packs off.
+
+To try it without installing it, open it with **Open...** in **Tools → Colourize...**, or run
+`gc-cli run --cart <cart> --colour-pack <pack>`.
+
+<p>
+<img src="docs/images/colour/title.png" width="32%" alt="The title in colour: COMPLETE FPS in orange over the levels in cream, between bands of brick">
+<img src="docs/images/colour/halls.png" width="32%" alt="The halls in colour: red brick walls, olive doors in steel frames, a slate ceiling and a brown floor">
+<img src="docs/images/colour/crowd.png" width="32%" alt="Lamps, green barrels and a red monster in colour, with the amber HUD and the red health bar">
+<img src="docs/images/colour/stone.png" width="32%" alt="Rough stone walls round a rusted grate, in colour">
+<img src="docs/images/colour/brute.png" width="32%" alt="A violet brute close up, with the gunmetal shotgun raised">
+<img src="docs/images/colour/intermission.png" width="32%" alt="The intermission in colour: THE GATE COMPLETE in orange, the counts in amber">
+</p>
+
+`colour/colours.txt` is the pack's source: a ramp of four colours for each picture in `art/`
+and each part of the HUD and the screens. `python tools/colour.py` writes the pack for the
+current cart into `out/colour/`; `--screenshots` makes the pictures above again (and the rest
+in `docs/images/colour/`).
+
 ## Controls
 
 The keys are COMplete's defaults.
@@ -122,6 +155,7 @@ python tools/check.py      # builds out/complete-fps.tgc and runs every test
 python tools/build.py      # builds the cart only
 python tools/run.py        # builds it and plays it in COMplete's window (gc-desktop)
 python tools/tables.py     # after changing tools/tables.py, a map in maps/ or the art in art/
+python tools/colour.py     # the colour pack for the cart, in out/colour/
 ```
 
 The tests are headless scenarios (`tests/scenarios/`) that play the cart in `gc-cli` and check
@@ -240,10 +274,17 @@ room for only one more. To add more, remove maps you don't need first.
   as a checkerboard, and walls and doors cannot use it.
 - **As the game shows it** previews the art: a wall's light side (east and west faces) and
   dark side (north and south), or a sprite over the ceiling and floor.
-- A wall can be a **Texture** (a picture, which takes 64 KiB of the cart) or a **Shade** (one
-  plain pen on each side, which takes 4 bytes). `wall1` must stay a texture.
+- A wall can be a **Texture** (a picture) or a **Shade** (one plain pen on each side, which
+  takes 4 bytes). `wall1` must stay a texture. A texture takes 8 KiB of the cart for each of
+  its columns that no other wall has, at most 64 KiB. Columns that repeat, in the same wall or
+  in another wall with the same colours (`colour/colours.txt`), are stored once. So a wall
+  that is another wall with a picture, a sign or a vent on it costs only its new columns.
+  Four are: `wall6` a torch on stone (4 new columns), `wall7` a hazard plate on the panel
+  (mirrored, 3), `wall8` a painting on brick (6) and `wall9` cracked brick (4). `wall8`'s line
+  in `colour/colours.txt`, `art wall8 brick 1-6:1-7=painting`, colours it as brick but for
+  texel columns 1-6, rows 1-7, the painting, which take a ramp of their own.
 - The **+** next to **Walls** adds the next `art/wall<n>.txt` (up to 9) as a shade. Paint it
-  into maps as its digit.
+  into maps as its digit. All nine are taken now: to add one, redraw one you don't use.
 - Save (Ctrl+S) writes the file and runs `tools/tables.py`, which remakes the tables, strips
   and `editor/rules.txt`. Then build the cart to play it. Anything you draw shows at once in
   the map and the walk-through, even before you save it.

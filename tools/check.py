@@ -3,6 +3,7 @@
     python tools/check.py              # every scenario; prints only failures and a total
     python tools/check.py walk       # the named scenarios (file stems)
     python tools/check.py -v           # also print passing lines
+    python tools/check.py colour       # only the colour pack's check (tools/colour.py --check)
 
 A scenario is a gc-cli scenario (see the emulator's tests/scenarios/README.md) with three
 additions, which this script turns into plain gc-cli keys in out/scenarios/:
@@ -28,7 +29,8 @@ Then `coop-two`: two consoles, the release cart in each, joined by gc-cli's link
 from the title and play a little, on the open BIOS and on the console's; each must hold its
 own player and the other's as the other holds them (`link_check`). And `coop-play`: a short
 play test of each co-op start (tools/playtest.py, one seed, the open BIOS): both consoles
-still playing, keeping up, their games the same.
+still playing, keeping up, their games the same. And `colour`: the colour pack
+(tools/colour.py) colours every screen it looks at wholly.
 
 It first checks that src/tables.s and editor/rules.txt are what tools/tables.py makes. With
 every scenario, once the level creator is built (editor/target/release), it also checks that
@@ -167,7 +169,7 @@ def link_each(text: str, where: str) -> str:
 # and as turned most of 30 ticks (F0-FC): how many ticks of a held button fall inside the
 # steps depends on the frames' timing, which every change to the drawing moves. The open BIOS runs the game at once;
 # the console's (gc-cli's default ROM folder, not in this repo) needs the launch tap and
-# shows the title 1100 frames on. Their UART stubs differ (src/engine.s, link_irq).
+# shows the title 1100 frames on. Both BIOSes' UART stubs call link_irq (src/engine.s).
 LINK_PRESS = ["20:down:3", "35:down:3", "50:down:3", "65:a:3", "80:a:3", "95:down:3", "110:a:3"]
 LINK_A = ["160:a:3", "200:right:30"]
 LINK_B = ["200:up:60"]
@@ -237,13 +239,14 @@ def main() -> int:
     paths = sorted(SCENARIOS.glob("*.toml"))
     two = not args or "coop-two" in args       # the two-console check (link_check)
     play = not args or "coop-play" in args     # the short play tests (tools/playtest.py)
-    named = [a for a in args if a not in ("coop-two", "coop-play")]
+    colour = not args or "colour" in args      # the colour pack (tools/colour.py --check)
+    named = [a for a in args if a not in ("coop-two", "coop-play", "colour")]
     if args:
         paths = [p for p in paths if p.stem in named]
         missing = set(named) - {p.stem for p in paths}
         if missing:
             sys.exit(f"no such scenario: {', '.join(sorted(missing))}")
-    if not paths and not two and not play:
+    if not paths and not two and not play and not colour:
         print("no scenarios")
         return 1
     gen = OUT / "scenarios"
@@ -288,6 +291,12 @@ def main() -> int:
                 failed += 1
             elif verbose:
                 print(f"PASS coop-play {test}")
+    if colour:
+        total += 1
+        if subprocess.run([sys.executable, ROOT / "tools" / "colour.py", "--check"]).returncode:
+            failed += 1
+        elif verbose:
+            print("PASS colour")
     print(f"{total - failed}/{total} passed")
     if not args and editor_check.EDITOR.exists():     # the level creator, when it is built
         bad = editor_check.compare()

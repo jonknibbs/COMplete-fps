@@ -427,7 +427,7 @@ impl Editor {
                 ui.add_space(space::M);
                 let kind = self.art.art.shade.is_some();
                 let options = [
-                    (false, icons::IMAGE_SQUARE, "Texture", "A picture: 4 image banks (64 KiB) of strips in the cart"),
+                    (false, icons::IMAGE_SQUARE, "Texture", "A picture: 8 KiB of strips in the cart for each column no other wall has"),
                     (true, icons::SQUARE_HALF, "Shade", "One pen on each side: no strips, 4 bytes of the cart"),
                 ];
                 if let Some(shade) = theme::segmented(ui, kind, &options) {
@@ -605,7 +605,7 @@ impl Editor {
             theme::message(ui, Tone::Info, "Saving remakes the cart's tables and strips (tools/tables.py). Build the cart to play it.");
             if wall {
                 let shade = a.shade.is_some();
-                theme::message(ui, Tone::Info, if shade { "A shade takes 4 bytes of the cart." } else { "A textured wall takes 64 KiB of the cart; a shade takes 4 bytes." });
+                theme::message(ui, Tone::Info, if shade { "A shade takes 4 bytes of the cart." } else { "A textured wall takes 8 KiB of the cart for each of its columns that no other wall has (in the same colours): at most 64 KiB. A shade takes 4 bytes." });
             }
         });
     }
@@ -658,8 +658,14 @@ mod tests {
         assert_eq!(e.art.rows[0][0], 3);
         e.undo();
         assert_eq!(e.art.rows, picture, "nothing to undo past opening it");
-        // a wall saved as a shade, made a texture: the brick to start from
-        e.open(root(), "wall6").unwrap();
+        // a wall saved as a shade, made a texture: the brick to start from (the game's walls
+        // are all textures, so a shade of its own in a folder of its own)
+        let dir = std::env::temp_dir().join(format!("complete-fps-shade-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("art")).unwrap();
+        std::fs::write(dir.join("art/wall6.txt"), "; a shade\nshade + #\n").unwrap();
+        let opened = e.open(&dir, "wall6");
+        std::fs::remove_dir_all(&dir).unwrap();
+        opened.unwrap();
         assert!(e.art.shade.is_some());
         e.set_shade(None, &brick);
         assert_eq!(e.art.rows, brick.rows);

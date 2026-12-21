@@ -1,0 +1,19 @@
+# A wall with a picture on it (tests/carts/decal.s): wall 8, brick with a painting, whose
+# texel columns 0 and 7 are brick's own (their strips shared: col_bank, col_line) and 1-6
+# its own four (1 and 6 alike, 2 and 5). In maps/decal.txt from (7.5, 6.25) facing west a
+# little south: a block of it close (its east face light, its north face dark) and the west
+# wall of it behind, brick beyond. Type 8: texcols $38-$3F. heights and texcols from
+# tools/model.py decal 0780 0640 7C.
+# (Hash blessed after looking, 2026-12-21: the block close on the left, a framed mountain
+# over a lake on the upper half of its light face, the same darker on its north face, and three more along
+# the west wall, the brick round each unbroken.)
+description = "A painted wall: brick's columns shared, the painting's own"
+source = "tests/carts/decal.s"
+open_bios = true
+frames = 21
+
+[[check]]
+frame = 20
+ram = ["@heights=0D2121212121212121212121212121212121212121212121212121212121212122A1A09E9D9C9B990D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E",
+       "@texcols=0138383838393939393A3A3A3A3B3B3B3B3C3C3C3C3D3D3D3D3E3E3E3E3F3F3F3F38393A3B3C3D3F3A3B3C3C3D3E3E3F3F3839393A3A3B3C3C3D3D3E3E3F3838393A3A3B3B3C3C3D3E3E3F3F000101020203030405050606070700000101020303040405"]
+hash = "681D56A9"

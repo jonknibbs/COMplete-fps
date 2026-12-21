@@ -1,0 +1,19 @@
+; Wall type 9: cracked brick, a crack down through three courses and a chip out of one.
+; 16 rows of 8, as wall1.txt, in brick's own colours. Columns 0, 1, 6 and 7 are brick's, so
+; they share its strips: 4 new columns.
+-+++-+++
+-+++-#++
+-+++#+++
+----#---
+++-#++-+
+++-+#+-+
+++-#++-+
+---#----
+-+#+-+++
+-+##-+++
+-+#+-+++
+--------
+++-+++-+
+++-+++-+
+++-+++-+
+--------

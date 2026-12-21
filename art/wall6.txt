@@ -1,4 +1,20 @@
-; Wall type 6: slate, a shade (no strips of its own: one pen on each side). `shade L D`: pen
-; L on the light side, D on the dark, each . - + or #. Pens 0 and 1 are the ceiling's and
-; the floor's, so a shade of them loses its edge against them.
-shade + #
+; Wall type 6: stone with a torch on it, a flame in an iron cup. 16 rows of 8, as wall1.txt.
+; Columns 0, 1, 6 and 7 are stone's (wall3.txt), so they share its strips: 4 new columns.
+; The flame is pen 1 on stone's face, pen 2; colour/colours.txt colours columns 2-5, rows 1-4
+; with a ramp of its own (its pens 2 and 3 stone's); the cup and its arm are stone's joints.
+--------
+-++++++-
+-++--++-
+-+----+-
+-##--##-
+--####--
++++##+++
++++##+++
++++#++++
+########
+----#---
+-+++#-++
+-+++#-++
+-+++#-++
+-+++#-++
+########

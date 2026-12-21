@@ -1,0 +1,18 @@
+# The other decorated walls (tests/carts/decal-east.s), along the east wall of maps/decal.txt
+# from (10.5, 8) facing east: the torch on stone (wall 6: texcols $28-$2F; stone's columns
+# 0, 1, 6, 7 shared, 2-5 its own), the hazard sign on the panel (7: $30-$37, mirrored) and
+# cracked brick (9: $40-$47, brick's columns 0, 1, 6, 7). heights and texcols from
+# tools/model.py decal 0A80 0800 00.
+# (Hash blessed after looking, 2026-12-21: stone with two torches on the left, two hazard
+# plates in the middle, cracked brick on the right, brick at either end; close up and in
+# colour too: a yellow flame in an iron cup, yellow and black chevrons, a dark crack.)
+description = "Decorated walls: a torch, a hazard sign, cracked brick"
+source = "tests/carts/decal-east.s"
+open_bios = true
+frames = 21
+
+[[check]]
+frame = 20
+ram = ["@heights=13131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313131313",
+       "@texcols=2B2B2C2C2D2D2D2E2E2F2F28282829292A2A2A2B2B2C2C2D2D2D2E2E2F2F2F303031313232323333343434353536363637373030303131323233333334343535353636373740404041414242434343444445454546464747474040414142424243434444"]
+hash = "DF6CC886"

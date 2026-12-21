@@ -907,11 +907,11 @@ is EXTRA RAM's (`other`, the handshake, the event rings, the UART's buffers: `F3
   number on both fails (back to the title, to try again); B goes back. The UART runs at
   22.3 kbaud from Timer0, its interrupt (through the RAM vector `0100` and bank `A5`)
   filling a 64-byte ring and sending another; the DMA's waits now keep IE0 as it was
-  (`push IE0`) so its interrupt survives a frame. The BIOSes' UART stubs differ: the
-  console's calls the handler (MMU2 pushed, the interrupted code's registers), so
-  `link_irq_call` saves r0-r3 and returns; the open BIOS's jumps to it in register bank
-  `$38` as Timer1's, so `link_irq` leaves by `jmp $2142`. `link_open` installs the one
-  that fits (`console_bios`, the check `power_off` makes).
+  (`push IE0`) so its interrupt survives a frame. The BIOS's UART stub calls the
+  handler (MMU2 pushed, the interrupted code's registers), so `link_irq` saves r0-r3 and
+  returns. (The open BIOS jumped to it in register bank `$38` until the studio's of
+  2026-12-21, so there were two handlers, `link_open` choosing by `console_bios`; the
+  emulator's open BIOS now calls, as the console's does, and one handler serves both.)
 - **The game for two.** A monster goes for the nearer player (the larger axis distance,
   player 1 on a tie: `mon_one`), its blows heard only on that player's console (effects of
   the other player's part are quiet: `sfx_quiet`); a door doesn't shut on either player.
@@ -1093,12 +1093,79 @@ Kills and items are counted from the game's state as the intermission is drawn: 
 - **Limits:** the cart has room for one more map (each takes a bank before the strips, test
   maps too): a thirteenth outgrows the 2M cart, and tables.py now says so in those words.
 
+## Strips by column (done)
+
+The cart was full (its last bank `$F9`), and a texture took 64 KiB however much of it
+repeated: brick has 3 different texel columns of its 8, the riveted panel 4, the exit 4.
+The textures' 64 columns hold 38 that differ. Now each is stored once, so a wall that is
+another with something on it (a picture, a sign, a skirting board) costs only its new
+columns, 8 KiB each.
+
+- **Strips:** `tex_columns` (`tools/tables.py`) lists the columns in the order they first
+  appear, one for each that differs in its pens or in its colours (`colour/colours.txt`'s
+  `art` line for its picture: two textures in different ramps keep their own, so the colour
+  pack can still colour each; an `art` line may give an area of a wall its own ramp,
+  `u0-u1:v0-v1=ramp`, so the key is each pixel's ramp). Eight make a set, laid out as a texture's were (column k at
+  lines 2k and 2k + 1 of each pair's 16), SET_BANKS image banks; the last set's spare
+  columns are pen 0. 38 columns: 5 sets, not 8.
+- **Finding them:** `col_bank` (the set's first DMBR) and `col_line` (2k), 128 bytes each
+  by `texcols` byte (8 * (type - 1) + u: its bit 7 is always 0), at `COLS_AT` (`$8F00`)
+  in every map's bank, as the music is: one is always at MMU4, and the code's and tables'
+  banks have no room. Shades take type 1's columns. `draw` adds `col_bank` to
+  `strip_bank[h]` and ors `col_line` into `strip_line[h]`, where it worked out the type's
+  bank and `2u`. `wall_draw` is now 2 bytes a type, its pen maps (the bank, and a pad byte,
+  went): 22 bytes back in bank `$21` for an extra `srl` in `draw`.
+- **Same pixels:** every texture's column at every half-height is the same 128 bytes as
+  before, in its new place (all 8192 lines compared); the pictures' hashes and the colour
+  check pass unchanged. `tools/colour.py` colours each stored column pixel by pixel from
+  its ramps, scaled as `strip` scales its pens (`pair_pens`).
+- **Cost** (`gc-cli profile`, `play.tgc` turning, 2026-12-21): `draw` 22.6% self, as at
+  the last commit (22.4% before `wall_draw`'s extra `srl`); 29.4 draws a second, as before.
+- **The painted wall:** `art/wall8.txt`, brick with a framed mountain over a lake on its
+  upper half (rows 1-7; it filled rows 2-14 at first, too big), in `colours.txt` as brick
+  with columns 1-6, rows 1-7 in the ramp `painting`. Its columns 0 and 7 are brick's 0 and 1
+  (brick's 7 is its 1); below the picture is brick, whose courses aren't mirrored, so 1-6
+  are each new: 6 new columns (4 when the picture filled the wall, mirrored). 44 columns
+  make 6 sets: this one began the sixth, which has 4 spare.
+  As a texture it takes type 6, so the door, the frame, the exit and the shades move up one
+  (DOOR_TYPE 7, texcols `$30-$37`; EXIT_TYPE 9; the shades 10 and 11): the `door`,
+  `door-half`, `key` and `shade` scenarios' bytes of those types are 8 more, as the model
+  gives. No level uses it yet.
+- **Test:** `decal` (`maps/decal.txt`, `tests/carts/decal.s`): a block of it close, both
+  sides, and the west wall of it behind; `heights` and `texcols` from the model and a
+  picture, blessed after looking. It is a view of `colour.py`'s check too.
+- **Cart:** the strips end at `$E9` (the new map moved them up a bank), `$EA`-`$FF` (176
+  KiB) free; bank `$21` has 53 bytes free (34 before), `$20` 42.
+
+## More decals (done)
+
+Three more walls that are another with something on it, as `wall8`: every digit 1-9 is now a
+texture. The shades `wall6` (slate) and `wall7` (pitch) went for them: no level used them.
+
+- **The walls:** `wall6` a torch on stone (a flame, pen 1 on stone's face, in an iron cup of
+  stone's joint pen; `colours.txt` gives columns 2-5, rows 1-4 the ramp `torch`, whose pens
+  2 and 3 are stone's): stone's columns 0, 1, 6, 7, 4 new. `wall7` a hazard plate on the
+  panel's upper half, yellow and black chevrons in the exit's ramp `switch`, mirrored: the
+  panel's columns 0 and 7, 3 new. `wall9` cracked brick, a crack down three courses and a
+  chip, in brick's colours: brick's 0, 1, 6, 7, 4 new. (A "!" on the plate read as an "A";
+  a flame on stone's dark joint pen showed as a black box without the colour pack.)
+- **Types:** the textures are types 1-9, so the door, frame and exit move up 3 (DOOR_TYPE
+  10, texcols `$48-$4F`; EXIT_TYPE 12) and the painting 2 (type 8, `$38-$3F`): the `door`,
+  `door-half`, `key` and `decal` scenarios' bytes of those types, as the model gives. There
+  are no shades, so the `shade` scenario and its map and cart went; `tables.py` and the
+  editor still take a shade, as any wall file.
+- **Test:** `decal-east` (`tests/carts/decal-east.s`): the three along the east wall of
+  `maps/decal.txt`; `heights` and `texcols` from the model and a picture, blessed after
+  looking (and close up, in colour). A view of `colour.py`'s check too.
+- **Cart:** 55 columns, 7 sets (one more). The strips end at `$F1`, `$F2`-`$FF` (112 KiB)
+  free.
+
 ## Later
 
 EXTRA RAM's larger tiers (HALF, ALL: `docs/extended-ram.md`), for what wants more RAM than
 co-op. Co-op on hardware with a real cable.
 
-Room for more maps: the cart is full, and each map takes a bank of its own though it uses
+Room for more maps: the cart was full (before Strips by column), and each map takes a bank of its own though it uses
 about 650 bytes of it (and the music 417). Maps sharing banks would need `GAME_MAP` to
 move with the level (it is fixed at `$8000`), or the test maps out of the game's cart.
 

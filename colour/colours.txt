@@ -1,0 +1,132 @@
+# The colour pack's source: what colour everything the game draws takes in the COMplete
+# emulator. tools/colour.py turns this, the art (art/*.txt) and the image banks tools/tables.py
+# lays out into out/colour/COMplete FPS (2026) (Homebrew).gcpack for the current release cart.
+# Edit this, then run `python tools/colour.py`; never edit the .gcpack by hand.
+#
+# Everything the game shows is copied by DMA from its image banks (the strips, the HUD's, the
+# icon's, the title's and the notices'), so a picture keeps its colour however it is scaled,
+# and the dark side of a wall (the pen map PEN_DARK) takes the same ramp one shade darker.
+#
+# ramp <name> <white> <light> <dark> <black>
+#     Four colours, one for each of the art's pens: '.' (pen 0), '-' (1), '+' (2) and '#'
+#     (3). On screen a pixel takes its ramp's colour for the pen it shows, so a wall's dark
+#     side shows each pen one darker, and the gun ('-' through PEN_GUN) shows its white.
+# art <picture> <ramp> [<pen>=<ramp> ...]
+#     Colours art/<picture>.txt wherever the game draws it (its strips at every size, or its
+#     place in an image bank) with the ramp; a pen (. - + #) may take a ramp of its own.
+#     A sprite's '.' is see-through and never coloured. `*` ends a name as a wildcard; the
+#     first line that names a picture counts. Every picture the game draws needs a line.
+# art <wall> <ramp> [<columns>:<rows>=<ramp> ...]
+#     A wall, door or exit may also give an area its own ramp: texel columns 0-7 and rows
+#     0-15 (as 1-6:1-7=painting; later areas over earlier). The cart stores each texel
+#     column once wherever its pens and colours repeat, so a wall that is another with a
+#     picture on it shares the other's columns where they match, colours and all.
+# part <name> <ramp> [<pen>=<ramp> ...]
+#     The same, for a piece of an image bank drawn by tools/tables.py rather than from one
+#     picture (tools/colour.py's PARTS say where each is). Every part needs a line.
+#
+# A wall that is a shade (art/wall<n>.txt: `shade L D`) has no strips: the cart copies wall
+# 1's through a pen map, so it shows wall 1's colours. None is a shade now.
+
+# ---- The walls, the door, its frame and the exit
+ramp brick    f0dcc4 c8b496 a8503a 4a1e16     # mortar, red brick, the dark side
+ramp panel    e6eef6 b0c0d0 6a7e94 26303e     # riveted steel, blue-grey
+ramp stone    ece6d4 b8b09a 807a68 343028     # rough stone, warm grey
+ramp wood     f8e4b8 d4a060 8a5a2c 3a2010     # planks, the grain, the gaps
+ramp grate    ecdcc8 b8865c 6e7078 18181e     # a rusted frame, steel bars, darkness
+ramp door     eef0d8 a8b070 646e34 262c14     # olive-drab planks in a dark frame
+ramp jamb     e8eef4 b8c2cc 7c8894 2c343e     # the steel beside a door
+ramp switch   fff6c8 f2c838 b07418 3a2008     # the exit: a hazard-yellow plate
+ramp painting f4f8ff 9cc8ec 5e8a64 3c2410     # wall8's: sky and lake, the mountain, its frame
+ramp torch    fff6d0 ffc838 807a68 343028     # wall6's flame, on stone's face and joints
+
+art wall1 brick
+art wall2 panel
+art wall3 stone
+art wall4 wood
+art wall5 grate
+art wall6 stone 2-5:1-4=torch              # stone, the flame its own (columns 2-5, rows 1-4)
+art wall7 panel 1-6:1-7=switch             # the panel, the hazard plate in the exit's yellow
+art wall8 brick 1-6:1-7=painting           # brick, the painting its own (columns 1-6, rows 1-7)
+art wall9 brick                            # cracked brick
+art wall* brick
+art door  door
+art frame jamb
+art exit  switch
+
+# ---- Scenery
+ramp barrel   eaf8d4 c8e874 5a9a2c 1c3810     # a toxic-green drum
+ramp lamp     fffbe0 fff09a a89470 2e2a22     # its glowing glass, a brass pole
+ramp plant    e2f4d2 9cd476 4a9a3c 183e1a
+ramp column   f4f0e8 d6cebe a09888 4a463e     # pale marble
+
+art sprite1 barrel
+art sprite2 lamp
+art sprite3 plant
+art sprite4 column
+art sprite* column
+
+# ---- Monsters, pickups, the other player
+ramp demon    ffe0c8 f0a070 b42a22 3a0808     # the monster: orange face, red body
+ramp brute    ece0f8 c0a0e0 6a3c9a 22103a     # the brute: violet
+ramp medkit   ffffff f4f4f0 a8a8a8 c81e1e     # a white box with a red cross
+ramp crate    f6ecc4 d8c070 8a7a3a 3a3010     # olive, the rounds dark
+ramp keygold  fff4c0 f0c838 b08818 6a4a08
+ramp soldier  e4fcff a0e0f0 4a8a3a 1a3018     # a cyan visor, green armour
+
+art monster* demon
+art brute*   brute
+art health   medkit
+art ammo     crate
+art key      keygold
+art player   soldier
+
+# ---- The gun (drawn through PEN_GUN: '-' white, '+' dark grey, '#' black)
+ramp gun      dce4ec b0b8c0 5a6470 181c22     # gunmetal
+ramp flash    fffbb0 ffd860 f08020 b02010     # the muzzle's flash
+
+art gun1 gun
+art gun2 gun
+part flash flash
+
+# ---- The view's ceiling and floor
+ramp ceiling  aeb6c4 808898 525a68 22262e     # slate grey above
+ramp floor    d4c4a4 7e6c50 4c3e2c 201a12     # brown below
+
+part ceiling ceiling
+part floor   floor
+
+# ---- The HUD: the bar under the view (its text pen 0, the bar pen 3)
+ramp bar      f2c040 c08a30 5a4a30 22242a     # amber on gunmetal
+ramp map      f4f4f4 6e8a62 d04a30 22242a     # the minimap: green floor, red things
+ramp dot      fff070 f0e060 a09020 22242a     # you, on it
+ramp health   f04040 b03030 4a1c1c 22242a     # the health bar: red, its empty part dark
+ramp roundcol f0d070 c0a050 6a5a30 22242a     # the rounds' icon: brass
+ramp warn     ff6048 c04030 602018 22242a     # LOCKED
+ramp go       70f070 40b040 205a20 22242a     # A:EXIT
+ramp keyhud   ffd040 c09830 6a5418 22242a
+
+part hud-bar     bar
+part hud-map     map
+part hud-dot     dot
+part hud-heading bar
+part hud-open    bar
+part hud-round   roundcol
+part hud-locked  warn
+part hud-health  health
+part hud-digits  bar
+part hud-key     keyhud
+part hud-exit    go
+
+# ---- The title, the notices, a level's card and its intermission (pen 3 the ground, text
+# pen 0, between bands of brick)
+ramp text     ece4cc b8b0a0 5a5650 22242a     # cream on near-black
+ramp logo     ff7a30 e05020 8a2c10 22242a     # orange-red: the name, headings, the cursor
+
+part screen-brick brick
+part screen-text  text
+part screen-head  logo
+
+# ---- The BIOS menu's icon (a corridor: ceiling, floor, brick walls)
+ramp icon     c8d0dc 8a7258 a8503a 2a1a14
+art icon icon

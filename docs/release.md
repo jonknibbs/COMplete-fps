@@ -1,6 +1,7 @@
 # Making a release
 
-A release is the cart, `COMplete FPS (2026) (Homebrew).tgc`, attached to a GitHub release tagged
+A release is the cart, `COMplete FPS (2026) (Homebrew).tgc`, and its colour pack for the
+COMplete emulator, `COMplete FPS (2026) (Homebrew).gcpack`, attached to a GitHub release tagged
 with its version (`0.1.0`), as Ants vs Marbles' are. The level creator is not packaged: it
 works on this repo's `art/`, `maps/` and `tools/`, so it is built from source (README, "The
 level creator").
@@ -11,8 +12,9 @@ level creator").
    for players first, then the known limits.
 2. Commit everything, on `main`.
 3. `python tools/release.py`: runs every test (`tools/check.py`), then writes
-   `out/release/COMplete FPS (2026) (Homebrew).tgc` and `out/release/notes.md` (the version's
-   CHANGELOG section and how to play), and prints the cart's size and CRC32.
+   `out/release/COMplete FPS (2026) (Homebrew).tgc`, its colour pack (`.gcpack`, made for
+   that cart: `tools/colour.py`) and `out/release/notes.md` (the version's CHANGELOG section,
+   how to play, and the name to install the pack as), and prints the cart's size and CRC32.
 4. Play it in COMplete's window from the open BIOS, as the README says a player would: the
    title, a level to its exit, the intermission, EXTRA RAM on and off, and co-op with Tools,
    Link play, Play both here.
@@ -20,10 +22,10 @@ level creator").
 6. Publish the release on that tag, with the notes and the cart:
 
    ```
-   gh release create 0.1.0 "out/release/COMplete FPS (2026) (Homebrew).tgc" --title 0.1.0 --notes-file out/release/notes.md
+   gh release create 0.1.0 "out/release/COMplete FPS (2026) (Homebrew).tgc" "out/release/COMplete FPS (2026) (Homebrew).gcpack" --title 0.1.0 --notes-file out/release/notes.md
    ```
 
-   GitHub names the attached file `COMplete.FPS.2026.Homebrew.tgc`.
+   GitHub names the attached files `COMplete.FPS.2026.Homebrew.tgc` and `.gcpack`.
 
 ## The repo's page
 
