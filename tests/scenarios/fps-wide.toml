@@ -1,0 +1,19 @@
+# The frame-rate counter shown over a wide heading (SW, after 80 ticks of Right from north):
+# its digits cover all of the heading's columns, none of its right end left (it was, when
+# the digits started 4 columns left of the heading's).
+# (Hash blessed after looking, 2026-12-21: at 300 the bar with the map, 60, HP and its bar,
+# 12 rounds, nothing of "SW" left.)
+description = "FPS: the counter covers a wide heading wholly"
+source = "tests/carts/play.s"
+open_bios = true
+frames = 300
+press = ["30:right:80", "150:c:2"]
+
+[[check]]
+frame = 140
+ram = ["@fps_on=00", "@hud_dir=03", "@hud0=03", "@hud1=03"]
+
+[[check]]
+frame = 300
+ram = ["@fps_on=01", "@hud_dir=BC", "@hud0=BC", "@hud1=BC"]
+hash = "CABC2A12"
